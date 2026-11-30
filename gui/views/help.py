@@ -11,9 +11,11 @@ import html
 import os
 import re
 import sys
+import urllib.parse
 
-from PyQt5.QtCore import QRectF, Qt
+from PyQt5.QtCore import QRectF, Qt, QUrl, pyqtSignal
 from PyQt5.QtGui import (
+    QDesktopServices,
     QFont,
     QPainter,
     QPainterPath,
@@ -24,6 +26,7 @@ from PyQt5.QtGui import (
 from PyQt5.QtWidgets import (
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QTabWidget,
     QTextBrowser,
     QTextEdit,
@@ -76,6 +79,26 @@ a { color: #1e66f5; }
 README_FILE = "README.md"
 CHANGELOG_FILE = "docs/CHANGELOG.md"
 TECHNICAL_FILE = "docs/TECHNICAL.md"
+
+
+def resolve_doc_link(base_file: str, target: str, root: str) -> str:
+    """Файл документа по относительной ссылке из Markdown.
+
+    Ссылки в технической документации относительные (``modules/core/diff.md``,
+    ``../../TECHNICAL.md``), а ссылка на папку означает её ``index.md``.
+    Возвращается пустая строка, если цели нет или это внешняя ссылка.
+    """
+    text = urllib.parse.unquote(str(target or "")).strip()
+    if not text or urllib.parse.urlparse(text).scheme in ("http", "https",
+                                                         "mailto"):
+        return ""
+    base_dir = os.path.dirname(base_file) or root
+    path = os.path.normpath(os.path.join(base_dir, text))
+    if os.path.isdir(path):
+        path = os.path.join(path, "index.md")
+    if os.path.isfile(path) and path.lower().endswith((".md", ".markdown")):
+        return path
+    return ""
 
 GUIDE_HTML = """
 <h1>Руководство пользователя</h1>
@@ -412,6 +435,84 @@ def markdown_to_html(text: str) -> str:
     return "\n".join(out)
 
 
+class DocBrowser(QTextBrowser):
+    """Markdown-документ с переходами по ссылкам и историей назад.
+
+    ``QTextBrowser`` без базы не открывает относительные ссылки, а с
+    ``setOpenExternalLinks(True)`` отправляет их во внешний браузер — там
+    получается пустая страница. Здесь ссылки разрешаются относительно
+    текущего файла и открываются в том же окне.
+    """
+
+    historyChanged = pyqtSignal()
+    pathChanged = pyqtSignal(str)
+
+    def __init__(self, root: str, parent=None):
+        super().__init__(parent)
+        self._root = root
+        self._current = ""
+        self._history: list[str] = []
+        self._css = ""
+        self.setOpenLinks(False)
+        self.setOpenExternalLinks(False)
+        self.anchorClicked.connect(self._on_anchor)
+
+    @property
+    def current_path(self) -> str:
+        return self._current
+
+    @property
+    def can_go_back(self) -> bool:
+        return bool(self._history)
+
+    def set_doc_style(self, css: str) -> None:
+        """Стиль документа сохраняется и применяется при каждом переходе."""
+        self._css = css or ""
+        self.document().setDefaultStyleSheet(self._css)
+
+    def open_file(self, path: str, record: bool = True) -> bool:
+        """Открыть Markdown-файл; при ``record`` пополнить историю."""
+        path = os.path.normpath(path)
+        if not os.path.isfile(path):
+            return False
+        if record and self._current and self._current != path:
+            self._history.append(self._current)
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                content = handle.read()
+        except OSError:
+            return False
+        self._current = path
+        self.document().setDefaultStyleSheet(self._css)
+        self.setHtml(markdown_to_html(content))
+        self.document().setBaseUrl(QUrl.fromLocalFile(path))
+        self.moveCursor(QTextCursor.Start)
+        self.historyChanged.emit()
+        self.pathChanged.emit(path)
+        return True
+
+    def back(self) -> None:
+        """Вернуться к предыдущему документу."""
+        if not self._history:
+            return
+        path = self._history.pop()
+        self.open_file(path, record=False)
+        self.historyChanged.emit()
+
+    def _on_anchor(self, url: QUrl) -> None:
+        """Ссылка внутри документа: файл, якорь или внешний адрес."""
+        if url.scheme() in ("http", "https", "mailto"):
+            QDesktopServices.openUrl(url)
+            return
+        if not url.path() and url.hasFragment():
+            self.scrollToAnchor(url.fragment())
+            return
+        target = url.toLocalFile() if url.scheme() == "file" else url.path()
+        path = resolve_doc_link(self._current, target, self._root)
+        if path:
+            self.open_file(path)
+
+
 class HelpPage(QWidget):
     """Справка по приложению: руководство и документы проекта."""
 
@@ -471,8 +572,29 @@ class HelpPage(QWidget):
         self.changelog_text = self._create_browser()
         self.tabs.addTab(self.changelog_text, "ChangeLog")
 
-        self.technical_text = self._create_browser()
-        self.tabs.addTab(self.technical_text, "Техническая документация")
+        self.technical_text = DocBrowser(self._project_root)
+        self._style_browser(self.technical_text)
+        technical_page = QWidget()
+        technical_layout = QVBoxLayout(technical_page)
+        technical_layout.setContentsMargins(0, 0, 0, 0)
+        technical_layout.setSpacing(6)
+
+        nav = QHBoxLayout()
+        nav.setSpacing(8)
+        self.back_button = QPushButton("← Назад")
+        self.back_button.setObjectName("secondary")
+        self.back_button.setEnabled(False)
+        self.back_button.clicked.connect(self.technical_text.back)
+        self.doc_path = QLabel("")
+        self.doc_path.setObjectName("tooltip")
+        nav.addWidget(self.back_button)
+        nav.addWidget(self.doc_path, 1)
+        technical_layout.addLayout(nav)
+        technical_layout.addWidget(self.technical_text, 1)
+
+        self.technical_text.historyChanged.connect(self._update_back_state)
+        self.technical_text.pathChanged.connect(self._update_doc_path)
+        self.tabs.addTab(technical_page, "Техническая документация")
 
         self.tabs.addTab(self._create_developer_tab(), "Разработчик")
         layout.addWidget(self.tabs, 1)
@@ -481,10 +603,15 @@ class HelpPage(QWidget):
         browser = QTextBrowser()
         browser.setObjectName("help_text")
         browser.setOpenExternalLinks(True)
+        self._style_browser(browser)
+        return browser
+
+    @staticmethod
+    def _style_browser(browser: QTextBrowser) -> None:
+        browser.setObjectName("help_text")
         browser.setLineWrapMode(QTextBrowser.WidgetWidth)
         browser.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
         browser.setFont(QFont("Cascadia Code", 11))
-        return browser
 
     def _rounded_pixmap(self, rel_path: str) -> QPixmap:
         """Аватар со скруглёнными углами; отсутствующий файл — пустой."""
@@ -592,8 +719,20 @@ class HelpPage(QWidget):
     def _apply_doc_style(self) -> None:
         css = HELP_CSS_LIGHT if self._is_light() else HELP_CSS_DARK
         for browser in (self.guide_text, self.readme_text,
-                        self.changelog_text, self.technical_text):
+                        self.changelog_text):
             browser.document().setDefaultStyleSheet(css)
+        self.technical_text.set_doc_style(css)
+
+    def _update_back_state(self) -> None:
+        self.back_button.setEnabled(self.technical_text.can_go_back)
+
+    def _update_doc_path(self, path: str) -> None:
+        """Показать путь открытого документа — видно, где находишься."""
+        try:
+            relative = os.path.relpath(path, self._project_root)
+        except ValueError:
+            relative = path
+        self.doc_path.setText(relative.replace(os.sep, "/"))
 
     def apply_theme(self, theme_name: str) -> None:
         """Перекрасить HTML-документы под выбранную тему."""
@@ -624,4 +763,7 @@ class HelpPage(QWidget):
         self._apply_doc_style()
         self._show_file(self.readme_text, README_FILE)
         self._show_file(self.changelog_text, CHANGELOG_FILE)
-        self._show_file(self.technical_text, TECHNICAL_FILE)
+        technical = (self.technical_text.current_path
+                     or os.path.join(self._project_root, TECHNICAL_FILE))
+        self.technical_text.open_file(technical, record=False)
+        self._update_back_state()

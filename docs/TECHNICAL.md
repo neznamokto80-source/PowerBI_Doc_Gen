@@ -5,7 +5,7 @@
 Подробное описание архитектуры — в
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Модулей: **53**, функций и методов: **630**, из них без докстринга в коде (описание строится по коду): **380**.
+Модулей: **54**, функций и методов: **645**, из них без докстринга в коде (описание строится по коду): **389**.
 
 ## Как обновлять
 
@@ -35,7 +35,7 @@ python tools/gen_module_docs.py
 - [`core/`](modules/core/index.md) — 21
 - [`gui/`](modules/gui/index.md) — 7
   - [`gui/views/`](modules/gui/views/index.md) — 9
-- [`tests/`](modules/tests/index.md) — 14
+- [`tests/`](modules/tests/index.md) — 15
 - [`tools/`](modules/tools/index.md) — 1
 
 ## Архитектура
@@ -61,7 +61,7 @@ python tools/gen_module_docs.py
 | `(корень)` | 1 | Точка входа интерфейса: `run_gui.py`. |
 | `core` | 21 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
 | `gui` | 16 | Интерфейс PowerBI DocGen (PyQt5). |
-| `tests` | 14 | Тесты PowerBI DocGen. |
+| `tests` | 15 | Тесты PowerBI DocGen. |
 | `tools` | 1 | Пакет проекта |
 
 ## Покрытие докстрингами
@@ -77,9 +77,9 @@ python tools/gen_module_docs.py
 | `tools/gen_module_docs.py` | 21 | 38 |
 | `gui/views/docs.py` | 16 | 24 |
 | `tests/test_exports.py` | 14 | 29 |
+| `gui/views/help.py` | 13 | 29 |
 | `gui/views/settings.py` | 12 | 12 |
 | `core/lineage.py` | 10 | 19 |
-| `core/document.py` | 9 | 26 |
 
 ## Все модули
 
@@ -129,6 +129,7 @@ python tools/gen_module_docs.py
 | [`tests/test_analyzer.py`](modules/tests/test_analyzer.md) | Модуль без описания. |
 | [`tests/test_diff.py`](modules/tests/test_diff.md) | Сравнение версий отчёта: «Что изменилось» и HTML-выгрузка. |
 | [`tests/test_exports.py`](modules/tests/test_exports.md) | Модуль без описания. |
+| [`tests/test_help_links.py`](modules/tests/test_help_links.md) | Ссылки в «Технической документации»: относительные пути и папки. |
 | [`tests/test_html_diff.py`](modules/tests/test_html_diff.md) | Сравнение двух HTML-выгрузок документации (без .pbit). |
 | [`tests/test_lineage.py`](modules/tests/test_lineage.md) | Модуль без описания. |
 | [`tests/test_linkcheck.py`](modules/tests/test_linkcheck.md) | Самопроверка ссылок и якорей: дубликаты id и переходы без цели. |
