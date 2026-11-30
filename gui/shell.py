@@ -1,7 +1,7 @@
 """Единое окно PowerBI DocGen.
 
-Слева — рельс разделов: Документировать, Настройки, Справка.
-Внизу — общий журнал, в статус-баре — текущее состояние.
+Слева — рельс разделов: сверху «Документировать», внизу — «Настройки»
+и «Справка». Внизу окна — общий журнал, в статус-баре — текущее состояние.
 """
 from __future__ import annotations
 
@@ -35,6 +35,11 @@ class ShellWindow(QMainWindow):
         ("settings", "Настройки"),
         ("help", "Справка"),
     ]
+
+    # Верхний блок рельса — работа с отчётом; нижний, после разделителя —
+    # «Настройки» и «Справка», как в BO_API.
+    TOP_SECTIONS = ("work",)
+    BOTTOM_SECTIONS = ("settings", "help")
 
     def __init__(self, context: AppContext | None = None, parent=None):
         super().__init__(parent)
@@ -114,14 +119,10 @@ class ShellWindow(QMainWindow):
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)
         self._buttons = {}
-        for index, (key, label) in enumerate(self.SECTIONS):
-            button = QPushButton(label)
-            button.setCheckable(True)
-            button.setCursor(Qt.PointingHandCursor)
-            button.clicked.connect(lambda _checked, name=key: self._show_page(name))
-            self._group.addButton(button, index)
-            self._buttons[key] = button
-            layout.addWidget(button)
+        labels = dict(self.SECTIONS)
+        index = 0
+        for key in self.TOP_SECTIONS:
+            index = self._add_nav_button(layout, labels.get(key, key), key, index)
 
         layout.addStretch()
 
@@ -129,7 +130,27 @@ class ShellWindow(QMainWindow):
         note.setObjectName("subtitle")
         note.setWordWrap(True)
         layout.addWidget(note)
+
+        separator = QFrame()
+        separator.setObjectName("sidebar_separator")
+        separator.setFixedHeight(1)
+        layout.addWidget(separator)
+
+        for key in self.BOTTOM_SECTIONS:
+            index = self._add_nav_button(layout, labels.get(key, key), key, index)
         return sidebar
+
+    def _add_nav_button(self, layout: QVBoxLayout, label: str, key: str,
+                        index: int) -> int:
+        """Добавить кнопку раздела в рельс; вернуть следующий номер группы."""
+        button = QPushButton(label)
+        button.setCheckable(True)
+        button.setCursor(Qt.PointingHandCursor)
+        button.clicked.connect(lambda _checked, name=key: self._show_page(name))
+        self._group.addButton(button, index)
+        self._buttons[key] = button
+        layout.addWidget(button)
+        return index + 1
 
     # ------------------------------------------------------------------ #
     #  Поведение
