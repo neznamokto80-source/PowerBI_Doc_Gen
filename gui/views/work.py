@@ -28,7 +28,6 @@ class WorkPage(QWidget):
         self.file_panel = FilePanel(context, log)
         self.export_dialog = None
         self.docs_panel = DocsPanel(context, log)
-        self.on_open_settings = None
         self.file_panel.on_export = self.show_export
 
         layout.addWidget(self.file_panel)
@@ -41,18 +40,10 @@ class WorkPage(QWidget):
     def _ensure_export_dialog(self) -> ExportDialog:
         """Создать окно выгрузки один раз и обновлять его при повторном открытии."""
         if self.export_dialog is None:
-            self.export_dialog = ExportDialog(self.context, self.log,
-                                              on_settings=self.open_settings, parent=self)
+            self.export_dialog = ExportDialog(self.context, self.log, parent=self)
         else:
             self.export_dialog.refresh()
         return self.export_dialog
-
-    def open_settings(self) -> None:
-        """Перейти в раздел «Настройки» (из окна выгрузки)."""
-        if self.on_open_settings is not None:
-            self.on_open_settings()
-            return
-        self.context.status("Настройки выгрузки — в разделе «Настройки»")
 
     def refresh(self) -> None:
         self.file_panel.refresh()

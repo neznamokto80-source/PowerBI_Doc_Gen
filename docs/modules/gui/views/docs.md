@@ -25,7 +25,7 @@
 
 **Модули проекта:**
 
-- from [`core.document`](../../core/document.md) import Block, Link, Section, build_document
+- from [`core.document`](../../core/document.md) import Block, Link, RichText, Section, build_document
 - from [`core.mockup_grid`](../../core/mockup_grid.md) import GRID_HEADERS, KIND_SECTION, build_grid
 - from [`core.mockup_positional`](../../core/mockup_positional.md) import page_boxes
 - from [`gui.views.base`](base.md) import EmptyState, fill_table
@@ -157,7 +157,7 @@ def refresh(self) -> None
 def _add_section_tab(self, section: Section) -> None
 ```
 
-Вспомогательная функция «add section tab»: добавляет. Что делает: создаёт `QTableWidget`, `QWidget`, `QVBoxLayout`, `QLabel`. Принимает: `section`. Возвращает `None`. Вызывает: `fill_table`, `_block_rows`, `count`. Действия: добавляет вкладку. Вызывается из: `refresh`. Структура: ветвлений: 3, строк: 27.
+Вспомогательная функция «add section tab»: добавляет. Что делает: создаёт `QTableWidget`, `QWidget`, `QVBoxLayout`, `QLabel`. Принимает: `section`. Возвращает `None`. Вызывает: `fill_table`, `_block_rows`, `count`. Действия: добавляет вкладку. Вызывается из: `refresh`. Структура: ветвлений: 2, строк: 28.
 
 #### `_block_rows()`
 
@@ -229,15 +229,15 @@ def _goto_anchor(self, href: str) -> bool
 
 Перейти к строке по якорю ссылки документа.
 
-#### `_on_visual_table_click()`
+#### `_on_cell_link()`
 
 *Сигнатура:*
 
 ```python
-def _on_visual_table_click(self, row: int, column: int) -> None
+def _on_cell_link(self, row: int, column: int) -> None
 ```
 
-Клик по полю визуала: переход к его столбцу или мере.
+Клик по ячейке со ссылкой: переход к её якорю.
 
 #### `_apply_filter()`
 
@@ -261,7 +261,7 @@ def _apply_filter(self) -> None
 def walk(block: Block) -> None
 ```
 
-Функция «walk». Принимает: `block`. Возвращает `None`. Вызывает: `walk`. Вызывается из: `_block_rows`, `_body_actions`, `collect_nested`, `main`, `module_stats`. Структура: ветвлений: 1, циклов: 1, строк: 7.
+Функция «walk». Принимает: `block`. Возвращает `None`. Вызывает: `walk`. Вызывается из: `_block_rows`, `_body_actions`, `_result_tables`, `collect_nested`, `main`. Структура: ветвлений: 1, циклов: 1, строк: 7.
 
 *Вложена в:* `DocsPanel._add_mockup_tab`
 

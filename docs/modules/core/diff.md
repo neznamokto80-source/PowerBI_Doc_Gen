@@ -24,11 +24,12 @@
 - `import os`
 - `from dataclasses import dataclass, field`
 - `from datetime import datetime`
-- `from typing import Any, Callable, Dict, List, Sequence, Tuple`
+- `from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple`
 
 **Модули проекта:**
 
 - from [`core.document`](document.md) import Section, cell_text
+- from [`core.linkcheck`](linkcheck.md) import check_html
 - from [`core.schema`](schema.md) import AnalysisResult, section_anchor
 
 ## Константы
@@ -46,6 +47,9 @@
 *Декораторы:* `@dataclass`
 
 Результат сравнения: готовые разделы и счётчики.
+
+``old``/``new`` заполнены для сравнения файлов Power BI; при сравнении
+HTML-выгрузок достаточно ``old_label``/``new_label``.
 
 ### Методы
 
@@ -87,7 +91,57 @@ def has_changes(self) -> bool
 def summary_line(self) -> str
 ```
 
-Функция «summary line». Возвращает `str`. Вызывается из: `_on_done`, `test_identical_versions_have_no_changes`. Структура: ветвлений: 1, строк: 6.
+Функция «summary line». Возвращает `str`. Вызывается из: `_on_done`, `_summary`, `test_identical_versions_have_no_changes`. Структура: ветвлений: 1, строк: 6.
+
+#### `old_name()`
+
+`@property` — *Сигнатура:*
+
+```python
+def old_name(self) -> str
+```
+
+Функция «old name». Возвращает `str`. Структура: ветвлений: 1, строк: 4.
+
+#### `new_name()`
+
+`@property` — *Сигнатура:*
+
+```python
+def new_name(self) -> str
+```
+
+Функция «new name». Возвращает `str`. Структура: ветвлений: 1, строк: 4.
+
+#### `old_stem()`
+
+`@property` — *Сигнатура:*
+
+```python
+def old_stem(self) -> str
+```
+
+Функция «old stem». Возвращает `str`. Вызывает: `_stem`. Структура: строк: 2.
+
+#### `new_stem()`
+
+`@property` — *Сигнатура:*
+
+```python
+def new_stem(self) -> str
+```
+
+Функция «new stem». Возвращает `str`. Вызывает: `_stem`. Структура: строк: 2.
+
+## `_stem()`
+
+*Сигнатура:*
+
+```python
+def _stem(name: str) -> str
+```
+
+Вспомогательная функция «stem». Принимает: `name`. Возвращает `str`. Вызывается из: `new_stem`, `old_stem`. Структура: строк: 2.
 
 ## `_flat()`
 
@@ -199,15 +253,31 @@ def _pages(result: AnalysisResult) -> Dict[str, Any]
 
 Вспомогательная функция «pages». Что делает: формирует словарь из `result.report.pages`. Принимает: `result`. Возвращает словарь. Структура: строк: 2.
 
+## `_visual_key()`
+
+*Сигнатура:*
+
+```python
+def _visual_key(page: Any, visual: Any) -> Tuple[str, str]
+```
+
+Ключ визуала: лист + заголовок, а без заголовка — место на листе.
+
+На реальных листах по 10–15 визуалов без названия: ключ по типу
+совпадал у всех, и часть изменений терялась. У визуала с заголовком
+(в том числе динамическим — «[Название]») положение остаётся
+сравниваемым полем, у безымянного — становится частью ключа.
+
 ## `_visuals()`
 
 *Сигнатура:*
 
 ```python
-def _visuals(result: AnalysisResult) -> Dict[Tuple[str, str], Any]
+def _visuals(result: AnalysisResult) -> Dict[Tuple[str, str, int], Any]
 ```
 
-Вспомогательная функция «visuals». Принимает: `result`. Возвращает `Dict[Tuple[str, str], Any]`. Структура: циклов: 2, строк: 7.
+Визуалы по ключу; третий элемент — номер повтора, чтобы не терять
+одинаковые безымянные (или одноимённые) визуалы одного листа.
 
 ## `_row_for()`
 
@@ -259,6 +329,16 @@ def _label_measure(measure: Any) -> str
 
 Вспомогательная функция «label measure». Принимает: `measure`. Возвращает `str`. Структура: строк: 2.
 
+## `_label_visual()`
+
+*Сигнатура:*
+
+```python
+def _label_visual(visual: Any) -> str
+```
+
+Подпись визуала: лист, название и — для безымянных — место на листе.
+
 ## `_label_relation()`
 
 *Сигнатура:*
@@ -279,25 +359,52 @@ def compare(old: AnalysisResult, new: AnalysisResult) -> DiffResult
 
 Сравнить два результата анализа и вернуть разделы «Что изменилось».
 
+## `_summary_section()`
+
+*Сигнатура:*
+
+```python
+def _summary_section(diff: DiffResult) -> Section
+```
+
+«Сводка изменений»: файлы, дата и счётчики.
+
+## `_nav_list()`
+
+*Сигнатура:*
+
+```python
+def _nav_list(entries: Sequence[Tuple[str, str, str]]) -> str
+```
+
+Вспомогательная функция «nav list». Принимает: `entries`. Возвращает `str`. Вызывает: `_escape`. Вызывается из: `build_diff_html`. Структура: строк: 6.
+
 ## `build_diff_html()`
 
 *Сигнатура:*
 
 ```python
-def build_diff_html(diff: DiffResult, title: str='') -> str
+def build_diff_html(diff: DiffResult, title: str='', mockup: str='both') -> str
 ```
 
-HTML-фрагмент «Что изменилось» (тот же формат, что у документации).
+HTML-фрагмент «Что изменилось» и полная документация «стало».
+
+Сначала идут разделы изменений (их якоря с префиксом ``changes-``, чтобы
+не совпасть с одноимёнными разделами документа), затем — весь документ
+новой версии: разделы модели, отчёта и макеты листов.
 
 ## `export_diff_html()`
 
 *Сигнатура:*
 
 ```python
-def export_diff_html(diff: DiffResult, path: str, title: str='') -> str
+def export_diff_html(diff: DiffResult, path: str, title: str='', mockup: str='both', problems: Optional[List[str]]=None) -> str
 ```
 
 Записать HTML-фрагмент сравнения в файл UTF-8 и вернуть путь.
+
+Если передан ``problems``, в него попадут найденные при самопроверке
+дефекты ссылок — так же, как у документации.
 
 ## `default_diff_name()`
 
@@ -309,8 +416,20 @@ def default_diff_name(diff: DiffResult) -> str
 
 Имя файла по умолчанию: ``diff_<было>_<стало>_<дата>.html``.
 
+## `default_diff_excel_name()`
+
+*Сигнатура:*
+
+```python
+def default_diff_excel_name(diff: DiffResult) -> str
+```
+
+Имя книги сравнения: ``diff_<было>_<стало>_<дата>.xlsx``.
+
 ## Кто использует
 
+- [`core.html_diff`](html_diff.md)
 - [`gui.views.diff`](../gui/views/diff.md)
 - [`gui.worker`](../gui/worker.md)
 - [`tests.test_diff`](../tests/test_diff.md)
+- [`tests.test_html_diff`](../tests/test_html_diff.md)

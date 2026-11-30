@@ -10,9 +10,9 @@
 
 Раздел «Сравнение»: что изменилось между двумя версиями отчёта.
 
-Выше — выбор двух файлов .pbit/.pbix и запуск сравнения, ниже — вкладки
-разделов «Что изменилось». Сравнение выполняется в фоне, результат можно
-выгрузить отдельным HTML-фрагментом.
+Выше — выбор двух источников (`.pbit`/`.pbix` или HTML-выгрузки) и запуск
+сравнения, ниже — вкладки разделов «Что изменилось». Результат выгружается
+в HTML и (или) Excel вместе с полной документацией версии «стало».
 
 ## Что использует
 
@@ -23,19 +23,69 @@
 
 **Внешние пакеты:**
 
-- `from PyQt5.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QTableWidget, QTabWidget, QVBoxLayout, QWidget`
+- `from PyQt5.QtWidgets import QCheckBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QTableWidget, QTabWidget, QVBoxLayout, QWidget`
 
 **Модули проекта:**
 
-- from [`core.diff`](../../core/diff.md) import default_diff_name, export_diff_html
-- from [`gui.views.base`](base.md) import EmptyState, PageHeader, fill_table
+- from [`core.diff`](../../core/diff.md) import default_diff_excel_name, default_diff_name, export_diff_html
+- from [`core.document`](../../core/document.md) import build_document
+- from [`core.export_excel`](../../core/export_excel.md) import export_diff_excel
+- from [`gui.views.base`](base.md) import PATH_MAX_WIDTH, EmptyState, PageHeader, fill_table, offer_open
 - from [`gui.worker`](../worker.md) import CompareWorker
 
 ## Константы
 
 | Имя | Значение |
 | --- | --- |
-| `FILE_FILTER` | `'Файлы Power BI (*.pbit *.pbix);;Шаблоны (*.pbit);;Модели (*.pbix)'` |
+| `FILE_FILTER` | `'Файлы Power BI и HTML (*.pbit *.pbix *.html *.htm);;Шаблоны (*.pbit);;Модели (*` |
+
+## Класс `DiffExportDialog`
+
+*Базовые классы:* `QDialog`
+
+Окно выгрузки сравнения: форматы, полная документация «стало».
+
+### Методы
+
+#### `__init__()`
+
+*Сигнатура:*
+
+```python
+def __init__(self, context, diff, log, parent=None)
+```
+
+Вспомогательная функция «init»: инициализирует. Принимает: `context`, `diff`, `log`, `parent`. Ничего не возвращает. Вызывает: `__init__`, `_build_ui`. Структура: строк: 9.
+
+#### `_build_ui()`
+
+*Сигнатура:*
+
+```python
+def _build_ui(self) -> None
+```
+
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QCheckBox`, `QHBoxLayout`. Возвращает `None`. Вызывает: `_summary`. Вызывается из: `__init__`. Структура: строк: 46.
+
+#### `_summary()`
+
+*Сигнатура:*
+
+```python
+def _summary(self) -> str
+```
+
+Вспомогательная функция «summary». Возвращает `str`. Вызывает: `summary_line`, `build_document`. Вызывается из: `_build_ui`, `refresh`. Структура: ветвлений: 1, строк: 7.
+
+#### `export_result()`
+
+*Сигнатура:*
+
+```python
+def export_result(self) -> None
+```
+
+Функция «export result»: выгружает. Возвращает `None`. Вызывает: `default_diff_name`, `export_diff_html`, `log`, `default_diff_excel_name`, `export_diff_excel`, `status`. Действия: пишет в лог, обновляет текст интерфейса. Структура: ветвлений: 4, циклов: 1, строк: 50.
 
 ## Класс `DiffPage`
 
@@ -63,17 +113,17 @@ def __init__(self, context, log, parent=None)
 def _build_ui(self) -> None
 ```
 
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QPushButton`, `QLabel`. Возвращает `None`. Вызывает: `_file_row`. Вызывается из: `__init__`. Структура: строк: 58.
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QCheckBox`, `QPushButton`. Возвращает `None`. Вызывает: `_file_row`. Вызывается из: `__init__`. Структура: строк: 64.
 
 #### `_file_row()`
 
 *Сигнатура:*
 
 ```python
-def _file_row(self, layout: QVBoxLayout, label: str) -> QLineEdit
+def _file_row(self, layout: QVBoxLayout, label: str, trailing: QWidget | None=None) -> QLineEdit
 ```
 
-Вспомогательная функция «file row». Что делает: создаёт `QLineEdit`, `QPushButton`, `QHBoxLayout`, `QLabel`. Принимает: `layout`, `label`. Возвращает `QLineEdit`. Вызывается из: `_build_ui`. Структура: строк: 13.
+Вспомогательная функция «file row». Что делает: создаёт `QLineEdit`, `QPushButton`, `QHBoxLayout`, `QLabel`. Принимает: `layout`, `label`, `trailing`. Возвращает `QLineEdit`. Вызывается из: `_build_ui`. Структура: ветвлений: 1, строк: 18.
 
 #### `_browse()`
 
@@ -83,7 +133,17 @@ def _file_row(self, layout: QVBoxLayout, label: str) -> QLineEdit
 def _browse(self, edit: QLineEdit) -> None
 ```
 
-Вспомогательная функция «browse». Принимает: `edit`. Возвращает `None`. Вызывает: `set_last_dir`. Действия: обновляет текст интерфейса. Вызывается из: `_file_row`. Структура: ветвлений: 1, строк: 7.
+Вспомогательная функция «browse». Принимает: `edit`. Возвращает `None`. Вызывает: `set_last_dir`. Действия: обновляет текст интерфейса. Вызывается из: `_file_row`. Структура: ветвлений: 1, строк: 8.
+
+#### `_use_current()`
+
+*Сигнатура:*
+
+```python
+def _use_current(self, checked: bool) -> None
+```
+
+Взять за «Было» уже разобранный отчёт из «Документировать».
 
 #### `run_compare()`
 
@@ -93,7 +153,7 @@ def _browse(self, edit: QLineEdit) -> None
 def run_compare(self) -> None
 ```
 
-Функция «run compare»: выполняет. Что делает: создаёт `CompareWorker`. Возвращает `None`. Действия: обновляет текст интерфейса. Структура: ветвлений: 2, строк: 20.
+Функция «run compare»: выполняет. Что делает: создаёт `CompareWorker`. Возвращает `None`. Действия: обновляет текст интерфейса. Структура: ветвлений: 3, строк: 22.
 
 #### `_on_progress()`
 
@@ -143,7 +203,7 @@ def _reset_progress(self) -> None
 def export_result(self) -> None
 ```
 
-Функция «export result»: выгружает. Возвращает `None`. Вызывает: `default_diff_name`, `export_diff_html`, `log`, `status`. Действия: пишет в лог. Структура: ветвлений: 2, строк: 12.
+Функция «export result»: выгружает. Что делает: создаёт `DiffExportDialog`. Возвращает `None`. Структура: ветвлений: 1, строк: 4.
 
 #### `refresh()`
 
@@ -153,7 +213,7 @@ def export_result(self) -> None
 def refresh(self) -> None
 ```
 
-Ничего не пересчитывает: сравнение запускается вручную.
+Подхватить новый разбор в режиме «Было — из Документировать».
 
 ## Кто использует
 

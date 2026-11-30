@@ -69,7 +69,6 @@ class ShellWindow(QMainWindow):
             "settings": SettingsPage(self.context, self.log_panel_log),
             "help": HelpPage(self.context, self.log_panel_log),
         }
-        self.pages["work"].on_open_settings = lambda: self._show_page("settings")
         self.context.resultChanged.connect(self.pages["work"].refresh)
 
     def _build_ui(self) -> None:

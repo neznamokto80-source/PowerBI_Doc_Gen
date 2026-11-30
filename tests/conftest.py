@@ -192,3 +192,47 @@ def sample_pbit(tmp_path: Path) -> str:
 @pytest.fixture
 def sample_result(sample_pbit: str):
     return analyze(sample_pbit)
+
+
+def quirk_layout() -> Dict[str, Any]:
+    """Шаблон с тем, на чём ломались якоря в реальных файлах.
+
+    У листа и у обоих визуалов пустые ``id`` (так бывает в Report/Layout),
+    проекции без префикса ``measure:`` дают служебный ``field_id = "field"``,
+    а визуалы одинаковые — различать их можно только по номеру на листе.
+    """
+    config = {
+        "singleVisual": {
+            "visualType": "tableEx",
+            "projections": {
+                "Values": [
+                    {"queryRef": "Продажи.Сумма"},
+                    {"queryRef": "measure: Продажи.Итог"},
+                ],
+            },
+        },
+    }
+    return {
+        "id": 0,
+        "sections": [{
+            "id": 0,
+            "name": "",
+            "displayName": "Основная",
+            "ordinal": 0,
+            "width": 1280,
+            "height": 720,
+            "config": json.dumps({"visibility": 0}),
+            "visualContainers": [
+                {"id": "", "x": 0, "y": 0, "z": 0, "width": 300,
+                 "height": 200, "config": json.dumps(config)},
+                {"id": "", "x": 320, "y": 0, "z": 1, "width": 300,
+                 "height": 200, "config": json.dumps(config)},
+            ],
+        }],
+    }
+
+
+@pytest.fixture
+def quirk_result(tmp_path: Path):
+    path = write_pbit(tmp_path / "quirk.pbit", model_schema(), quirk_layout())
+    return analyze(str(path))

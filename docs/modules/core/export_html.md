@@ -32,6 +32,7 @@
 **Модули проекта:**
 
 - from [`core.document`](document.md) import Block, Link, Muted, RichText, Section, build_document, cell_text
+- from [`core.linkcheck`](linkcheck.md) import check_html
 - from [`core.mockup_grid`](mockup_grid.md) import KIND_HEADER, KIND_NOTE, KIND_ROW, KIND_SECTION, KIND_ZONE, build_grid, grid_columns
 - from [`core.mockup_positional`](mockup_positional.md) import render_html as render_positional
 - from [`core.schema`](schema.md) import AnalysisResult, PageDoc, translit
@@ -43,7 +44,7 @@
 | `CONTENTS_NAME` | `'Содержание отчета'` |
 | `LINEAGE_NAMES` | `{'Линейдж', 'Lineage_Upstream', 'Lineage_Downstream'}` |
 | `_STYLE` | `'\n  .pbi-wrap{font-family:"Segoe UI",Arial,Calibri,sans-serif;color:#1f2937;lin` |
-| `_SCRIPT` | `"\n(function(){\n  var box=document.getElementById('pbi-filter');\n  if(!box){re` |
+| `_SCRIPT` | `'\n(function(){\n  var box=document.getElementById(\'pbi-filter\');\n  if(!box){` |
 | `_LAYOUT_STYLE` | `'display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:26px;align-items:sta` |
 | `_TOC_STYLE` | `'position:sticky;top:14px;background:#fff;border:1px solid #dfe3e8;border-radius` |
 | `CODE_HEADERS` | `{'Формула (DAX)', 'Формула (если вычисляемый)', 'Как создается', 'DAX-выражение'` |
@@ -149,7 +150,7 @@ def _block_html(section: Section, block: Block) -> str
 def _section_html(section: Section) -> str
 ```
 
-Вспомогательная функция «section html». Принимает: `section`. Возвращает `str`. Вызывает: `_block_html`, `_has_content`. Вызывается из: `build_diff_html`, `build_html`. Структура: строк: 4.
+Вспомогательная функция «section html». Принимает: `section`. Возвращает `str`. Вызывает: `_block_html`, `_has_content`. Вызывается из: `build_diff_html`, `document_entries`. Структура: строк: 4.
 
 ## `_contents_section()`
 
@@ -181,6 +182,29 @@ def _mockup_html(page: PageDoc, mode: str) -> str
 
 Блоки макета: сначала расположение, затем структура.
 
+## `_search_html()`
+
+*Сигнатура:*
+
+```python
+def _search_html() -> str
+```
+
+Поле поиска и кнопки раскрытия — общие для документа и сравнения.
+
+## `document_entries()`
+
+*Сигнатура:*
+
+```python
+def document_entries(result: AnalysisResult, focus: str='', mockup: str='both', sections: Optional[Sequence[Section]]=None) -> List[Tuple[str, str, str]]
+```
+
+Разделы документа для HTML: ``(anchor, имя, готовое содержимое)``.
+
+Табличные разделы идут без служебного lineage, затем макеты листов;
+«Содержание отчета» получает ссылки на уже выведенные разделы.
+
 ## `build_html()`
 
 *Сигнатура:*
@@ -196,10 +220,13 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]]=Non
 *Сигнатура:*
 
 ```python
-def export_html(result: AnalysisResult, path: str, focus: str='', mockup: str='both', title: str='') -> str
+def export_html(result: AnalysisResult, path: str, focus: str='', mockup: str='both', title: str='', problems: Optional[List[str]]=None) -> str
 ```
 
 Записать HTML-фрагмент в файл UTF-8 и вернуть путь.
+
+Если передан ``problems``, в него попадут найденные при самопроверке
+дефекты ссылок: пустой id, дубликат id, переход без цели.
 
 ## `default_html_name()`
 
@@ -215,4 +242,6 @@ def default_html_name(result: AnalysisResult) -> str
 
 - [`gui.views.export`](../gui/views/export.md)
 - [`tests.test_exports`](../tests/test_exports.md)
+- [`tests.test_html_diff`](../tests/test_html_diff.md)
+- [`tests.test_linkcheck`](../tests/test_linkcheck.md)
 - [`tests.test_sample_integration`](../tests/test_sample_integration.md)

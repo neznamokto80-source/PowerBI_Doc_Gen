@@ -25,6 +25,7 @@ from core.document import (
     build_document,
     cell_text,
 )
+from core.linkcheck import check_html
 from core.mockup_grid import (
     KIND_HEADER,
     KIND_NOTE,
@@ -83,6 +84,7 @@ _STYLE = """
   .pbi-group>summary{cursor:pointer;padding:8px 12px;font-weight:600;font-size:14px;
     color:#00325f;background:#f3f7fb;border-radius:8px;list-style-position:inside}
   .pbi-group[open]>summary{border-bottom:1px solid #dfe3e8;border-radius:8px 8px 0 0}
+  .pbi-group>summary.pbi-target{background:#fff3c4;box-shadow:inset 3px 0 0 #0078d4}
   .pbi-group-body{padding:2px 12px 10px}
   .pbi-group .pbi-group{margin:8px 0}
   .pbi-group-note{color:#5b6472;font-size:12.5px;margin:8px 0 0}
@@ -113,6 +115,8 @@ _STYLE = """
   .pbi-toc{background:#fff;border:1px solid #dfe3e8;border-radius:10px;padding:16px 14px}
   .pbi-toc h2{margin:0 0 10px;font-size:14px;color:#00325f;text-transform:uppercase;
     letter-spacing:.4px}
+  .pbi-toc h3{margin:14px 0 6px;font-size:12px;color:#5b6472;text-transform:uppercase;
+    letter-spacing:.3px}
   .pbi-toc ol{list-style:none;margin:0;padding:0;border-top:1px solid #dfe3e8}
   .pbi-toc a{display:block;padding:6px 9px;border-radius:6px;color:#374151;
     font-size:13px;text-decoration:none;border-left:3px solid transparent}
@@ -175,6 +179,32 @@ _SCRIPT = """
   document.getElementById('pbi-collapse').addEventListener('click',function(){
     document.querySelectorAll('.pbi-content details').forEach(function(d){d.open=false;});
   });
+  function idFrom(hash){
+    try{return decodeURIComponent((hash||'').replace(/^#/,'')||'');}catch(e){return '';}
+  }
+  function reveal(id){
+    if(!id){return;}
+    var target=document.getElementById(id);
+    if(!target){return;}
+    for(var node=target;node;node=node.parentElement){
+      if(node.tagName==='DETAILS'){node.open=true;}
+    }
+    document.querySelectorAll('.pbi-target').forEach(function(el){
+      el.classList.remove('pbi-target');
+    });
+    if(target.tagName==='DETAILS'){
+      var summary=target.querySelector(':scope > summary');
+      if(summary){summary.classList.add('pbi-target');}
+    }
+  }
+  function fromHash(){reveal(idFrom(location.hash));}
+  document.addEventListener('click',function(event){
+    var target=event.target;
+    var link=target&&target.closest?target.closest('a[href^="#"]'):null;
+    if(link){reveal(idFrom(link.getAttribute('href')));}
+  });
+  window.addEventListener('hashchange',fromHash);
+  fromHash();
   window.addEventListener('beforeprint',function(){
     document.querySelectorAll('.pbi-content details').forEach(function(d){d.open=true;});
   });
@@ -396,15 +426,33 @@ def _mockup_html(page: PageDoc, mode: str) -> str:
     return "".join(parts)
 
 
-def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = None,
-               title: str = "", focus: str = "",
-               mockup: str = "both") -> str:
-    """Собрать HTML-фрагмент документа (без ``<html>/<body>``)."""
+def _search_html() -> str:
+    """Поле поиска и кнопки раскрытия — общие для документа и сравнения."""
+    return (
+        '      <div class="pbi-search">\n'
+        '        <input type="search" id="pbi-filter" '
+        'placeholder="Поиск по документу…" aria-label="Поиск по документу">\n'
+        '        <button type="button" class="pbi-expand" id="pbi-expand">'
+        "Раскрыть все</button>\n"
+        '        <button type="button" class="pbi-expand" id="pbi-collapse">'
+        "Свернуть все</button>\n"
+        '        <span class="pbi-search-count" id="pbi-filter-count"></span>\n'
+        "      </div>\n"
+    )
+
+
+def document_entries(result: AnalysisResult, focus: str = "",
+                     mockup: str = "both",
+                     sections: Optional[Sequence[Section]] = None
+                     ) -> List[Tuple[str, str, str]]:
+    """Разделы документа для HTML: ``(anchor, имя, готовое содержимое)``.
+
+    Табличные разделы идут без служебного lineage, затем макеты листов;
+    «Содержание отчета» получает ссылки на уже выведенные разделы.
+    """
     if sections is None:
         sections = build_document(result, focus)
 
-    # Табличные разделы (без служебного lineage), затем макеты листов:
-    # из расположения — в строку структуры, из структуры — к столбцу или мере.
     rendered: List[Tuple[str, str, Optional[str]]] = []
     for index, section in enumerate(sections, start=1):
         if section.name in LINEAGE_NAMES:
@@ -421,8 +469,16 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
                              _mockup_html(page, mockup)))
 
     contents = _section_html(_contents_section(rendered))
-    entries = [(anchor, name, contents if content is None else content)
-               for anchor, name, content in rendered]
+    return [(anchor, name, contents if content is None else content)
+            for anchor, name, content in rendered]
+
+
+def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = None,
+               title: str = "", focus: str = "",
+               mockup: str = "both") -> str:
+    """Собрать HTML-фрагмент документа (без ``<html>/<body>``)."""
+    entries = document_entries(result, focus=focus, mockup=mockup,
+                               sections=sections)
 
     doc_title = title or result.title
     stamp = result.generated_at or datetime.now().strftime("%d.%m.%Y %H:%M")
@@ -457,15 +513,7 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
         + "\n\n".join("      " + part for part in body)
         + "\n\n    </main>\n\n"
         f'    <aside class="pbi-toc" style="{_TOC_STYLE}">\n'
-        '      <div class="pbi-search">\n'
-        '        <input type="search" id="pbi-filter" '
-        'placeholder="Поиск по документу…" aria-label="Поиск по документу">\n'
-        '        <button type="button" class="pbi-expand" id="pbi-expand">'
-        "Раскрыть все</button>\n"
-        '        <button type="button" class="pbi-expand" id="pbi-collapse">'
-        "Свернуть все</button>\n"
-        '        <span class="pbi-search-count" id="pbi-filter-count"></span>\n'
-        "      </div>\n"
+        + _search_html() +
         "      <h2>Содержание</h2>\n"
         '      <nav aria-label="Содержание">\n'
         f"        <ol>{''.join(nav)}</ol>\n"
@@ -479,10 +527,17 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
 
 
 def export_html(result: AnalysisResult, path: str, focus: str = "",
-                mockup: str = "both", title: str = "") -> str:
-    """Записать HTML-фрагмент в файл UTF-8 и вернуть путь."""
+                mockup: str = "both", title: str = "",
+                problems: Optional[List[str]] = None) -> str:
+    """Записать HTML-фрагмент в файл UTF-8 и вернуть путь.
+
+    Если передан ``problems``, в него попадут найденные при самопроверке
+    дефекты ссылок: пустой id, дубликат id, переход без цели.
+    """
     content = build_html(result, title=title or result.title,
                          focus=focus, mockup=mockup)
+    if problems is not None:
+        problems.extend(check_html(content))
     directory = os.path.dirname(os.path.abspath(path))
     if directory:
         os.makedirs(directory, exist_ok=True)

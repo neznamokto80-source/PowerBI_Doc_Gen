@@ -30,7 +30,7 @@
 
 *Базовые классы:* `QWidget`
 
-Настройки сохраняются в QSettings и применяются сразу.
+Настройки сохраняются в QSettings и применяются сразу, без кнопки.
 
 ### Методы
 
@@ -42,7 +42,7 @@
 def __init__(self, context, log, parent=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Принимает: `context`, `log`, `parent`. Ничего не возвращает. Вызывает: `__init__`, `_build_ui`, `refresh`. Структура: строк: 6.
+Вспомогательная функция «init»: инициализирует. Принимает: `context`, `log`, `parent`. Ничего не возвращает. Вызывает: `__init__`, `_build_ui`, `refresh`. Структура: строк: 7.
 
 #### `_build_ui()`
 
@@ -52,7 +52,7 @@ def __init__(self, context, log, parent=None)
 def _build_ui(self) -> None
 ```
 
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QGroupBox`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 86.
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QGroupBox`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 84.
 
 #### `browse_dir()`
 
@@ -64,15 +64,75 @@ def browse_dir(self) -> None
 
 Функция «browse dir». Возвращает `None`. Действия: обновляет текст интерфейса. Структура: ветвлений: 1, строк: 5.
 
-#### `save()`
+#### `_applied()`
 
 *Сигнатура:*
 
 ```python
-def save(self) -> None
+def _applied(self) -> None
 ```
 
-Функция «save»: сохраняет. Возвращает `None`. Вызывает: `set_export_dir`, `set_title`, `set_export_excel`, `set_export_html`, `set_mockup_mode`, `set_export_focus`. Действия: пишет в лог. Вызывается из: `export_excel`. Структура: строк: 10.
+Вспомогательная функция «applied». Возвращает `None`. Вызывает: `status`. Вызывается из: `_apply_excel`, `_apply_focus`, `_apply_html`, `_apply_mockup`. Структура: строк: 2.
+
+#### `_apply_dir()`
+
+*Сигнатура:*
+
+```python
+def _apply_dir(self, value: str) -> None
+```
+
+Вспомогательная функция «apply dir»: применяет. Принимает: `value`. Возвращает `None`. Вызывает: `set_export_dir`. Структура: ветвлений: 1, строк: 4.
+
+#### `_apply_title()`
+
+*Сигнатура:*
+
+```python
+def _apply_title(self, value: str) -> None
+```
+
+Вспомогательная функция «apply title»: применяет. Принимает: `value`. Возвращает `None`. Вызывает: `set_title`. Структура: ветвлений: 1, строк: 4.
+
+#### `_apply_excel()`
+
+*Сигнатура:*
+
+```python
+def _apply_excel(self, checked: bool) -> None
+```
+
+Вспомогательная функция «apply excel»: применяет. Принимает: `checked`. Возвращает `None`. Вызывает: `set_export_excel`, `_applied`. Структура: ветвлений: 1, строк: 5.
+
+#### `_apply_html()`
+
+*Сигнатура:*
+
+```python
+def _apply_html(self, checked: bool) -> None
+```
+
+Вспомогательная функция «apply html»: применяет. Принимает: `checked`. Возвращает `None`. Вызывает: `set_export_html`, `_applied`. Структура: ветвлений: 1, строк: 5.
+
+#### `_apply_mockup()`
+
+*Сигнатура:*
+
+```python
+def _apply_mockup(self, _index: int) -> None
+```
+
+Вспомогательная функция «apply mockup»: применяет. Принимает: `_index`. Возвращает `None`. Вызывает: `set_mockup_mode`, `_applied`. Структура: ветвлений: 1, строк: 6.
+
+#### `_apply_focus()`
+
+*Сигнатура:*
+
+```python
+def _apply_focus(self, _index: int) -> None
+```
+
+Вспомогательная функция «apply focus»: применяет. Принимает: `_index`. Возвращает `None`. Вызывает: `set_export_focus`, `_applied`. Структура: ветвлений: 1, строк: 5.
 
 #### `refresh()`
 
@@ -82,7 +142,7 @@ def save(self) -> None
 def refresh(self) -> None
 ```
 
-Функция «refresh». Возвращает `None`. Вызывает: `focus_options`. Действия: обновляет текст интерфейса. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 3, циклов: 2, строк: 24.
+Функция «refresh». Возвращает `None`. Вызывает: `focus_options`. Действия: обновляет текст интерфейса. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 3, циклов: 2, строк: 29.
 
 ## Кто использует
 

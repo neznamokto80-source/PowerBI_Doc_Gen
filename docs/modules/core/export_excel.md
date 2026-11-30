@@ -56,6 +56,7 @@
 | `POSITIONAL_COLUMN` | `8` |
 | `POSITIONAL_COLUMNS` | `40` |
 | `POSITIONAL_ROWS` | `26` |
+| `CHANGE_FILLS` | `{'Добавлено': PatternFill('solid', fgColor='D9EAD3'), 'Удалено': PatternFill('so` |
 
 ## `sheet_title()`
 
@@ -77,12 +78,22 @@ def _set_widths(ws: Worksheet, headers: Sequence[str], rows: Sequence[Sequence[A
 
 Вспомогательная функция «set widths»: устанавливает. Принимает: `ws`, `headers`, `rows`. Возвращает `None`. Вызывает: `cell_text`. Вызывается из: `_write_section`. Структура: ветвлений: 2, циклов: 2, строк: 13.
 
+## `_register()`
+
+*Сигнатура:*
+
+```python
+def _register(anchor: str, target: Tuple[str, int], id_cells: Dict[str, Tuple[str, int]], problems: Optional[List[str]]=None) -> None
+```
+
+Зарегистрировать якорь; повтор (тот же id) — в список проблем.
+
 ## `_write_block()`
 
 *Сигнатура:*
 
 ```python
-def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int, id_cells: Dict[str, Tuple[str, int]], pending: List[Tuple[Cell, str]]) -> int
+def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int, id_cells: Dict[str, Tuple[str, int]], pending: List[Tuple[Cell, str]], problems: Optional[List[str]]=None) -> int
 ```
 
 Записать группу строк с её заголовком; вернуть следующую свободную строку.
@@ -92,7 +103,7 @@ def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int, 
 *Сигнатура:*
 
 ```python
-def _write_section(ws: Worksheet, section: Section, id_cells: Dict[str, Tuple[str, int]]) -> List[Tuple[Cell, str]]
+def _write_section(ws: Worksheet, section: Section, id_cells: Dict[str, Tuple[str, int]], problems: Optional[List[str]]=None) -> List[Tuple[Cell, str]]
 ```
 
 Записать раздел; вернуть ячейки-ссылки для второго прохода.
@@ -125,20 +136,23 @@ def _write_positional(ws: Worksheet, start_row: int, page: PageDoc, start_column
 *Сигнатура:*
 
 ```python
-def _resolve_links(pending: Sequence[Tuple[Cell, str]], id_cells: Dict[str, Tuple[str, int]], section_sheets: Optional[Dict[str, str]]=None) -> None
+def _resolve_links(pending: Sequence[Tuple[Cell, str]], id_cells: Dict[str, Tuple[str, int]], section_sheets: Optional[Dict[str, str]]=None, problems: Optional[List[str]]=None) -> None
 ```
 
-Вспомогательная функция «resolve links»: разрешает. Что делает: создаёт `Font`. Принимает: `pending`, `id_cells`, `section_sheets`. Возвращает `None`. Вызывается из: `export_excel`. Структура: ветвлений: 2, циклов: 1, строк: 15.
+Вспомогательная функция «resolve links»: разрешает. Что делает: создаёт `Font`. Принимает: `pending`, `id_cells`, `section_sheets`, `problems`. Возвращает `None`. Вызывается из: `export_diff_excel`, `export_excel`. Структура: ветвлений: 4, циклов: 1, строк: 21.
 
 ## `export_excel()`
 
 *Сигнатура:*
 
 ```python
-def export_excel(result: AnalysisResult, path: str, focus: str='', mockup: bool=True) -> str
+def export_excel(result: AnalysisResult, path: str, focus: str='', mockup: bool=True, problems: Optional[List[str]]=None) -> str
 ```
 
 Записать книгу документации и вернуть путь к файлу.
+
+Если передан ``problems``, в него попадут найденные при самопроверке
+дефекты ссылок: дубликат id и ссылка без цели.
 
 ## `default_excel_name()`
 
@@ -150,8 +164,35 @@ def default_excel_name(result: AnalysisResult) -> str
 
 Имя файла по умолчанию: ``pbi_report_<файл>_<дата>.xlsx``.
 
+## `_paint_changes()`
+
+*Сигнатура:*
+
+```python
+def _paint_changes(ws: Worksheet) -> None
+```
+
+Подсветить строки изменений по значению колонки «Изменение».
+
+## `export_diff_excel()`
+
+*Сигнатура:*
+
+```python
+def export_diff_excel(diff, path: str, mockup: bool=True, problems: Optional[List[str]]=None) -> str
+```
+
+Записать сравнение книгой: изменения, затем полная документация «стало».
+
+Сначала идут листы изменений (``Сводка изменений`` и ``Изм. <раздел>``,
+строки подсвечены по виду изменения), затем все разделы новой версии и
+её макеты листов. Ссылки проверяются так же, как у документации.
+
 ## Кто использует
 
+- [`gui.views.diff`](../gui/views/diff.md)
 - [`gui.views.export`](../gui/views/export.md)
+- [`tests.test_diff`](../tests/test_diff.md)
 - [`tests.test_exports`](../tests/test_exports.md)
+- [`tests.test_linkcheck`](../tests/test_linkcheck.md)
 - [`tests.test_sample_integration`](../tests/test_sample_integration.md)

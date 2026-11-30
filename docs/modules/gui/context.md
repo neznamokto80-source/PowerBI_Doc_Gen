@@ -129,7 +129,7 @@ def title(self) -> str
 def set_title(self, value: str) -> None
 ```
 
-Функция «set title»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `save`. Структура: строк: 2.
+Функция «set title»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_apply_title`. Структура: строк: 2.
 
 #### `export_dir()`
 
@@ -149,7 +149,7 @@ def export_dir(self) -> str
 def set_export_dir(self, value: str) -> None
 ```
 
-Функция «set export dir»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `save`. Структура: строк: 2.
+Функция «set export dir»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_apply_dir`. Структура: строк: 2.
 
 #### `_flag()`
 
@@ -179,7 +179,7 @@ def export_excel(self) -> bool
 def set_export_excel(self, value: bool) -> None
 ```
 
-Функция «set export excel»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `save`. Структура: ветвлений: 1, строк: 2.
+Функция «set export excel»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_apply_excel`. Структура: ветвлений: 1, строк: 2.
 
 #### `export_html()`
 
@@ -189,7 +189,7 @@ def set_export_excel(self, value: bool) -> None
 def export_html(self) -> bool
 ```
 
-Функция «export html»: выгружает. Возвращает `bool`. Вызывает: `_flag`. Вызывается из: `export_documents`, `test_html_file_written`, `test_real_document_and_exports`. Структура: строк: 2.
+Функция «export html»: выгружает. Возвращает `bool`. Вызывает: `_flag`. Вызывается из: `export_documents`, `test_html_file_written`, `test_html_is_a_source_on_either_side`, `test_html_versions_compare_by_sections`, `test_identical_html_documents_have_no_changes`. Структура: строк: 2.
 
 #### `set_export_html()`
 
@@ -199,7 +199,7 @@ def export_html(self) -> bool
 def set_export_html(self, value: bool) -> None
 ```
 
-Функция «set export html»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `save`. Структура: ветвлений: 1, строк: 2.
+Функция «set export html»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_apply_html`. Структура: ветвлений: 1, строк: 2.
 
 #### `mockup_mode()`
 
@@ -219,7 +219,7 @@ def mockup_mode(self) -> str
 def set_mockup_mode(self, value: str) -> None
 ```
 
-Функция «set mockup mode»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `save`. Структура: строк: 2.
+Функция «set mockup mode»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_apply_mockup`. Структура: строк: 2.
 
 #### `export_focus()`
 
@@ -239,7 +239,7 @@ def export_focus(self) -> str
 def set_export_focus(self, value: str) -> None
 ```
 
-Функция «set export focus»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `save`. Структура: строк: 2.
+Функция «set export focus»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_apply_focus`. Структура: строк: 2.
 
 #### `last_dir()`
 
@@ -269,7 +269,7 @@ def set_last_dir(self, value: str) -> None
 def status(self, message: str) -> None
 ```
 
-Функция «status». Принимает: `message`. Возвращает `None`. Вызывается из: `_on_done`, `_on_failed`, `_on_finished`, `_on_progress`, `_open_visual`. Структура: строк: 2.
+Функция «status». Принимает: `message`. Возвращает `None`. Вызывается из: `_applied`, `_on_done`, `_on_failed`, `_on_finished`, `_on_progress`. Структура: строк: 2.
 
 ## Кто использует
 

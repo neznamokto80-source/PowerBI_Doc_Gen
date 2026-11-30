@@ -291,6 +291,16 @@ def test_html_search_and_print_styles(sample_result)
 
 Тест-функция: проверяет сценарий «html search and print styles». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_html`. Структура: строк: 5.
 
+## `test_html_opens_group_and_highlights_title()`
+
+*Сигнатура:*
+
+```python
+def test_html_opens_group_and_highlights_title(sample_result)
+```
+
+Переход по якорю группы раскрывает её и подсвечивает название.
+
 ## `test_html_highlights_formulas()`
 
 *Сигнатура:*

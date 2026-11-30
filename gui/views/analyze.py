@@ -15,6 +15,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from gui.views.base import PATH_MAX_WIDTH
 from gui.worker import AnalyzeWorker
 
 
@@ -41,6 +42,7 @@ class FilePanel(QWidget):
 
         self.path_edit = QLineEdit()
         self.path_edit.setPlaceholderText("Путь к файлу .pbit или .pbix")
+        self.path_edit.setMaximumWidth(PATH_MAX_WIDTH)
         self.path_edit.returnPressed.connect(self.run_analysis)
 
         browse = QPushButton("Выбрать файл…")
@@ -52,12 +54,20 @@ class FilePanel(QWidget):
         self.run_button.setMinimumHeight(34)
         self.run_button.clicked.connect(self.run_analysis)
 
+        self.export_button = QPushButton("Выгрузка →")
+        self.export_button.setObjectName("secondary")
+        self.export_button.setToolTip("Перейти к формированию Excel и HTML")
+        self.export_button.setEnabled(False)
+        self.export_button.clicked.connect(self._request_export)
+
         row = QHBoxLayout()
         row.setSpacing(8)
         row.addWidget(QLabel("Файл:"))
-        row.addWidget(self.path_edit, 1)
+        row.addWidget(self.path_edit)
         row.addWidget(browse)
         row.addWidget(self.run_button)
+        row.addWidget(self.export_button)
+        row.addStretch(1)
         layout.addLayout(row)
 
         self.progress = QProgressBar()
@@ -70,18 +80,7 @@ class FilePanel(QWidget):
         self.summary = QLabel("Файл не выбран.")
         self.summary.setObjectName("subtitle")
         self.summary.setWordWrap(True)
-
-        self.export_button = QPushButton("Выгрузка →")
-        self.export_button.setObjectName("secondary")
-        self.export_button.setToolTip("Перейти к формированию Excel и HTML")
-        self.export_button.setEnabled(False)
-        self.export_button.clicked.connect(self._request_export)
-
-        summary_row = QHBoxLayout()
-        summary_row.setSpacing(8)
-        summary_row.addWidget(self.summary, 1)
-        summary_row.addWidget(self.export_button)
-        layout.addLayout(summary_row)
+        layout.addWidget(self.summary)
 
         self.warnings = QLabel("")
         self.warnings.setObjectName("tooltip")

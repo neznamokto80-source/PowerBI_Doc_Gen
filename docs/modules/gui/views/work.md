@@ -46,7 +46,7 @@
 def __init__(self, context, log, parent=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Что делает: создаёт `QVBoxLayout`, `FilePanel`, `DocsPanel`. Принимает: `context`, `log`, `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 17.
+Вспомогательная функция «init»: инициализирует. Что делает: создаёт `QVBoxLayout`, `FilePanel`, `DocsPanel`. Принимает: `context`, `log`, `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 16.
 
 #### `show_export()`
 
@@ -67,16 +67,6 @@ def _ensure_export_dialog(self) -> ExportDialog
 ```
 
 Создать окно выгрузки один раз и обновлять его при повторном открытии.
-
-#### `open_settings()`
-
-*Сигнатура:*
-
-```python
-def open_settings(self) -> None
-```
-
-Перейти в раздел «Настройки» (из окна выгрузки).
 
 #### `refresh()`
 

@@ -23,6 +23,7 @@
 
 **Модули проекта:**
 
+- from [`gui.views.base`](base.md) import PATH_MAX_WIDTH
 - from [`gui.worker`](../worker.md) import AnalyzeWorker
 
 ## Класс `FilePanel`
@@ -51,7 +52,7 @@ def __init__(self, context, log, parent=None)
 def _build_ui(self) -> None
 ```
 
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `QLineEdit`, `QPushButton`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 54.
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `QLineEdit`, `QPushButton`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 52.
 
 #### `browse()`
 

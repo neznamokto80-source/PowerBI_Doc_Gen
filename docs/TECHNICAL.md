@@ -5,7 +5,7 @@
 Подробное описание архитектуры — в
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Модулей: **43**, функций и методов: **473**, из них без докстринга в коде (описание строится по коду): **292**.
+Модулей: **47**, функций и методов: **535**, из них без докстринга в коде (описание строится по коду): **326**.
 
 ## Как обновлять
 
@@ -32,10 +32,10 @@ python tools/gen_module_docs.py
 ## Оглавление по пакетам
 
 - [`(корень)`](modules/index.md) — 1
-- [`core/`](modules/core/index.md) — 14
+- [`core/`](modules/core/index.md) — 16
 - [`gui/`](modules/gui/index.md) — 7
   - [`gui/views/`](modules/gui/views/index.md) — 9
-- [`tests/`](modules/tests/index.md) — 11
+- [`tests/`](modules/tests/index.md) — 13
 - [`tools/`](modules/tools/index.md) — 1
 
 ## Архитектура
@@ -59,9 +59,9 @@ python tools/gen_module_docs.py
 | Пакет | Файлов | Назначение |
 | --- | --- | --- |
 | `(корень)` | 1 | Точка входа интерфейса: `run_gui.py`. |
-| `core` | 14 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
+| `core` | 16 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
 | `gui` | 16 | Интерфейс PowerBI DocGen (PyQt5). |
-| `tests` | 11 | Тесты PowerBI DocGen. |
+| `tests` | 13 | Тесты PowerBI DocGen. |
 | `tools` | 1 | Пакет проекта |
 
 ## Покрытие докстрингами
@@ -71,15 +71,15 @@ python tools/gen_module_docs.py
 | Модуль | Без описания | Всего функций |
 | --- | --- | --- |
 | `core/schema.py` | 28 | 43 |
+| `core/diff.py` | 25 | 36 |
 | `gui/context.py` | 23 | 23 |
 | `tools/gen_module_docs.py` | 21 | 38 |
-| `core/diff.py` | 20 | 26 |
 | `gui/views/docs.py` | 16 | 23 |
-| `tests/test_exports.py` | 14 | 28 |
+| `gui/views/diff.py` | 14 | 16 |
+| `tests/test_exports.py` | 14 | 29 |
+| `gui/views/settings.py` | 11 | 11 |
 | `core/lineage.py` | 10 | 19 |
-| `gui/views/diff.py` | 10 | 11 |
 | `core/document.py` | 9 | 25 |
-| `core/pbit_report.py` | 9 | 23 |
 
 ## Все модули
 
@@ -91,7 +91,9 @@ python tools/gen_module_docs.py
 | [`core/document.py`](modules/core/document.md) | Разделы документации — общий слой для Excel и HTML. |
 | [`core/export_excel.py`](modules/core/export_excel.md) | Выгрузка документации в Excel. |
 | [`core/export_html.py`](modules/core/export_html.md) | Выгрузка документации в HTML-фрагмент для Confluence. |
+| [`core/html_diff.py`](modules/core/html_diff.md) | Сравнение двух HTML-выгрузок документации. |
 | [`core/lineage.py`](modules/core/lineage.md) | Граф зависимостей документации: источники, таблицы, столбцы, меры, визуалы. |
+| [`core/linkcheck.py`](modules/core/linkcheck.md) | Самопроверка ссылок и якорей выгруженного документа. |
 | [`core/mockup_grid.py`](modules/core/mockup_grid.md) | Макет листа отчёта: структурная сетка блоков. |
 | [`core/mockup_positional.py`](modules/core/mockup_positional.md) | Позиционный макет листа: блоки пропорционально координатам Layout. |
 | [`core/pbit_model.py`](modules/core/pbit_model.md) | Разбор слоя модели ``.pbit`` — ``DataModelSchema``. |
@@ -121,7 +123,9 @@ python tools/gen_module_docs.py
 | [`tests/test_analyzer.py`](modules/tests/test_analyzer.md) | Модуль без описания. |
 | [`tests/test_diff.py`](modules/tests/test_diff.md) | Сравнение версий отчёта: «Что изменилось» и HTML-выгрузка. |
 | [`tests/test_exports.py`](modules/tests/test_exports.md) | Модуль без описания. |
+| [`tests/test_html_diff.py`](modules/tests/test_html_diff.md) | Сравнение двух HTML-выгрузок документации (без .pbit). |
 | [`tests/test_lineage.py`](modules/tests/test_lineage.md) | Модуль без описания. |
+| [`tests/test_linkcheck.py`](modules/tests/test_linkcheck.md) | Самопроверка ссылок и якорей: дубликаты id и переходы без цели. |
 | [`tests/test_mockup.py`](modules/tests/test_mockup.md) | Модуль без описания. |
 | [`tests/test_pbit_model.py`](modules/tests/test_pbit_model.md) | Модуль без описания. |
 | [`tests/test_pbit_report.py`](modules/tests/test_pbit_report.md) | Модуль без описания. |

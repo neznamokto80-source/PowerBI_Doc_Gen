@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from core.document import Block, Link, Section, build_document
+from core.document import Block, Link, RichText, Section, build_document
 from core.mockup_grid import GRID_HEADERS, KIND_SECTION, build_grid
 from core.mockup_positional import page_boxes
 from gui.views.base import EmptyState, fill_table
@@ -188,8 +188,9 @@ class DocsPanel(QWidget):
         self.tabs.addTab(wrapper, section.name)
         self._tables[id(wrapper)] = table
         self._section_tabs[section.name] = self.tabs.count() - 1
-        if section.name == "Визуальные элементы":
-            table.cellClicked.connect(self._on_visual_table_click)
+        # Ссылки в ячейках работают во всех разделах: название таблицы
+        # в «Справочнике таблиц» ведёт к её группе в «Столбцах»/«Мерах».
+        table.cellClicked.connect(self._on_cell_link)
 
     @staticmethod
     def _block_rows(section: Section) -> Dict[str, int]:
@@ -422,13 +423,17 @@ class DocsPanel(QWidget):
             return True
         return False
 
-    def _on_visual_table_click(self, row: int, column: int) -> None:
-        """Клик по полю визуала: переход к его столбцу или мере."""
-        values = self._section_rows.get("Визуальные элементы") or []
+    def _on_cell_link(self, row: int, column: int) -> None:
+        """Клик по ячейке со ссылкой: переход к её якорю."""
+        name = self.tabs.tabText(self.tabs.currentIndex())
+        values = self._section_rows.get(name) or []
         if not (0 <= row < len(values)):
             return
         cells = values[row]
         value = cells[column] if column < len(cells) else None
+        if isinstance(value, RichText):
+            value = next((part for part in value.parts
+                          if isinstance(part, Link)), None)
         if isinstance(value, Link):
             self._goto_anchor(value.href)
 

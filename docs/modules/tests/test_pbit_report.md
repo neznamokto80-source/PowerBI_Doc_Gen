@@ -18,7 +18,7 @@
 
 **Модули проекта:**
 
-- from [`core.pbit_report`](../core/pbit_report.md) import _ast_text, parse_report
+- from [`core.pbit_report`](../core/pbit_report.md) import _ast_text, parse_report, visual_title
 - from [`tests.conftest`](conftest.md) import layout
 
 ## `test_pages_and_sizes()`
@@ -30,6 +30,16 @@ def test_pages_and_sizes()
 ```
 
 Тест-функция: проверяет сценарий «pages and sizes». Ничего не возвращает. Вызывает: `parse_report`, `layout`. Структура: строк: 10.
+
+## `test_dynamic_title_from_measure_and_column()`
+
+*Сигнатура:*
+
+```python
+def test_dynamic_title_from_measure_and_column()
+```
+
+Динамический заголовок: «[Название]» и «таблица[Поле]» вместо пустой строки.
 
 ## `test_visual_type_title_and_placement()`
 

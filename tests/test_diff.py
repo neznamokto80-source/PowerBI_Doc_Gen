@@ -1,12 +1,17 @@
 """Сравнение версий отчёта: «Что изменилось» и HTML-выгрузка."""
 from __future__ import annotations
 
+import json
 from copy import deepcopy
 from pathlib import Path
 
+from openpyxl import load_workbook
+
 from core.diff import (ADDED, CHANGED, REMOVED, build_diff_html, compare,
-                       default_diff_name, export_diff_html)
+                       default_diff_excel_name, default_diff_name,
+                       export_diff_html)
 from core.document import cell_text
+from core.export_excel import export_diff_excel
 from core.schema import ColumnDoc
 
 
@@ -74,6 +79,53 @@ def test_new_page_is_reported(sample_result):
     assert any(row[1] == ADDED and row[0] == "Детали" for row in rows)
 
 
+def test_untitled_visuals_are_matched_without_loss(tmp_path):
+    """Лист из безымянных визуалов: ключ по месту, ни одно изменение не теряется."""
+    from core.analyzer import analyze
+    from tests.conftest import model_schema, write_pbit
+
+    def config(refs):
+        return {"singleVisual": {
+            "visualType": "tableEx",
+            "projections": {"Values": [{"queryRef": ref} for ref in refs]},
+        }}
+
+    def layout(visuals):
+        return {"id": 0, "sections": [{
+            "id": 0, "name": "ReportSection1", "displayName": "Основная",
+            "ordinal": 0, "width": 1280, "height": 720,
+            "config": json.dumps({"visibility": 0}),
+            "visualContainers": [
+                {"id": "", "x": x, "y": y, "z": index, "width": 300,
+                 "height": 200, "config": json.dumps(config(refs))}
+                for index, (x, y, refs) in enumerate(visuals)
+            ],
+        }]}
+
+    old_visuals = [(10, 10, ["Продажи.Сумма"]),
+                   (320, 10, ["Продажи.Сумма"]),
+                   (630, 10, ["Продажи.Сумма"]),
+                   (940, 10, ["Продажи.Сумма"])]
+    new_visuals = [(10, 10, ["Продажи.Сумма"]),
+                   (320, 10, ["measure: Продажи.Итог"]),
+                   (630, 420, ["Продажи.Сумма"]),
+                   (940, 10, ["Продажи.Сумма"])]
+    old = analyze(str(write_pbit(tmp_path / "old.pbit", model_schema(),
+                                 layout(old_visuals))))
+    new = analyze(str(write_pbit(tmp_path / "new.pbit", model_schema(),
+                                 layout(new_visuals))))
+
+    diff = compare(old, new)
+    rows = block_rows(diff, "Визуалы")
+    changed = [row for row in rows if row[1] == CHANGED]
+    added = [row for row in rows if row[1] == ADDED]
+    removed = [row for row in rows if row[1] == REMOVED]
+    assert len(changed) == 1 and changed[0][2] == "Поля"
+    assert len(added) == 1 and "x:630 y:420" in added[0][0]
+    assert len(removed) == 1 and "x:630 y:10" in removed[0][0]
+    assert all(row[0].startswith("Основная · ") for row in rows)
+
+
 def test_diff_html_export(sample_result, tmp_path):
     new = deepcopy(sample_result)
     new.model.measure("Итог").expression = "SUM(Продажи[Сумма]) + 1"
@@ -81,12 +133,39 @@ def test_diff_html_export(sample_result, tmp_path):
 
     html = build_diff_html(diff)
     assert "Что изменилось" in html
-    assert 'id="sec-svodka-izmeneniy"' in html
-    assert 'id="sec-mery"' in html
+    assert 'id="changes-sec-svodka-izmeneniy"' in html
+    assert 'id="changes-sec-mery"' in html
     assert "Сводка изменений" in html
+    assert 'id="pbi-filter"' in html
+    assert "hashchange" in html
+    # В выгрузке есть и полная документация версии «стало».
+    assert 'id="sec-mery"' in html
+    assert "Документация «стало»" in html
+    assert "Формула (DAX)" in html
 
     path = export_diff_html(diff, str(tmp_path / "diff.html"))
     content = Path(path).read_text(encoding="utf-8")
     assert content.startswith("<style>")
     assert "Сравнение версий отчёта" in content
     assert default_diff_name(diff).startswith("diff_sample_")
+
+
+def test_diff_excel_contains_changes_and_new_document(sample_result, tmp_path):
+    new = deepcopy(sample_result)
+    new.model.measure("Итог").expression = "SUM(Продажи[Сумма]) + 2"
+    diff = compare(sample_result, new)
+
+    path = export_diff_excel(diff, str(tmp_path / "diff.xlsx"))
+    workbook = load_workbook(path)
+    names = workbook.sheetnames
+    assert "Сводка изменений" in names
+    assert "Изм. Меры" in names
+    assert "Меры" in names  # полная документация «стало»
+
+    sheet = workbook["Изм. Меры"]
+    changed_rows = [row for row in sheet.iter_rows(min_row=2)
+                    if len(row) > 2 and row[1].value == CHANGED
+                    and row[2].value == "Формула"]
+    assert changed_rows and changed_rows[0][0].fill.patternType == "solid"
+    assert default_diff_excel_name(diff).startswith("diff_sample_")
+    assert default_diff_excel_name(diff).endswith(".xlsx")

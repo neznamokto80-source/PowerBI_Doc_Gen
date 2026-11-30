@@ -8,8 +8,6 @@ from __future__ import annotations
 import os
 from typing import List
 
-from PyQt5.QtCore import QUrl
-from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -21,6 +19,7 @@ from PyQt5.QtWidgets import (
 
 from core.export_excel import default_excel_name, export_excel
 from core.export_html import default_html_name, export_html
+from gui.views.base import offer_open
 
 MOCKUP_MODES = {
     "Оба макета (структура и расположение)": "both",
@@ -33,11 +32,10 @@ MOCKUP_MODES = {
 class ExportDialog(QDialog):
     """Модальное окно выгрузки: показывает настройки и пишет файлы."""
 
-    def __init__(self, context, log, on_settings=None, parent=None):
+    def __init__(self, context, log, parent=None):
         super().__init__(parent)
         self.context = context
         self.log = log
-        self.on_settings = on_settings
         self.setWindowTitle("Выгрузка документации")
         self.setModal(True)
         self.setMinimumWidth(600)
@@ -68,8 +66,8 @@ class ExportDialog(QDialog):
         layout.setSpacing(12)
 
         hint = QLabel(
-            "Параметры выгрузки задаются в разделе «Настройки». Здесь — "
-            "проверка выбранного и запуск записи.")
+            "Параметры выгрузки задаются в разделе «Настройки» и применяются "
+            "сразу. Здесь — проверка выбранного и запуск записи.")
         hint.setObjectName("subtitle")
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -77,14 +75,6 @@ class ExportDialog(QDialog):
         self.settings_label = QLabel("")
         self.settings_label.setWordWrap(True)
         layout.addWidget(self.settings_label)
-
-        settings_button = QPushButton("Изменить настройки…")
-        settings_button.setObjectName("secondary")
-        settings_button.clicked.connect(self.open_settings)
-        settings_row = QHBoxLayout()
-        settings_row.addWidget(settings_button)
-        settings_row.addStretch()
-        layout.addLayout(settings_row)
 
         self.run_button = QPushButton("Сформировать документы")
         self.run_button.setObjectName("primary")
@@ -132,11 +122,6 @@ class ExportDialog(QDialog):
     #  Действия
     # ------------------------------------------------------------------ #
 
-    def open_settings(self) -> None:
-        self.accept()
-        if self.on_settings is not None:
-            self.on_settings()
-
     def export_documents(self) -> None:
         result = self.context.result
         if result is None:
@@ -165,15 +150,18 @@ class ExportDialog(QDialog):
         title = self.context.title
 
         files: List[str] = []
+        problems: List[str] = []
         try:
             if excel:
                 path = os.path.join(out_dir, default_excel_name(result))
-                export_excel(result, path, focus=focus, mockup=mode != "none")
+                export_excel(result, path, focus=focus, mockup=mode != "none",
+                             problems=problems)
                 files.append(path)
                 self.log(f"Excel: {path}", "ok")
             if html_export:
                 path = os.path.join(out_dir, default_html_name(result))
-                export_html(result, path, focus=focus, mockup=mode, title=title)
+                export_html(result, path, focus=focus, mockup=mode, title=title,
+                            problems=problems)
                 files.append(path)
                 self.log(f"HTML: {path}", "ok")
         except OSError as error:
@@ -182,34 +170,24 @@ class ExportDialog(QDialog):
             return
 
         self.result_label.setText("Готово:\n" + "\n".join(files))
+        if problems:
+            self.result_label.setText(
+                self.result_label.text()
+                + f"\n\nПроверка ссылок: проблем — {len(problems)}.")
+            for problem in problems:
+                self.log(f"Проверка ссылок: {problem}", "warning")
+            QMessageBox.warning(
+                self, "Проверка ссылок",
+                "В документе есть проблемы со ссылками:\n\n"
+                + "\n".join(f"• {item}" for item in problems[:10])
+                + "\n\nФайлы записаны, но переходы стоит проверить.")
         self._fit_to_content()
         self.context.status(f"Документы сформированы: {len(files)}")
         self._offer_open(files)
 
     def _offer_open(self, files: List[str]) -> None:
-        """Спросить, что открыть: единственный файл или папку с файлами.
-
-        Один файл — открываем его самого; несколько форматов — папку, чтобы
-        не выбирать между Excel и HTML.
-        """
-        if not files:
-            return
-        if len(files) == 1:
-            answer = QMessageBox.question(
-                self, "Готово",
-                f"Файл сформирован:\n{files[0]}\n\nОткрыть его?",
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
-            if answer == QMessageBox.Yes:
-                QDesktopServices.openUrl(QUrl.fromLocalFile(files[0]))
-            return
-        answer = QMessageBox.question(
-            self, "Готово",
-            "Сформированы файлы:\n" + "\n".join(files)
-            + "\n\nОткрыть папку с ними?",
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
-        if answer == QMessageBox.Yes:
-            QDesktopServices.openUrl(
-                QUrl.fromLocalFile(os.path.dirname(files[0])))
+        """Спросить, что открыть: единственный файл или папку с файлами."""
+        offer_open(self, files)
 
     # ------------------------------------------------------------------ #
     #  Обновление

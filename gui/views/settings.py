@@ -20,12 +20,13 @@ from gui.views.export import MOCKUP_MODES
 
 
 class SettingsPage(QWidget):
-    """Настройки сохраняются в QSettings и применяются сразу."""
+    """Настройки сохраняются в QSettings и применяются сразу, без кнопки."""
 
     def __init__(self, context, log, parent=None):
         super().__init__(parent)
         self.context = context
         self.log = log
+        self._loading = False
         self._build_ui()
         self.refresh()
 
@@ -36,8 +37,8 @@ class SettingsPage(QWidget):
 
         layout.addWidget(PageHeader(
             "Настройки",
-            "Тема применяется сразу; настройки выгрузки используются окном "
-            "«Выгрузка документации».",
+            "Все изменения применяются сразу и запоминаются; отдельного "
+            "сохранения нет.",
         ))
 
         appearance = QGroupBox("Оформление")
@@ -61,6 +62,7 @@ class SettingsPage(QWidget):
         dir_row.setSpacing(8)
         dir_row.addWidget(QLabel("Папка по умолчанию:"))
         self.dir_edit = QLineEdit()
+        self.dir_edit.textChanged.connect(self._apply_dir)
         dir_row.addWidget(self.dir_edit, 1)
         browse = QPushButton("Выбрать…")
         browse.setObjectName("secondary")
@@ -73,6 +75,7 @@ class SettingsPage(QWidget):
         title_row.addWidget(QLabel("Заголовок документа:"))
         self.title_edit = QLineEdit()
         self.title_edit.setPlaceholderText("Пусто — заголовок по имени файла")
+        self.title_edit.textChanged.connect(self._apply_title)
         title_row.addWidget(self.title_edit, 1)
         output_layout.addLayout(title_row)
 
@@ -80,7 +83,9 @@ class SettingsPage(QWidget):
         formats_row.setSpacing(16)
         formats_row.addWidget(QLabel("Форматы:"))
         self.excel_check = QCheckBox("Excel (.xlsx)")
+        self.excel_check.toggled.connect(self._apply_excel)
         self.html_check = QCheckBox("HTML для Confluence")
+        self.html_check.toggled.connect(self._apply_html)
         formats_row.addWidget(self.excel_check)
         formats_row.addWidget(self.html_check)
         formats_row.addStretch()
@@ -91,6 +96,7 @@ class SettingsPage(QWidget):
         mockup_row.addWidget(QLabel("Макет в HTML:"))
         self.mockup_combo = QComboBox()
         self.mockup_combo.addItems(list(MOCKUP_MODES))
+        self.mockup_combo.currentIndexChanged.connect(self._apply_mockup)
         mockup_row.addWidget(self.mockup_combo, 1)
         output_layout.addLayout(mockup_row)
 
@@ -98,18 +104,11 @@ class SettingsPage(QWidget):
         focus_row.setSpacing(8)
         focus_row.addWidget(QLabel("Фокус lineage:"))
         self.focus_combo = QComboBox()
+        self.focus_combo.currentIndexChanged.connect(self._apply_focus)
         focus_row.addWidget(self.focus_combo, 1)
         output_layout.addLayout(focus_row)
 
         layout.addWidget(output)
-
-        save = QPushButton("Сохранить настройки")
-        save.setObjectName("primary")
-        save.clicked.connect(self.save)
-        row = QHBoxLayout()
-        row.addWidget(save)
-        row.addStretch()
-        layout.addLayout(row)
 
         note = QLabel("Настройки хранятся в профиле пользователя и не попадают в репозиторий.")
         note.setObjectName("tooltip")
@@ -122,38 +121,74 @@ class SettingsPage(QWidget):
         if path:
             self.dir_edit.setText(path)
 
-    def save(self) -> None:
-        self.context.set_export_dir(self.dir_edit.text().strip())
-        self.context.set_title(self.title_edit.text().strip())
-        self.context.set_export_excel(self.excel_check.isChecked())
-        self.context.set_export_html(self.html_check.isChecked())
+    # ------------------------------------------------------------------ #
+    #  Немедленное применение
+    # ------------------------------------------------------------------ #
+
+    def _applied(self) -> None:
+        self.context.status("Настройки применены")
+
+    def _apply_dir(self, value: str) -> None:
+        if self._loading:
+            return
+        self.context.set_export_dir(value.strip())
+
+    def _apply_title(self, value: str) -> None:
+        if self._loading:
+            return
+        self.context.set_title(value.strip())
+
+    def _apply_excel(self, checked: bool) -> None:
+        if self._loading:
+            return
+        self.context.set_export_excel(checked)
+        self._applied()
+
+    def _apply_html(self, checked: bool) -> None:
+        if self._loading:
+            return
+        self.context.set_export_html(checked)
+        self._applied()
+
+    def _apply_mockup(self, _index: int) -> None:
+        if self._loading:
+            return
         self.context.set_mockup_mode(
             MOCKUP_MODES.get(self.mockup_combo.currentText(), "both"))
+        self._applied()
+
+    def _apply_focus(self, _index: int) -> None:
+        if self._loading:
+            return
         self.context.set_export_focus(str(self.focus_combo.currentData() or ""))
-        self.context.status("Настройки сохранены")
-        self.log("Настройки сохранены", "ok")
+        self._applied()
 
     def refresh(self) -> None:
-        self.theme_combo.blockSignals(True)
-        self.theme_combo.setCurrentText(self.context.theme)
-        self.theme_combo.blockSignals(False)
-        self.dir_edit.setText(self.context.export_dir)
-        self.title_edit.setText(self.context.title)
-        self.excel_check.setChecked(self.context.export_excel)
-        self.html_check.setChecked(self.context.export_html)
-        mode = self.context.mockup_mode
-        for title, value in MOCKUP_MODES.items():
-            if value == mode:
-                self.mockup_combo.setCurrentText(title)
-                break
+        self._loading = True
+        try:
+            self.theme_combo.blockSignals(True)
+            self.theme_combo.setCurrentText(self.context.theme)
+            self.theme_combo.blockSignals(False)
+            self.dir_edit.setText(self.context.export_dir)
+            self.title_edit.setText(self.context.title)
+            self.excel_check.setChecked(self.context.export_excel)
+            self.html_check.setChecked(self.context.export_html)
+            mode = self.context.mockup_mode
+            for title, value in MOCKUP_MODES.items():
+                if value == mode:
+                    self.mockup_combo.setCurrentText(title)
+                    break
 
-        self.focus_combo.clear()
-        self.focus_combo.addItem("Без фокуса (весь граф)", "")
-        result = self.context.result
-        if result is not None and result.lineage is not None:
-            for node_id, node_type, name in result.lineage.focus_options():
-                self.focus_combo.addItem(f"{node_id} · {node_type} · {name}", node_id)
-        saved = self.context.export_focus
-        index = self.focus_combo.findData(saved)
-        if index >= 0:
-            self.focus_combo.setCurrentIndex(index)
+            self.focus_combo.clear()
+            self.focus_combo.addItem("Без фокуса (весь граф)", "")
+            result = self.context.result
+            if result is not None and result.lineage is not None:
+                for node_id, node_type, name in result.lineage.focus_options():
+                    self.focus_combo.addItem(
+                        f"{node_id} · {node_type} · {name}", node_id)
+            saved = self.context.export_focus
+            index = self.focus_combo.findData(saved)
+            if index >= 0:
+                self.focus_combo.setCurrentIndex(index)
+        finally:
+            self._loading = False

@@ -1,6 +1,6 @@
 import json
 
-from core.pbit_report import _ast_text, parse_report
+from core.pbit_report import _ast_text, parse_report, visual_title
 from tests.conftest import layout
 
 
@@ -14,6 +14,21 @@ def test_pages_and_sizes():
     assert page.size == "1280 x 720"
     assert page.visibility == "Да"
     assert len(page.visuals) == 2
+
+
+def test_dynamic_title_from_measure_and_column():
+    """Динамический заголовок: «[Название]» и «таблица[Поле]» вместо пустой строки."""
+    measure = {"singleVisual": {"visualType": "columnChart", "vcObjects": {
+        "title": [{"properties": {"text": {"expr": {
+            "Measure": {"Expression": {"SourceRef": {"Entity": "Measure"}},
+                        "Property": "Название"}}}}}]}}}
+    assert visual_title(measure) == "[Название]"
+
+    column = {"singleVisual": {"visualType": "columnChart", "vcObjects": {
+        "title": [{"properties": {"text": {"expr": {
+            "Column": {"Expression": {"SourceRef": {"Entity": "параметр"}},
+                       "Property": "Параметр"}}}}}]}}}
+    assert visual_title(column) == "параметр[Параметр]"
 
 
 def test_visual_type_title_and_placement():

@@ -23,14 +23,13 @@
 
 **Внешние пакеты:**
 
-- `from PyQt5.QtCore import QUrl`
-- `from PyQt5.QtGui import QDesktopServices`
 - `from PyQt5.QtWidgets import QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout`
 
 **Модули проекта:**
 
 - from [`core.export_excel`](../../core/export_excel.md) import default_excel_name, export_excel
 - from [`core.export_html`](../../core/export_html.md) import default_html_name, export_html
+- from [`gui.views.base`](base.md) import offer_open
 
 ## Константы
 
@@ -51,10 +50,10 @@
 *Сигнатура:*
 
 ```python
-def __init__(self, context, log, on_settings=None, parent=None)
+def __init__(self, context, log, parent=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Принимает: `context`, `log`, `on_settings`, `parent`. Ничего не возвращает. Вызывает: `__init__`, `_build_ui`, `refresh`, `_fit_to_content`. Структура: строк: 11.
+Вспомогательная функция «init»: инициализирует. Принимает: `context`, `log`, `parent`. Ничего не возвращает. Вызывает: `__init__`, `_build_ui`, `refresh`, `_fit_to_content`. Структура: строк: 10.
 
 #### `_fit_to_content()`
 
@@ -84,7 +83,7 @@ def showEvent(self, event) -> None
 def _build_ui(self) -> None
 ```
 
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QPushButton`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 43.
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QPushButton`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 35.
 
 #### `_summary()`
 
@@ -94,17 +93,7 @@ def _build_ui(self) -> None
 def _summary(self) -> str
 ```
 
-Вспомогательная функция «summary». Возвращает `str`. Вызывается из: `refresh`. Структура: ветвлений: 4, циклов: 1, строк: 21.
-
-#### `open_settings()`
-
-*Сигнатура:*
-
-```python
-def open_settings(self) -> None
-```
-
-Функция «open settings»: открывает. Возвращает `None`. Структура: ветвлений: 1, строк: 4.
+Вспомогательная функция «summary». Возвращает `str`. Вызывается из: `_build_ui`, `refresh`. Структура: ветвлений: 4, циклов: 1, строк: 21.
 
 #### `export_documents()`
 
@@ -114,7 +103,7 @@ def open_settings(self) -> None
 def export_documents(self) -> None
 ```
 
-Функция «export documents»: выгружает. Возвращает `None`. Вызывает: `find_id`, `default_excel_name`, `export_excel`, `log`, `default_html_name`, `export_html`. Действия: пишет в лог, обновляет текст интерфейса. Структура: ветвлений: 5, строк: 48.
+Функция «export documents»: выгружает. Возвращает `None`. Вызывает: `find_id`, `default_excel_name`, `export_excel`, `log`, `default_html_name`, `export_html`. Действия: пишет в лог, обновляет текст интерфейса. Структура: ветвлений: 6, циклов: 1, строк: 62.
 
 #### `_offer_open()`
 
@@ -125,9 +114,6 @@ def _offer_open(self, files: List[str]) -> None
 ```
 
 Спросить, что открыть: единственный файл или папку с файлами.
-
-Один файл — открываем его самого; несколько форматов — папку, чтобы
-не выбирать между Excel и HTML.
 
 #### `refresh()`
 

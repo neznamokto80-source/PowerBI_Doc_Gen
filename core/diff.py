@@ -11,9 +11,10 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Callable, Dict, List, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from core.document import Section, cell_text
+from core.linkcheck import check_html
 from core.schema import AnalysisResult, section_anchor
 
 ADDED = "Добавлено"
@@ -29,11 +30,17 @@ _Fields = Sequence[Tuple[str, Callable[[Any], Any]]]
 
 @dataclass
 class DiffResult:
-    """Результат сравнения: готовые разделы и счётчики."""
+    """Результат сравнения: готовые разделы и счётчики.
 
-    old: AnalysisResult
-    new: AnalysisResult
+    ``old``/``new`` заполнены для сравнения файлов Power BI; при сравнении
+    HTML-выгрузок достаточно ``old_label``/``new_label``.
+    """
+
+    old: Optional[AnalysisResult] = None
+    new: Optional[AnalysisResult] = None
     sections: List[Section] = field(default_factory=list)
+    old_label: str = ""
+    new_label: str = ""
 
     @property
     def totals(self) -> Dict[str, int]:
@@ -60,6 +67,30 @@ class DiffResult:
         totals = self.totals
         return (f"изменений: {self.total} (добавлено {totals[ADDED]}, "
                 f"удалено {totals[REMOVED]}, изменено {totals[CHANGED]})")
+
+    @property
+    def old_name(self) -> str:
+        if self.old is not None:
+            return self.old.file_name
+        return self.old_label or "было"
+
+    @property
+    def new_name(self) -> str:
+        if self.new is not None:
+            return self.new.file_name
+        return self.new_label or "стало"
+
+    @property
+    def old_stem(self) -> str:
+        return _stem(self.old_name)
+
+    @property
+    def new_stem(self) -> str:
+        return _stem(self.new_name)
+
+
+def _stem(name: str) -> str:
+    return os.path.splitext(os.path.basename(str(name or "")))[0] or "report"
 
 
 # --------------------------------------------------------------------------- #
@@ -128,12 +159,32 @@ def _pages(result: AnalysisResult) -> Dict[str, Any]:
     return {page.name.casefold(): page for page in result.report.pages}
 
 
-def _visuals(result: AnalysisResult) -> Dict[Tuple[str, str], Any]:
-    found: Dict[Tuple[str, str], Any] = {}
+def _visual_key(page: Any, visual: Any) -> Tuple[str, str]:
+    """Ключ визуала: лист + заголовок, а без заголовка — место на листе.
+
+    На реальных листах по 10–15 визуалов без названия: ключ по типу
+    совпадал у всех, и часть изменений терялась. У визуала с заголовком
+    (в том числе динамическим — «[Название]») положение остаётся
+    сравниваемым полем, у безымянного — становится частью ключа.
+    """
+    page_key = page.name.casefold()
+    title = (visual.title or "").strip()
+    if title:
+        return (page_key, "t:" + title.casefold())
+    return (page_key, "p:" + f"{visual.visual_type.casefold()}"
+                            f"@{round(visual.x)},{round(visual.y)}")
+
+
+def _visuals(result: AnalysisResult) -> Dict[Tuple[str, str, int], Any]:
+    """Визуалы по ключу; третий элемент — номер повтора, чтобы не терять
+    одинаковые безымянные (или одноимённые) визуалы одного листа."""
+    found: Dict[Tuple[str, str, int], Any] = {}
     for page in result.report.pages:
-        for index, visual in enumerate(page.visuals, start=1):
-            label = visual.title or visual.visual_type or f"Визуал {index}"
-            found[(page.name.casefold(), label.casefold())] = visual
+        seen: Dict[Tuple[str, str], int] = {}
+        for visual in page.visuals:
+            base = _visual_key(page, visual)
+            seen[base] = seen.get(base, 0) + 1
+            found[base + (seen[base],)] = visual
     return found
 
 
@@ -176,6 +227,15 @@ def _label_column(column: Any) -> str:
 
 def _label_measure(measure: Any) -> str:
     return measure.name
+
+
+def _label_visual(visual: Any) -> str:
+    """Подпись визуала: лист, название и — для безымянных — место на листе."""
+    name = visual.title or visual.visual_type or "визуал"
+    parts = [visual.page, name]
+    if not visual.title:
+        parts.append(visual.placement)
+    return " · ".join(part for part in parts if part)
 
 
 def _label_relation(relation: Any) -> str:
@@ -221,7 +281,7 @@ def compare(old: AnalysisResult, new: AnalysisResult) -> DiffResult:
             ("Тип", lambda item: item.visual_type),
             ("Положение", lambda item: item.placement),
             ("Поля", _visual_fields),
-        ), lambda item: item.title or item.visual_type),
+        ), _label_visual),
         ("Источники M", _expressions, (
             ("Выражение", lambda item: item.expression),
             ("Тип", lambda item: item.kind),
@@ -241,11 +301,17 @@ def compare(old: AnalysisResult, new: AnalysisResult) -> DiffResult:
         if section.count:
             sections.append(section)
 
+    diff = DiffResult(old=old, new=new, sections=sections)
+    diff.sections.insert(0, _summary_section(diff))
+    return diff
+
+
+def _summary_section(diff: DiffResult) -> Section:
+    """«Сводка изменений»: файлы, дата и счётчики."""
     summary = Section(SUMMARY_NAME, ["Параметр", "Значение"])
     summary.anchor = section_anchor(SUMMARY_NAME)
-    diff = DiffResult(old=old, new=new, sections=[summary] + sections)
-    summary.add(["Файл «было»", old.file_name])
-    summary.add(["Файл «стало»", new.file_name])
+    summary.add(["Файл «было»", diff.old_name])
+    summary.add(["Файл «стало»", diff.new_name])
     summary.add(["Дата сравнения",
                  datetime.now().strftime("%d.%m.%Y %H:%M")])
     totals = diff.totals
@@ -255,39 +321,67 @@ def compare(old: AnalysisResult, new: AnalysisResult) -> DiffResult:
     summary.add(["Изменено", totals[CHANGED]])
     if not diff.has_changes:
         summary.add(["Итог", "Изменений нет"])
-    return diff
+    return summary
 
 
 # --------------------------------------------------------------------------- #
 #  HTML-выгрузка сравнения
 # --------------------------------------------------------------------------- #
 
-def build_diff_html(diff: DiffResult, title: str = "") -> str:
-    """HTML-фрагмент «Что изменилось» (тот же формат, что у документации)."""
-    from core.export_html import _LAYOUT_STYLE, _STYLE, _TOC_STYLE
-    from core.export_html import _escape, _section_html
+def _nav_list(entries: Sequence[Tuple[str, str, str]]) -> str:
+    from core.export_html import _escape
 
-    entries = [(section.anchor or section_anchor(section.name),
+    return "<ol>" + "".join(
+        f'<li><a href="#{_escape(anchor)}">{_escape(name)}</a></li>'
+        for anchor, name, _content in entries) + "</ol>"
+
+
+def build_diff_html(diff: DiffResult, title: str = "",
+                    mockup: str = "both") -> str:
+    """HTML-фрагмент «Что изменилось» и полная документация «стало».
+
+    Сначала идут разделы изменений (их якоря с префиксом ``changes-``, чтобы
+    не совпасть с одноимёнными разделами документа), затем — весь документ
+    новой версии: разделы модели, отчёта и макеты листов.
+    """
+    from core.export_html import (_LAYOUT_STYLE, _SCRIPT, _STYLE, _TOC_STYLE,
+                                  _escape, _search_html, _section_html,
+                                  document_entries)
+
+    changes = [(f"changes-{section.anchor or section_anchor(section.name)}",
                 section.name, _section_html(section))
                for section in diff.sections]
-    doc_title = title or f"Что изменилось: {diff.old.stem} → {diff.new.stem}"
+    documentation: List[Tuple[str, str, str]] = []
+    if diff.new is not None:
+        documentation = document_entries(diff.new, mockup=mockup)
 
-    nav: List[str] = []
+    doc_title = title or f"Что изменилось: {diff.old_stem} → {diff.new_stem}"
+
     body: List[str] = []
-    for anchor, name, content in entries:
-        nav.append(f'<li><a href="#{_escape(anchor)}">{_escape(name)}</a></li>')
+    for anchor, name, content in changes + documentation:
         body.append(f'<section id="{_escape(anchor)}"><h2>{_escape(name)}</h2>'
                     f"{content}</section>")
 
+    nav: List[str] = []
+    if changes:
+        nav.append("      <h3>Изменения</h3>\n"
+                   f"      {_nav_list(changes)}\n")
+    if documentation:
+        nav.append("      <h3>Документация «стало»</h3>\n"
+                   f"      {_nav_list(documentation)}\n")
+
     totals = diff.totals
-    badges = "".join(
-        f'<span class="pbi-badge">{_escape(value)}</span>' for value in (
-            f"Было: {diff.old.file_name}",
-            f"Стало: {diff.new.file_name}",
-            f"Добавлено: {totals[ADDED]}",
-            f"Удалено: {totals[REMOVED]}",
-            f"Изменено: {totals[CHANGED]}",
-        ))
+    badges = [
+        f"Было: {diff.old_name}",
+        f"Стало: {diff.new_name}",
+        f"Добавлено: {totals[ADDED]}",
+        f"Удалено: {totals[REMOVED]}",
+        f"Изменено: {totals[CHANGED]}",
+    ]
+    if documentation:
+        badges.append(f"Разделов «стало»: {len(documentation)}")
+    badge_html = "".join(
+        f'<span class="pbi-badge">{_escape(value)}</span>' for value in badges)
 
     return (
         "<style>" + _STYLE + "</style>\n\n"
@@ -295,28 +389,38 @@ def build_diff_html(diff: DiffResult, title: str = "") -> str:
         '  <div class="pbi-header">\n'
         f"    <h1>{_escape(doc_title)}</h1>\n"
         "    <p>Сравнение версий отчёта · PowerBI DocGen</p>\n"
-        f"    <div>{badges}</div>\n"
+        f"    <div>{badge_html}</div>\n"
         "  </div>\n\n"
         '  <div class="pbi-layout" style="' + _LAYOUT_STYLE + '">\n\n'
         '    <main class="pbi-content">\n\n'
         + "\n\n".join("      " + part for part in body)
         + "\n\n    </main>\n\n"
         f'    <aside class="pbi-toc" style="{_TOC_STYLE}">\n'
+        + _search_html() +
         "      <h2>Содержание</h2>\n"
         '      <nav aria-label="Содержание">\n'
-        f"        <ol>{''.join(nav)}</ol>\n"
+        + "".join(nav) +
         "      </nav>\n"
         "    </aside>\n\n"
         "  </div>\n\n"
         '  <div class="pbi-footer">Сравнение сформировано по метаданным '
         "Power BI.</div>\n\n"
+        f"  <script>{_SCRIPT}</script>\n\n"
         "</div>\n"
     )
 
 
-def export_diff_html(diff: DiffResult, path: str, title: str = "") -> str:
-    """Записать HTML-фрагмент сравнения в файл UTF-8 и вернуть путь."""
-    content = build_diff_html(diff, title)
+def export_diff_html(diff: DiffResult, path: str, title: str = "",
+                     mockup: str = "both",
+                     problems: Optional[List[str]] = None) -> str:
+    """Записать HTML-фрагмент сравнения в файл UTF-8 и вернуть путь.
+
+    Если передан ``problems``, в него попадут найденные при самопроверке
+    дефекты ссылок — так же, как у документации.
+    """
+    content = build_diff_html(diff, title, mockup=mockup)
+    if problems is not None:
+        problems.extend(check_html(content))
     directory = os.path.dirname(os.path.abspath(path))
     if directory:
         os.makedirs(directory, exist_ok=True)
@@ -328,6 +432,14 @@ def export_diff_html(diff: DiffResult, path: str, title: str = "") -> str:
 def default_diff_name(diff: DiffResult) -> str:
     """Имя файла по умолчанию: ``diff_<было>_<стало>_<дата>.html``."""
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    old = diff.old.stem or "old"
-    new = diff.new.stem or "new"
+    old = diff.old_stem or "old"
+    new = diff.new_stem or "new"
     return f"diff_{old}_{new}_{stamp}.html"
+
+
+def default_diff_excel_name(diff: DiffResult) -> str:
+    """Имя книги сравнения: ``diff_<было>_<стало>_<дата>.xlsx``."""
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    old = diff.old_stem or "old"
+    new = diff.new_stem or "new"
+    return f"diff_{old}_{new}_{stamp}.xlsx"

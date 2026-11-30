@@ -125,10 +125,41 @@ def visual_title(config: Dict[str, Any]) -> str:
             if not isinstance(properties, dict):
                 continue
             text = properties.get("text")
-            literal = _json_obj(text.get("expr") if isinstance(text, dict) else None)
-            value = literal.get("Literal")
-            if isinstance(value, dict) and value.get("Value"):
-                return _unquote(value.get("Value"))
+            expr = text.get("expr") if isinstance(text, dict) else None
+            value = _title_text(expr)
+            if value:
+                return value
+    return ""
+
+
+def _title_text(node: Any) -> str:
+    """Текст заголовка: литерал или выражение динамического заголовка.
+
+    Динамический заголовок Power BI хранит выражением: например, для листа
+    с подписью «[Название]» в Layout лежит ``Measure.Property = "Название"``,
+    а для столбца — ``Column`` с таблицей. Готовой строки в файле нет,
+    поэтому подписью становится читаемая ссылка «[Название]» или
+    «параметр[Параметр]» — иначе визуал выглядит безымянным.
+    """
+    if not isinstance(node, dict):
+        return ""
+    literal = node.get("Literal")
+    if isinstance(literal, dict):
+        return _unquote(literal.get("Value"))
+    for key in ("Measure", "Column"):
+        item = node.get(key)
+        if not isinstance(item, dict) or not item.get("Property"):
+            continue
+        name = _string(item.get("Property"))
+        source = _json_obj(item.get("Expression")).get("SourceRef") or {}
+        entity = _string(source.get("Entity"))
+        if key == "Column" and entity and entity != "Measure":
+            return f"{entity}[{name}]"
+        return f"[{name}]"
+    for value in node.values():
+        found = _title_text(value)
+        if found:
+            return found
     return ""
 
 

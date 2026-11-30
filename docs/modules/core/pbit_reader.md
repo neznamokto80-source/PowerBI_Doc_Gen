@@ -54,7 +54,7 @@ BOM или в UTF-8), поэтому кодировка определяется
 def model_schema(self) -> Dict[str, Any]
 ```
 
-Функция «model schema». Возвращает `Dict[str, Any]`. Вызывается из: `sample_pbit`, `test_calculated_table_detected`, `test_measures_sorted_and_formatted`, `test_parameter_detection_and_queries`, `test_relationship_state`. Структура: строк: 2.
+Функция «model schema». Возвращает `Dict[str, Any]`. Вызывается из: `quirk_result`, `sample_pbit`, `test_calculated_table_detected`, `test_measures_sorted_and_formatted`, `test_parameter_detection_and_queries`. Структура: строк: 2.
 
 #### `layout()`
 

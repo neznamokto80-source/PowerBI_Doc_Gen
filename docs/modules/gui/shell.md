@@ -67,7 +67,7 @@ def __init__(self, context: AppContext | None=None, parent=None)
 def _build_pages(self) -> None
 ```
 
-Вспомогательная функция «build pages»: строит. Что делает: создаёт `WorkPage`, `DiffPage`, `SettingsPage`, `HelpPage`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 9.
+Вспомогательная функция «build pages»: строит. Что делает: создаёт `WorkPage`, `DiffPage`, `SettingsPage`, `HelpPage`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 8.
 
 #### `_build_ui()`
 
@@ -107,7 +107,7 @@ def _add_nav_button(self, layout: QVBoxLayout, label: str, key: str, index: int)
 def _show_page(self, key: str) -> None
 ```
 
-Вспомогательная функция «show page»: показывает. Принимает: `key`. Возвращает `None`. Вызывает: `refresh`. Вызывается из: `__init__`, `_add_nav_button`, `_build_pages`. Структура: ветвлений: 3, строк: 11.
+Вспомогательная функция «show page»: показывает. Принимает: `key`. Возвращает `None`. Вызывает: `refresh`. Вызывается из: `__init__`, `_add_nav_button`. Структура: ветвлений: 3, строк: 11.
 
 #### `_apply_theme()`
 

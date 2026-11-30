@@ -7,6 +7,7 @@ from PyQt5.QtCore import QThread, pyqtSignal
 
 from core.analyzer import AnalysisError, analyze
 from core.diff import compare
+from core.html_diff import compare_sources
 
 
 class AnalyzeWorker(QThread):
@@ -40,16 +41,30 @@ class CompareWorker(QThread):
     finishedOk = pyqtSignal(object)
     failed = pyqtSignal(str)
 
-    def __init__(self, old_path: str, new_path: str, parent=None):
+    def __init__(self, old, new_path: str, parent=None):
         super().__init__(parent)
-        self.old_path = old_path
+        # «Было» — путь к файлу или уже разобранный отчёт из «Документировать».
+        self.old = old
         self.new_path = new_path
 
     def run(self) -> None:  # pragma: no cover - требует запуска Qt
         try:
-            self.progress.emit(
-                f"Разбор «было»: {os.path.basename(self.old_path)}…")
-            old = analyze(self.old_path, progress=self.progress.emit)
+            old_is_html = (isinstance(self.old, str)
+                           and self.old.lower().endswith((".html", ".htm")))
+            new_is_html = self.new_path.lower().endswith((".html", ".htm"))
+            if old_is_html or new_is_html:
+                # HTML допускается с любой стороны, в том числе в паре с .pbit:
+                # обе стороны сравниваются как документы.
+                self.progress.emit("Сравнение документации…")
+                self.finishedOk.emit(compare_sources(self.old, self.new_path))
+                return
+            if isinstance(self.old, str):
+                self.progress.emit(
+                    f"Разбор «было»: {os.path.basename(self.old)}…")
+                old = analyze(self.old, progress=self.progress.emit)
+            else:
+                old = self.old
+                self.progress.emit("«Было»: уже разобранный отчёт")
             self.progress.emit(
                 f"Разбор «стало»: {os.path.basename(self.new_path)}…")
             new = analyze(self.new_path, progress=self.progress.emit)

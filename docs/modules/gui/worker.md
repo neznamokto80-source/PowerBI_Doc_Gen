@@ -25,6 +25,7 @@
 
 - from [`core.analyzer`](../core/analyzer.md) import AnalysisError, analyze
 - from [`core.diff`](../core/diff.md) import compare
+- from [`core.html_diff`](../core/html_diff.md) import compare_sources
 
 ## Класс `AnalyzeWorker`
 
@@ -79,10 +80,10 @@ def run(self) -> None
 *Сигнатура:*
 
 ```python
-def __init__(self, old_path: str, new_path: str, parent=None)
+def __init__(self, old, new_path: str, parent=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Принимает: `old_path`, `new_path`, `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 4.
+Вспомогательная функция «init»: инициализирует. Принимает: `old`, `new_path`, `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 5.
 
 #### `run()`
 
@@ -92,7 +93,7 @@ def __init__(self, old_path: str, new_path: str, parent=None)
 def run(self) -> None
 ```
 
-Функция «run»: выполняет. Возвращает `None`. Вызывает: `analyze`, `compare`. Структура: строк: 16.
+Функция «run»: выполняет. Возвращает `None`. Вызывает: `compare_sources`, `analyze`, `compare`. Структура: ветвлений: 2, строк: 29.
 
 ## Кто использует
 

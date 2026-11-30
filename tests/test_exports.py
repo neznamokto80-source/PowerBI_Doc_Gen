@@ -269,6 +269,14 @@ def test_html_search_and_print_styles(sample_result):
     assert "@media print" in html
 
 
+def test_html_opens_group_and_highlights_title(sample_result):
+    """Переход по якорю группы раскрывает её и подсвечивает название."""
+    html = build_html(sample_result)
+    assert "summary.pbi-target" in html
+    assert "function reveal" in html
+    assert "hashchange" in html
+
+
 def test_html_highlights_formulas(sample_result):
     html = build_html(sample_result)
     assert 'class="pbi-c-fn">SUM<' in html

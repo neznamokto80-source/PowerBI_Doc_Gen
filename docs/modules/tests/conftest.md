@@ -82,6 +82,32 @@ def sample_result(sample_pbit: str)
 
 Функция «sample result». Принимает: `sample_pbit`. Возвращает `analyze(sample_pbit)`. Вызывает: `analyze`. Структура: строк: 2.
 
+## `quirk_layout()`
+
+*Сигнатура:*
+
+```python
+def quirk_layout() -> Dict[str, Any]
+```
+
+Шаблон с тем, на чём ломались якоря в реальных файлах.
+
+У листа и у обоих визуалов пустые ``id`` (так бывает в Report/Layout),
+проекции без префикса ``measure:`` дают служебный ``field_id = "field"``,
+а визуалы одинаковые — различать их можно только по номеру на листе.
+
+## `quirk_result()`
+
+*Декораторы:* `@pytest.fixture`
+
+*Сигнатура:*
+
+```python
+def quirk_result(tmp_path: Path)
+```
+
+Функция «quirk result». Принимает: `tmp_path`. Возвращает `analyze(str(path))`. Вызывает: `write_pbit`, `model_schema`, `quirk_layout`, `analyze`. Структура: строк: 3.
+
 ## Кто использует
 
 - [`tests.test_pbit_model`](test_pbit_model.md)

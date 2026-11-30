@@ -267,7 +267,7 @@ def column(self, table: str, name: str) -> Optional[ColumnDoc]
 def measure(self, name: str) -> Optional[MeasureDoc]
 ```
 
-Функция «measure». Принимает: `name`. Возвращает `Optional[MeasureDoc]`. Вызывается из: `test_diff_html_export`, `test_ids_are_assigned`, `test_measure_and_description_changes`, `test_measures_sorted_and_formatted`. Структура: ветвлений: 1, циклов: 2, строк: 6.
+Функция «measure». Принимает: `name`. Возвращает `Optional[MeasureDoc]`. Вызывается из: `test_diff_excel_contains_changes_and_new_document`, `test_diff_html_export`, `test_html_is_a_source_on_either_side`, `test_html_versions_compare_by_sections`, `test_ids_are_assigned`. Структура: ветвлений: 1, циклов: 2, строк: 6.
 
 #### `all_columns()`
 
@@ -602,6 +602,7 @@ def field_anchor(field_id: Any) -> str
 - [`core.document`](document.md)
 - [`core.export_excel`](export_excel.md)
 - [`core.export_html`](export_html.md)
+- [`core.html_diff`](html_diff.md)
 - [`core.lineage`](lineage.md)
 - [`core.mockup_grid`](mockup_grid.md)
 - [`core.mockup_positional`](mockup_positional.md)

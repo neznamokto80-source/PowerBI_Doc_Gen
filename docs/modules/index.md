@@ -12,7 +12,7 @@
 
 ## Подпакеты
 
-- [`core/`](core/index.md) — 14 модулей
+- [`core/`](core/index.md) — 16 модулей
 - [`gui/`](gui/index.md) — 16 модулей
-- [`tests/`](tests/index.md) — 11 модулей
+- [`tests/`](tests/index.md) — 13 модулей
 - [`tools/`](tools/index.md) — 1 модулей

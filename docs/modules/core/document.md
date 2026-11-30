@@ -85,7 +85,7 @@ def count(self) -> int
 def add(self, row: Sequence[Any], anchor: str='') -> None
 ```
 
-Функция «add»: добавляет. Принимает: `row`, `anchor`. Возвращает `None`. Вызывается из: `_collect_callers`, `_compare_block`, `_contents_section`, `_rows_block`, `_walk`. Структура: строк: 3.
+Функция «add»: добавляет. Принимает: `row`, `anchor`. Возвращает `None`. Вызывается из: `_collect_callers`, `_compare_block`, `_compare_section`, `_contents_section`, `_rows_block`. Структура: строк: 3.
 
 #### `add_block()`
 
@@ -95,7 +95,7 @@ def add(self, row: Sequence[Any], anchor: str='') -> None
 def add_block(self, title: str='', anchor: str='', note: str='', subtitle: str='') -> 'Block'
 ```
 
-Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`, `subtitle`. Возвращает `'Block'`. Вызывается из: `_compare_block`, `_contents_section`, `build_contents`, `build_gaps_section`, `build_sections`. Структура: строк: 6.
+Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`, `subtitle`. Возвращает `'Block'`. Вызывается из: `_compare_block`, `_compare_section`, `_contents_section`, `build_contents`, `build_gaps_section`. Структура: строк: 6.
 
 ## Класс `Section`
 
@@ -143,7 +143,7 @@ def add(self, row: Sequence[Any], anchor: str='') -> None
 def add_block(self, title: str='', anchor: str='', note: str='', subtitle: str='') -> Block
 ```
 
-Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`, `subtitle`. Возвращает `Block`. Вызывается из: `_compare_block`, `_contents_section`, `build_contents`, `build_gaps_section`, `build_sections`. Структура: строк: 6.
+Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`, `subtitle`. Возвращает `Block`. Вызывается из: `_compare_block`, `_compare_section`, `_contents_section`, `build_contents`, `build_gaps_section`. Структура: строк: 6.
 
 #### Вложенные функции
 
@@ -157,7 +157,7 @@ def add_block(self, title: str='', anchor: str='', note: str='', subtitle: str='
 def walk(block: Block) -> None
 ```
 
-Функция «walk». Принимает: `block`. Возвращает `None`. Вызывает: `walk`. Вызывается из: `_block_rows`, `_body_actions`, `collect_nested`, `main`, `module_stats`. Структура: циклов: 1, строк: 4.
+Функция «walk». Принимает: `block`. Возвращает `None`. Вызывает: `walk`. Вызывается из: `_block_rows`, `_body_actions`, `_result_tables`, `collect_nested`, `main`. Структура: циклов: 1, строк: 4.
 
 ## `cell_text()`
 
@@ -340,7 +340,9 @@ def build_document(result: AnalysisResult, focus: str='') -> List[Section]
 - [`core.diff`](diff.md)
 - [`core.export_excel`](export_excel.md)
 - [`core.export_html`](export_html.md)
+- [`core.html_diff`](html_diff.md)
 - [`gui.views.base`](../gui/views/base.md)
+- [`gui.views.diff`](../gui/views/diff.md)
 - [`gui.views.docs`](../gui/views/docs.md)
 - [`tests.test_diff`](../tests/test_diff.md)
 - [`tests.test_sample_integration`](../tests/test_sample_integration.md)

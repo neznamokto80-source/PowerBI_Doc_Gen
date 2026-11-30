@@ -1,12 +1,16 @@
 """Общие элементы страниц: заголовок, пустое состояние, таблица раздела."""
 from __future__ import annotations
 
-from typing import Sequence
+import os
+from typing import List, Sequence
 
+from PyQt5.QtCore import QUrl
+from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (
     QAbstractItemView,
     QFrame,
     QLabel,
+    QMessageBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -14,6 +18,34 @@ from PyQt5.QtWidgets import (
 )
 
 from core.document import Section, cell_text
+
+# Общая ширина поля пути (в разделах «Документировать» и «Сравнение»).
+PATH_MAX_WIDTH = 520
+
+
+def offer_open(parent, files: List[str]) -> None:
+    """Спросить, что открыть: единственный файл или папку с файлами.
+
+    Один файл — открываем его самого; несколько форматов — папку, чтобы
+    не выбирать между Excel и HTML. Общий вариант для всех выгрузок.
+    """
+    if not files:
+        return
+    if len(files) == 1:
+        answer = QMessageBox.question(
+            parent, "Готово",
+            f"Файл сформирован:\n{files[0]}\n\nОткрыть его?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        if answer == QMessageBox.Yes:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(files[0]))
+        return
+    answer = QMessageBox.question(
+        parent, "Готово",
+        "Сформированы файлы:\n" + "\n".join(files)
+        + "\n\nОткрыть папку с ними?",
+        QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+    if answer == QMessageBox.Yes:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(files[0])))
 
 
 class PageHeader(QWidget):

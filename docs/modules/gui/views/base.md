@@ -15,15 +15,37 @@
 **Стандартная библиотека:**
 
 - `from __future__ import annotations`
-- `from typing import Sequence`
+- `import os`
+- `from typing import List, Sequence`
 
 **Внешние пакеты:**
 
-- `from PyQt5.QtWidgets import QAbstractItemView, QFrame, QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget`
+- `from PyQt5.QtCore import QUrl`
+- `from PyQt5.QtGui import QDesktopServices`
+- `from PyQt5.QtWidgets import QAbstractItemView, QFrame, QLabel, QMessageBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget`
 
 **Модули проекта:**
 
 - from [`core.document`](../../core/document.md) import Section, cell_text
+
+## Константы
+
+| Имя | Значение |
+| --- | --- |
+| `PATH_MAX_WIDTH` | `520` |
+
+## `offer_open()`
+
+*Сигнатура:*
+
+```python
+def offer_open(parent, files: List[str]) -> None
+```
+
+Спросить, что открыть: единственный файл или папку с файлами.
+
+Один файл — открываем его самого; несколько форматов — папку, чтобы
+не выбирать между Excel и HTML. Общий вариант для всех выгрузок.
 
 ## Класс `PageHeader`
 
@@ -73,6 +95,8 @@ def fill_table(table: QTableWidget, section: Section, max_rows: int=3000) -> Non
 
 ## Кто использует
 
+- [`gui.views.analyze`](analyze.md)
 - [`gui.views.diff`](diff.md)
 - [`gui.views.docs`](docs.md)
+- [`gui.views.export`](export.md)
 - [`gui.views.settings`](settings.md)

@@ -96,14 +96,27 @@ def _set_widths(ws: Worksheet, headers: Sequence[str],
         ws.column_dimensions[get_column_letter(column_index)].width = min(width, MAX_WIDTH)
 
 
+def _register(anchor: str, target: Tuple[str, int],
+              id_cells: Dict[str, Tuple[str, int]],
+              problems: Optional[List[str]] = None) -> None:
+    """Зарегистрировать якорь; повтор (тот же id) — в список проблем."""
+    if anchor in id_cells:
+        if problems is not None:
+            problems.append(
+                f"Дубликат id «{anchor}»: переход откроет только первый.")
+        return
+    id_cells[anchor] = target
+
+
 def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int,
                  id_cells: Dict[str, Tuple[str, int]],
-                 pending: List[Tuple[Cell, str]]) -> int:
+                 pending: List[Tuple[Cell, str]],
+                 problems: Optional[List[str]] = None) -> int:
     """Записать группу строк с её заголовком; вернуть следующую свободную строку."""
     width = max(len(section.headers), 1)
     if block.title:
         if block.anchor:
-            id_cells.setdefault(block.anchor, (ws.title, row_index))
+            _register(block.anchor, (ws.title, row_index), id_cells, problems)
         fill = PatternFill("solid", fgColor="E2EFDA")
         for column_index in range(1, width + 1):
             cell = ws.cell(row=row_index, column=column_index)
@@ -125,7 +138,7 @@ def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int,
     for offset, row in enumerate(block.rows):
         anchor = block.anchors[offset] if offset < len(block.anchors) else ""
         if anchor:
-            id_cells.setdefault(anchor, (ws.title, row_index))
+            _register(anchor, (ws.title, row_index), id_cells, problems)
         for column_index, value in enumerate(row, start=1):
             cell = ws.cell(row=row_index, column=column_index)
             if isinstance(value, Link):
@@ -146,12 +159,14 @@ def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int,
         row_index += 1
 
     for child in block.blocks:
-        row_index = _write_block(ws, section, child, row_index, id_cells, pending)
+        row_index = _write_block(ws, section, child, row_index, id_cells,
+                                 pending, problems)
     return row_index
 
 
 def _write_section(ws: Worksheet, section: Section,
-                   id_cells: Dict[str, Tuple[str, int]]) -> List[Tuple[Cell, str]]:
+                   id_cells: Dict[str, Tuple[str, int]],
+                   problems: Optional[List[str]] = None) -> List[Tuple[Cell, str]]:
     """Записать раздел; вернуть ячейки-ссылки для второго прохода."""
     pending: List[Tuple[Cell, str]] = []
     for column_index, header in enumerate(section.headers, start=1):
@@ -163,7 +178,8 @@ def _write_section(ws: Worksheet, section: Section,
 
     row_index = 2
     for block in section.blocks:
-        row_index = _write_block(ws, section, block, row_index, id_cells, pending)
+        row_index = _write_block(ws, section, block, row_index, id_cells,
+                                 pending, problems)
 
     ws.freeze_panes = "A2"
     if section.count and not any(block.title for block in section.blocks):
@@ -245,7 +261,9 @@ def _write_positional(ws: Worksheet, start_row: int, page: PageDoc,
 
 def _resolve_links(pending: Sequence[Tuple[Cell, str]],
                    id_cells: Dict[str, Tuple[str, int]],
-                   section_sheets: Optional[Dict[str, str]] = None) -> None:
+                   section_sheets: Optional[Dict[str, str]] = None,
+                   problems: Optional[List[str]] = None) -> None:
+    missing: List[str] = []
     for cell, href in pending:
         anchor = str(href or "").lstrip("#")
         if section_sheets and anchor in section_sheets:
@@ -254,15 +272,24 @@ def _resolve_links(pending: Sequence[Tuple[Cell, str]],
             continue
         target = id_cells.get(anchor)
         if target is None:
+            if anchor not in missing:
+                missing.append(anchor)
             continue
         sheet, row = target
         cell.hyperlink = f"#'{sheet}'!A{row}"
         cell.font = Font(color="0078D4", underline="single")
+    if problems is not None:
+        problems.extend(f"Битая ссылка: #{anchor}" for anchor in missing)
 
 
 def export_excel(result: AnalysisResult, path: str, focus: str = "",
-                 mockup: bool = True) -> str:
-    """Записать книгу документации и вернуть путь к файлу."""
+                 mockup: bool = True,
+                 problems: Optional[List[str]] = None) -> str:
+    """Записать книгу документации и вернуть путь к файлу.
+
+    Если передан ``problems``, в него попадут найденные при самопроверке
+    дефекты ссылок: дубликат id и ссылка без цели.
+    """
     sections = build_document(result, focus)
     workbook = Workbook()
     workbook.remove(workbook.active)
@@ -276,7 +303,7 @@ def export_excel(result: AnalysisResult, path: str, focus: str = "",
 
     for section in sections:
         ws = workbook.create_sheet(titles[id(section)])
-        pending.extend(_write_section(ws, section, id_cells))
+        pending.extend(_write_section(ws, section, id_cells, problems))
 
     if mockup and result.report.has_report_layer:
         for page in result.report.pages:
@@ -284,7 +311,7 @@ def export_excel(result: AnalysisResult, path: str, focus: str = "",
             next_row = _write_grid(ws, 1, page, pending)
             _write_positional(ws, next_row, page)
 
-    _resolve_links(pending, id_cells, section_sheets)
+    _resolve_links(pending, id_cells, section_sheets, problems)
 
     directory = os.path.dirname(os.path.abspath(path))
     if directory:
@@ -299,3 +326,74 @@ def default_excel_name(result: AnalysisResult) -> str:
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     return f"pbi_report_{result.stem or 'report'}_{stamp}.xlsx"
+
+
+# Заливка строк «Что изменилось» по виду изменения.
+CHANGE_FILLS = {
+    "Добавлено": PatternFill("solid", fgColor="D9EAD3"),
+    "Удалено": PatternFill("solid", fgColor="F4CCCC"),
+    "Изменено": PatternFill("solid", fgColor="FFF2CC"),
+}
+
+
+def _paint_changes(ws: Worksheet) -> None:
+    """Подсветить строки изменений по значению колонки «Изменение»."""
+    for row in ws.iter_rows(min_row=2):
+        if len(row) < 2:
+            continue
+        fill = CHANGE_FILLS.get(row[1].value)
+        if fill is None:
+            continue
+        for cell in row:
+            cell.fill = fill
+
+
+def export_diff_excel(diff, path: str, mockup: bool = True,
+                      problems: Optional[List[str]] = None) -> str:
+    """Записать сравнение книгой: изменения, затем полная документация «стало».
+
+    Сначала идут листы изменений (``Сводка изменений`` и ``Изм. <раздел>``,
+    строки подсвечены по виду изменения), затем все разделы новой версии и
+    её макеты листов. Ссылки проверяются так же, как у документации.
+    """
+    changes = list(diff.sections)
+    document_sections = (build_document(diff.new)
+                         if diff.new is not None else [])
+
+    workbook = Workbook()
+    workbook.remove(workbook.active)
+    used_titles: set = set()
+    titles = {}
+    for index, section in enumerate(changes):
+        name = section.name if index == 0 else f"Изм. {section.name}"
+        titles[id(section)] = sheet_title(name, used_titles)
+    doc_titles = {id(section): sheet_title(section.name, used_titles)
+                  for section in document_sections}
+    section_sheets = {section.anchor: doc_titles[id(section)]
+                      for section in document_sections if section.anchor}
+    id_cells: Dict[str, Tuple[str, int]] = {}
+    pending: List[Tuple[Cell, str]] = []
+
+    for section in changes:
+        ws = workbook.create_sheet(titles[id(section)])
+        _write_section(ws, section, id_cells, problems)
+        _paint_changes(ws)
+
+    for section in document_sections:
+        ws = workbook.create_sheet(doc_titles[id(section)])
+        pending.extend(_write_section(ws, section, id_cells, problems))
+
+    if mockup and diff.new is not None and diff.new.report.has_report_layer:
+        for page in diff.new.report.pages:
+            ws = workbook.create_sheet(sheet_title(f"Макет {page.name}",
+                                                   used_titles))
+            next_row = _write_grid(ws, 1, page, pending)
+            _write_positional(ws, next_row, page)
+
+    _resolve_links(pending, id_cells, section_sheets, problems)
+
+    directory = os.path.dirname(os.path.abspath(path))
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    workbook.save(path)
+    return path
