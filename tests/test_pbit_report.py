@@ -1,3 +1,5 @@
+import json
+
 from core.pbit_report import _ast_text, parse_report
 from tests.conftest import layout
 
@@ -20,6 +22,42 @@ def test_visual_type_title_and_placement():
     assert chart.visual_type == "columnChart"
     assert chart.title == "Продажи по датам"
     assert chart.placement == "x:10 y:10 w:600 h:300"
+
+
+def test_query_metadata_restores_real_field_name():
+    """Имя из queryMetadata важнее queryRef: «700.1 …», а не «1 …»."""
+    from core.pbit_report import _parse_fields
+
+    config = {
+        "singleVisual": {
+            "visualType": "gauge",
+            "projections": {
+                "MaxValue": [{"queryRef": "! Меры SQL.100.1 точка безубыточности"}],
+            },
+        },
+    }
+    query = json.dumps({
+        "Commands": [{
+            "SemanticQueryDataShapeCommand": {
+                "Query": {
+                    "Select": [
+                        {
+                            "Name": "! Меры SQL.100.1 точка безубыточности",
+                            "Measure": {
+                                "Expression": {"SourceRef": {"Source": "!"}},
+                                "Property": "700.1 точка безубыточности",
+                            },
+                        },
+                    ],
+                },
+            },
+        }],
+    }, ensure_ascii=False)
+    fields = _parse_fields(config, query)
+    assert len(fields) == 1
+    assert fields[0].field == "700.1 точка безубыточности"
+    assert fields[0].query_ref == "700.1 точка безубыточности"
+    assert fields[0].display_name == "700.1 точка безубыточности"
 
 
 def test_visual_fields_roles():

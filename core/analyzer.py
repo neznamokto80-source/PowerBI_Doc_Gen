@@ -122,6 +122,24 @@ def _resolve_field(model: ModelDoc, query_ref: str):
         for column in model.all_columns:
             if column.name.casefold() == folded and (table is None or column.table == table.name):
                 return model.table(column.table), column.name, column.column_id, column.table_id
+
+    # queryRef иногда хранит искажённый префикс вместо настоящего имени:
+    # «! Меры SQL.100.1 точка безубыточности» при мере «700.1 точка
+    # безубыточности». Принимаем только однозначное совпадение по окончанию.
+    tail = "." + text.rsplit(".", 1)[-1].casefold()
+    if len(tail) > 2:
+        found_measures = [measure for measure in model.all_measures
+                          if measure.name.casefold().endswith(tail)]
+        found_columns = [column for column in model.all_columns
+                         if column.name.casefold().endswith(tail)]
+        if len(found_measures) == 1:
+            measure = found_measures[0]
+            return (model.table(measure.table), measure.name,
+                    measure.measure_id, measure.table_id)
+        if len(found_measures) == 0 and len(found_columns) == 1:
+            column = found_columns[0]
+            return (model.table(column.table), column.name,
+                    column.column_id, column.table_id)
     return None
 
 

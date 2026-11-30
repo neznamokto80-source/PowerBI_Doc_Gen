@@ -61,6 +61,20 @@ def test_bad_extension(tmp_path):
         detect_file_kind(str(path))
 
 
+def test_query_ref_with_distorted_prefix():
+    """«! Меры SQL.100.1 …» без queryMetadata находит меру «700.1 …»."""
+    from core.analyzer import _resolve_field
+    from core.schema import MeasureDoc, ModelDoc, TableDoc
+
+    table = TableDoc(name="! Меры SQL", measures=[
+        MeasureDoc(name="700.1 точка безубыточности", table="! Меры SQL")])
+    model = ModelDoc(tables=[table])
+    resolved = _resolve_field(model, "! Меры SQL.100.1 точка безубыточности")
+    assert resolved is not None
+    assert resolved[1] == "700.1 точка безубыточности"
+    assert resolved[0] is table
+
+
 def test_broken_zip(tmp_path):
     path = tmp_path / "broken.pbit"
     path.write_bytes(b"not a zip")

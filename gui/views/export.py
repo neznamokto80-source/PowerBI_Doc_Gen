@@ -40,10 +40,23 @@ class ExportDialog(QDialog):
         self.on_settings = on_settings
         self.setWindowTitle("Выгрузка документации")
         self.setModal(True)
-        self.setMinimumSize(640, 420)
-        self.resize(780, 500)
+        self.setMinimumWidth(600)
         self._build_ui()
         self.refresh()
+        self._fit_to_content()
+
+    def _fit_to_content(self) -> None:
+        """Подогнать окно под содержимое, чтобы не оставалось пустот."""
+        layout = self.layout()
+        if layout is not None:
+            layout.activate()
+        hint = self.sizeHint()
+        self.resize(max(600, min(hint.width(), 900)), hint.height())
+
+    def showEvent(self, event) -> None:  # noqa: N802 - API Qt
+        """При каждом открытии пересчитать высоту под текущую сводку."""
+        super().showEvent(event)
+        self._fit_to_content()
 
     # ------------------------------------------------------------------ #
     #  Интерфейс
@@ -169,6 +182,7 @@ class ExportDialog(QDialog):
             return
 
         self.result_label.setText("Готово:\n" + "\n".join(files))
+        self._fit_to_content()
         self.context.status(f"Документы сформированы: {len(files)}")
         self._offer_open(files)
 

@@ -132,7 +132,60 @@ def visual_title(config: Dict[str, Any]) -> str:
     return ""
 
 
-def _parse_fields(config: Dict[str, Any]) -> List[VisualFieldDoc]:
+def _semantic_select(query: Any) -> List[Dict[str, Any]]:
+    """``Select`` из JSON-строки ``query`` контейнера визуала."""
+    data = _json_obj(query)
+    commands = data.get("Commands")
+    if isinstance(commands, list):
+        for command in commands:
+            if not isinstance(command, dict):
+                continue
+            shape = command.get("SemanticQueryDataShapeCommand")
+            if not isinstance(shape, dict):
+                continue
+            inner = shape.get("Query")
+            if not isinstance(inner, dict):
+                continue
+            select = inner.get("Select")
+            if isinstance(select, list):
+                return [item for item in select if isinstance(item, dict)]
+    return []
+
+
+def _query_metadata(single: Dict[str, Any], query: Any = None) -> Dict[str, str]:
+    """Точные имена полей из ``queryMetadata``: queryRef → имя в модели.
+
+    В Layout ``queryRef`` бывает искажён: у меры «700.1 точка безубыточности»
+    он записан как ``! Меры SQL.100.1 точка безубыточности``, и разбор по
+    точке даёт несуществующее «1 точка безубыточности». Настоящее имя лежит
+    в ``queryMetadata.Select[].Measure.Property`` (или ``Column.Property``).
+    """
+    result: Dict[str, str] = {}
+    items: List[Dict[str, Any]] = []
+    metadata = single.get("queryMetadata")
+    if isinstance(metadata, dict) and isinstance(metadata.get("Select"), list):
+        items = [item for item in metadata["Select"] if isinstance(item, dict)]
+    if not items:
+        items = _semantic_select(query)
+    for item in items:
+        name = _string(item.get("Name"))
+        if not name:
+            continue
+        real = ""
+        for kind in ("Measure", "Column"):
+            holder = item.get(kind)
+            if isinstance(holder, dict):
+                real = _string(holder.get("Property")) or real
+                if real:
+                    break
+        if not real:
+            real = _string(item.get("Restatement"))
+        if real:
+            result[name.casefold()] = real
+    return result
+
+
+def _parse_fields(config: Dict[str, Any], query: Any = None) -> List[VisualFieldDoc]:
     single = config.get("singleVisual")
     if not isinstance(single, dict):
         return []
@@ -140,6 +193,7 @@ def _parse_fields(config: Dict[str, Any]) -> List[VisualFieldDoc]:
     if not isinstance(projections, dict):
         return []
 
+    metadata = _query_metadata(single, query)
     fields: List[VisualFieldDoc] = []
     for role, items in projections.items():
         if not isinstance(items, list):
@@ -149,6 +203,12 @@ def _parse_fields(config: Dict[str, Any]) -> List[VisualFieldDoc]:
                 continue
             query_ref = _string(item.get("queryRef"))
             kind, table, field = _split_query_ref(query_ref)
+            real = metadata.get(query_ref.casefold())
+            if real:
+                # Точное имя важнее эвристики: по нему analyzer найдёт меру
+                # или столбец без разбора неоднозначных точек.
+                field = real
+                query_ref = real
             fields.append(VisualFieldDoc(
                 role=_string(role),
                 order=order,
@@ -430,7 +490,7 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
                 height=_number(container.get("height")),
                 z=int(_number(container.get("z"))),
                 page=page.name,
-                fields=_parse_fields(config),
+                fields=_parse_fields(config, container.get("query")),
                 filters=_parse_filters(container.get("filters")),
             )
             page.visuals.append(visual)
