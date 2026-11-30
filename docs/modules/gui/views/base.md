@@ -32,7 +32,28 @@
 
 | Имя | Значение |
 | --- | --- |
-| `PATH_MAX_WIDTH` | `520` |
+| `PATH_WIDTH_DIVISOR` | `4` |
+| `MIN_PATH_WIDTH` | `160` |
+
+## `path_field_width()`
+
+*Сигнатура:*
+
+```python
+def path_field_width(widget) -> int
+```
+
+Четверть ширины окна — общая мера для полей путей.
+
+## `apply_path_width()`
+
+*Сигнатура:*
+
+```python
+def apply_path_width(widget, *edits) -> None
+```
+
+Подогнать поля путей под четверть окна без лишних перестроек.
 
 ## `offer_open()`
 

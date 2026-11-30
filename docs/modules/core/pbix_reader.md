@@ -62,7 +62,7 @@ DataFrame (или None) в список словарей.
 def _text(value: Any) -> str
 ```
 
-Вспомогательная функция «text». Принимает: `value`. Возвращает `str`. Вызывает: `as_multiline`. Вызывается из: `_fill_expressions`, `_fill_measures`, `_fill_roles`, `_fill_tables`. Структура: строк: 2.
+Вспомогательная функция «text». Принимает: `value`. Возвращает `str`. Вызывает: `as_multiline`. Вызывается из: `_fill_expressions`, `_fill_measures`, `_fill_roles`, `_fill_tables`, `_read_column`. Структура: строк: 2.
 
 ## `_number()`
 
@@ -72,7 +72,7 @@ def _text(value: Any) -> str
 def _number(value: Any) -> int
 ```
 
-Вспомогательная функция «number». Принимает: `value`. Возвращает `int`. Вызывается из: `_fill_storage`, `parse_report`. Структура: строк: 5.
+Вспомогательная функция «number». Принимает: `value`. Возвращает `int`. Вызывается из: `_fill_storage`, `_read_page`, `_read_storage`, `_read_visual`, `_read_visual_field`. Структура: строк: 5.
 
 ## `read_pbix()`
 

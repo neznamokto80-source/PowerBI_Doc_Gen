@@ -27,8 +27,11 @@
 
 **Модули проекта:**
 
-- from [`core.export_excel`](../../core/export_excel.md) import default_excel_name, export_excel
+- from [`core.diff`](../../core/diff.md) import default_diff_excel_name, default_diff_name, export_diff_html
+- from [`core.export_excel`](../../core/export_excel.md) import default_excel_name, export_diff_excel, export_excel
 - from [`core.export_html`](../../core/export_html.md) import default_html_name, export_html
+- from [`core.export_markdown`](../../core/export_markdown.md) import default_markdown_name, export_markdown
+- from [`core.snapshot`](../../core/snapshot.md) import default_snapshot_name, save_snapshot
 - from [`gui.views.base`](base.md) import offer_open
 
 ## Константы
@@ -50,10 +53,10 @@
 *Сигнатура:*
 
 ```python
-def __init__(self, context, log, parent=None)
+def __init__(self, context, log, parent=None, diff=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Принимает: `context`, `log`, `parent`. Ничего не возвращает. Вызывает: `__init__`, `_build_ui`, `refresh`, `_fit_to_content`. Структура: строк: 10.
+Вспомогательная функция «init»: инициализирует. Принимает: `context`, `log`, `parent`, `diff`. Ничего не возвращает. Вызывает: `__init__`, `_build_ui`, `refresh`, `_fit_to_content`. Структура: ветвлений: 1, строк: 13.
 
 #### `_fit_to_content()`
 
@@ -83,7 +86,17 @@ def showEvent(self, event) -> None
 def _build_ui(self) -> None
 ```
 
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QPushButton`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 35.
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QPushButton`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: ветвлений: 1, строк: 43.
+
+#### `_formats()`
+
+*Сигнатура:*
+
+```python
+def _formats(self) -> List[str]
+```
+
+Вспомогательная функция «formats». Возвращает `List[str]`. Вызывается из: `_summary`, `refresh`. Структура: ветвлений: 3, строк: 9.
 
 #### `_summary()`
 
@@ -93,7 +106,7 @@ def _build_ui(self) -> None
 def _summary(self) -> str
 ```
 
-Вспомогательная функция «summary». Возвращает `str`. Вызывается из: `_build_ui`, `refresh`. Структура: ветвлений: 4, циклов: 1, строк: 21.
+Вспомогательная функция «summary». Возвращает `str`. Вызывает: `summary_line`, `_formats`. Вызывается из: `refresh`. Структура: ветвлений: 3, циклов: 1, строк: 23.
 
 #### `export_documents()`
 
@@ -103,7 +116,7 @@ def _summary(self) -> str
 def export_documents(self) -> None
 ```
 
-Функция «export documents»: выгружает. Возвращает `None`. Вызывает: `find_id`, `default_excel_name`, `export_excel`, `log`, `default_html_name`, `export_html`. Действия: пишет в лог, обновляет текст интерфейса. Структура: ветвлений: 6, циклов: 1, строк: 62.
+Функция «export documents»: выгружает. Возвращает `None`. Вызывает: `find_id`, `default_diff_excel_name`, `export_diff_excel`, `log`, `default_diff_name`, `export_diff_html`. Действия: пишет в лог, обновляет текст интерфейса. Структура: ветвлений: 14, циклов: 1, строк: 100.
 
 #### `_offer_open()`
 
@@ -123,9 +136,10 @@ def _offer_open(self, files: List[str]) -> None
 def refresh(self) -> None
 ```
 
-Функция «refresh». Возвращает `None`. Вызывает: `_summary`. Действия: обновляет текст интерфейса. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 1, строк: 10.
+Функция «refresh». Возвращает `None`. Вызывает: `_summary`, `_formats`. Действия: обновляет текст интерфейса. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 2, строк: 13.
 
 ## Кто использует
 
+- [`gui.views.diff`](diff.md)
 - [`gui.views.settings`](settings.md)
 - [`gui.views.work`](work.md)

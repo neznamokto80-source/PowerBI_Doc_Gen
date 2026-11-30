@@ -124,10 +124,10 @@ def paintEvent(self, event) -> None
 *Сигнатура:*
 
 ```python
-def __init__(self, context, log, parent=None)
+def __init__(self, context, log, parent=None, result=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Принимает: `context`, `log`, `parent`. Ничего не возвращает. Вызывает: `__init__`, `_build_ui`, `refresh`. Структура: строк: 13.
+Вспомогательная функция «init»: инициализирует. Принимает: `context`, `log`, `parent`, `result`. Ничего не возвращает. Вызывает: `__init__`, `_build_ui`, `refresh`. Структура: строк: 15.
 
 #### `_build_ui()`
 
@@ -147,7 +147,17 @@ def _build_ui(self) -> None
 def refresh(self) -> None
 ```
 
-Функция «refresh». Что делает: создаёт `EmptyState`. Возвращает `None`. Вызывает: `build_document`, `_add_section_tab`, `_add_mockup_tab`, `_add_lineage_tab`. Действия: добавляет вкладку. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 1, циклов: 1, строк: 29.
+Функция «refresh». Что делает: создаёт `EmptyState`. Возвращает `None`. Вызывает: `build_document`, `_add_section_tab`, `_add_mockup_tab`, `_add_lineage_tab`. Действия: добавляет вкладку. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 2, циклов: 1, строк: 29.
+
+#### `set_result()`
+
+*Сигнатура:*
+
+```python
+def set_result(self, result) -> None
+```
+
+Показать документацию другого отчёта (версия «стало»).
 
 #### `_add_section_tab()`
 
@@ -177,7 +187,7 @@ def _block_rows(section: Section) -> Dict[str, int]
 def _add_mockup_tab(self, result) -> None
 ```
 
-Вспомогательная функция «add mockup tab»: добавляет. Что делает: создаёт `EmptyState`, `QWidget`, `QVBoxLayout`, `QComboBox`. Принимает: `result`. Возвращает `None`. Вызывает: `show_page`. Действия: добавляет вкладку. Вызывается из: `refresh`. Структура: ветвлений: 1, циклов: 1, строк: 73.
+Вспомогательная функция «add mockup tab»: добавляет. Что делает: создаёт `EmptyState`, `QWidget`, `QVBoxLayout`, `QComboBox`. Принимает: `result`. Возвращает `None`. Вызывает: `show_page`. Действия: добавляет вкладку. Вызывается из: `refresh`. Структура: ветвлений: 1, циклов: 1, строк: 80.
 
 #### `_add_lineage_tab()`
 
@@ -282,10 +292,10 @@ def show_page() -> None
 *Сигнатура:*
 
 ```python
-def open_from_grid(row: int, _column: int) -> None
+def open_from_grid(row: int, column: int) -> None
 ```
 
-Функция «open from grid»: открывает. Принимает: `row`, `_column`. Возвращает `None`. Вызывает: `_open_visual`. Структура: ветвлений: 1, строк: 4.
+Функция «open from grid»: открывает. Принимает: `row`, `column`. Возвращает `None`. Вызывает: `_goto_anchor`, `status`, `_open_visual`. Структура: ветвлений: 3, строк: 11.
 
 *Вложена в:* `DocsPanel._add_lineage_tab`
 
@@ -301,4 +311,5 @@ def show() -> None
 
 ## Кто использует
 
+- [`gui.views.diff`](diff.md)
 - [`gui.views.work`](work.md)

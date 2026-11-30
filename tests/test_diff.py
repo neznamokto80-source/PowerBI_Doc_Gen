@@ -45,7 +45,9 @@ def test_measure_and_description_changes(sample_result):
     column_rows = block_rows(diff, "Столбцы")
     assert any(row[1] == CHANGED and row[2] == "Описание"
                and row[4] == "Дата заказа" for row in column_rows)
-    assert diff.totals[CHANGED] == 2
+    # Изменённая формула дополнительно раскрывается фрагментом.
+    assert any(row[2].startswith("Фрагмент") for row in rows)
+    assert diff.totals[CHANGED] >= 2
 
 
 def test_added_and_removed_objects(sample_result):
@@ -63,7 +65,7 @@ def test_added_and_removed_objects(sample_result):
     measure_rows = block_rows(diff, "Меры")
     assert any(row[1] == REMOVED and "Маржа %" in cell_text(row[0])
                for row in measure_rows)
-    assert diff.totals == {ADDED: 1, REMOVED: 1, CHANGED: 0}
+    assert diff.totals == {ADDED: 1, REMOVED: 1, CHANGED: 0, "Переименовано": 0}
 
 
 def test_new_page_is_reported(sample_result):
@@ -142,6 +144,8 @@ def test_diff_html_export(sample_result, tmp_path):
     assert 'id="sec-mery"' in html
     assert "Документация «стало»" in html
     assert "Формула (DAX)" in html
+    # Строки изменений подсвечены и в HTML.
+    assert "background:#fff8e1" in html
 
     path = export_diff_html(diff, str(tmp_path / "diff.html"))
     content = Path(path).read_text(encoding="utf-8")

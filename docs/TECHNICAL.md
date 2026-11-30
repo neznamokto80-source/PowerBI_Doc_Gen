@@ -5,7 +5,7 @@
 Подробное описание архитектуры — в
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Модулей: **47**, функций и методов: **535**, из них без докстринга в коде (описание строится по коду): **326**.
+Модулей: **53**, функций и методов: **631**, из них без докстринга в коде (описание строится по коду): **380**.
 
 ## Как обновлять
 
@@ -32,10 +32,10 @@ python tools/gen_module_docs.py
 ## Оглавление по пакетам
 
 - [`(корень)`](modules/index.md) — 1
-- [`core/`](modules/core/index.md) — 16
+- [`core/`](modules/core/index.md) — 21
 - [`gui/`](modules/gui/index.md) — 7
   - [`gui/views/`](modules/gui/views/index.md) — 9
-- [`tests/`](modules/tests/index.md) — 13
+- [`tests/`](modules/tests/index.md) — 14
 - [`tools/`](modules/tools/index.md) — 1
 
 ## Архитектура
@@ -59,9 +59,9 @@ python tools/gen_module_docs.py
 | Пакет | Файлов | Назначение |
 | --- | --- | --- |
 | `(корень)` | 1 | Точка входа интерфейса: `run_gui.py`. |
-| `core` | 16 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
+| `core` | 21 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
 | `gui` | 16 | Интерфейс PowerBI DocGen (PyQt5). |
-| `tests` | 13 | Тесты PowerBI DocGen. |
+| `tests` | 14 | Тесты PowerBI DocGen. |
 | `tools` | 1 | Пакет проекта |
 
 ## Покрытие докстрингами
@@ -70,16 +70,16 @@ python tools/gen_module_docs.py
 
 | Модуль | Без описания | Всего функций |
 | --- | --- | --- |
+| `core/diff.py` | 31 | 48 |
+| `core/snapshot.py` | 30 | 37 |
 | `core/schema.py` | 28 | 43 |
-| `core/diff.py` | 25 | 36 |
-| `gui/context.py` | 23 | 23 |
+| `gui/context.py` | 25 | 25 |
 | `tools/gen_module_docs.py` | 21 | 38 |
-| `gui/views/docs.py` | 16 | 23 |
-| `gui/views/diff.py` | 14 | 16 |
+| `gui/views/docs.py` | 16 | 24 |
 | `tests/test_exports.py` | 14 | 29 |
-| `gui/views/settings.py` | 11 | 11 |
+| `gui/views/settings.py` | 12 | 12 |
 | `core/lineage.py` | 10 | 19 |
-| `core/document.py` | 9 | 25 |
+| `core/document.py` | 9 | 26 |
 
 ## Все модули
 
@@ -88,10 +88,13 @@ python tools/gen_module_docs.py
 | [`core/__init__.py`](modules/core/__init__.md) | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
 | [`core/analyzer.py`](modules/core/analyzer.md) | Фасад анализа: определить формат файла, разобрать его и присвоить ID. |
 | [`core/diff.py`](modules/core/diff.md) | Сравнение двух версий отчёта: раздел «Что изменилось». |
+| [`core/diff_map.py`](modules/core/diff_map.md) | Карта изменений на макете листа. |
 | [`core/document.py`](modules/core/document.md) | Разделы документации — общий слой для Excel и HTML. |
 | [`core/export_excel.py`](modules/core/export_excel.md) | Выгрузка документации в Excel. |
 | [`core/export_html.py`](modules/core/export_html.md) | Выгрузка документации в HTML-фрагмент для Confluence. |
+| [`core/export_markdown.py`](modules/core/export_markdown.md) | Документация как код: Markdown-выгрузка в репозиторий. |
 | [`core/html_diff.py`](modules/core/html_diff.md) | Сравнение двух HTML-выгрузок документации. |
+| [`core/impact.py`](modules/core/impact.md) | Анализ влияния изменений: «что сломается» по графу зависимостей. |
 | [`core/lineage.py`](modules/core/lineage.md) | Граф зависимостей документации: источники, таблицы, столбцы, меры, визуалы. |
 | [`core/linkcheck.py`](modules/core/linkcheck.md) | Самопроверка ссылок и якорей выгруженного документа. |
 | [`core/mockup_grid.py`](modules/core/mockup_grid.md) | Макет листа отчёта: структурная сетка блоков. |
@@ -101,6 +104,8 @@ python tools/gen_module_docs.py
 | [`core/pbit_report.py`](modules/core/pbit_report.md) | Разбор слоя отчёта ``.pbit`` — часть ``Report/Layout``. |
 | [`core/pbix_reader.py`](modules/core/pbix_reader.md) | Адаптер ``.pbix`` → :class:`ModelDoc` на основе ``pbixray``. |
 | [`core/schema.py`](modules/core/schema.md) | Единый контракт результата анализа Power BI. |
+| [`core/snapshot.py`](modules/core/snapshot.md) | Снапшот разбора в JSON: хранение модели и сравнение версий по файлам. |
+| [`core/textdiff.py`](modules/core/textdiff.md) | Семантический diff выражений DAX и M. |
 | [`gui/__init__.py`](modules/gui/__init__.md) | Интерфейс PowerBI DocGen (PyQt5). |
 | [`gui/context.py`](modules/gui/context.md) | Общее состояние приложения: тема, текущий результат, путь к файлу. |
 | [`gui/log_panel.py`](modules/gui/log_panel.md) | Журнал работы: общая панель внизу окна. |
@@ -120,6 +125,7 @@ python tools/gen_module_docs.py
 | [`run_gui.py`](modules/run_gui.md) | Точка входа GUI: ``python run_gui.py``. |
 | [`tests/__init__.py`](modules/tests/__init__.md) | Тесты PowerBI DocGen. |
 | [`tests/conftest.py`](modules/tests/conftest.md) | Тестовые фикстуры: синтетический ``.pbit`` по документированной схеме. |
+| [`tests/test_advanced_diff.py`](modules/tests/test_advanced_diff.md) | Новые возможности сравнения: снапшоты, семантика, переименования, |
 | [`tests/test_analyzer.py`](modules/tests/test_analyzer.md) | Модуль без описания. |
 | [`tests/test_diff.py`](modules/tests/test_diff.md) | Сравнение версий отчёта: «Что изменилось» и HTML-выгрузка. |
 | [`tests/test_exports.py`](modules/tests/test_exports.md) | Модуль без описания. |

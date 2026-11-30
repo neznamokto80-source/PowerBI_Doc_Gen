@@ -17,6 +17,19 @@ def test_grid_marks_filters(sample_result):
     assert any("Фильтр" in row.cells for row in rows)
 
 
+def test_grid_links_visual_and_field(sample_result):
+    """Строка визуала ведёт к нему, поле — к мере или столбцу."""
+    page = sample_result.report.pages[0]
+    rows = build_grid(page)
+    section = next(row for row in rows if row.kind == "section")
+    assert section.links[0].startswith("#") and section.links[2].startswith("#")
+
+    measure_row = next(row for row in rows
+                       if any("Итог" in cell for cell in row.cells))
+    assert "мера" in measure_row.cells[2]
+    assert measure_row.links[2].startswith("#row-M")
+
+
 def test_boxes_are_percentages(sample_result):
     page = sample_result.report.pages[0]
     boxes = page_boxes(page)

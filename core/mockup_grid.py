@@ -11,7 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List, Sequence
 
-from core.schema import PageDoc, VisualDoc, field_anchor, grid_anchor
+from core.schema import (PageDoc, VisualDoc, field_anchor, grid_anchor,
+                         visual_anchor)
 
 KIND_ZONE = "zone"
 KIND_SECTION = "section"
@@ -43,6 +44,16 @@ def _field_link(item) -> str:
     return field_anchor(item.field_id)
 
 
+def _field_kind(item) -> str:
+    """Вид поля по его ID: мера, столбец или неразрешённое поле."""
+    field_id = str(item.field_id or "")
+    if field_id.startswith("M"):
+        return "мера"
+    if field_id.startswith("A"):
+        return "столбец"
+    return "поле"
+
+
 def build_grid(page: PageDoc) -> List[GridRow]:
     """Структурная сетка листа: зона → визуалы → поля → фильтры."""
     rows: List[GridRow] = [
@@ -65,17 +76,20 @@ def build_grid(page: PageDoc) -> List[GridRow]:
                 visual.placement,
                 _visual_roles(visual),
             ],
-            links=["", "", "", "", ""],
+            links=[f"#{visual_anchor(page, visual, index)}", "",
+                   (f"#{visual_anchor(page, visual, index)}"
+                    if (visual.title or "").strip() else ""), "", ""],
             visual_id=visual.visual_id,
             anchor=grid_anchor(page, visual, index),
         ))
         for item in visual.fields:
+            label = item.display_name or item.field
             rows.append(GridRow(
                 KIND_ROW,
                 [
                     "",
                     item.role,
-                    item.display_name or item.field,
+                    f"{label} · {_field_kind(item)}",
                     "",
                     "",
                 ],

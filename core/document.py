@@ -218,6 +218,13 @@ def _formula_links(result: AnalysisResult, expression: str,
     return RichText(parts)
 
 
+def visual_label(visual: Any) -> str:
+    """Подпись визуала: тип, а в скобках — заголовок, если он есть."""
+    visual_type = str(visual.visual_type or "").strip() or "Визуал"
+    title = str(visual.title or "").strip()
+    return f"{visual_type} ({title})" if title else visual_type
+
+
 def _table_description(table: Any) -> str:
     """Описание таблицы одной строкой (пусто, если описания нет)."""
     return " ".join((table.description or "").split())
@@ -431,7 +438,7 @@ def build_sections(result: AnalysisResult) -> List[Section]:
             anchor=f"{page_anchor(page)}-visuals",
             note=f"Визуалов: {len(page.visuals)}")
         for visual_index, visual in enumerate(page.visuals, start=1):
-            title = visual.title or visual.visual_type or "Визуал"
+            title = visual_label(visual)
             note = " · ".join(part for part in (
                 visual.visual_type, visual.placement) if part)
             filters = [_filter_text(item) for item in visual.filters]

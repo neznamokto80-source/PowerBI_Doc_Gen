@@ -26,6 +26,7 @@
 - from [`core.analyzer`](../core/analyzer.md) import AnalysisError, analyze
 - from [`core.diff`](../core/diff.md) import compare
 - from [`core.html_diff`](../core/html_diff.md) import compare_sources
+- from [`core.snapshot`](../core/snapshot.md) import SnapshotError, load_snapshot
 
 ## Класс `AnalyzeWorker`
 
@@ -93,7 +94,17 @@ def __init__(self, old, new_path: str, parent=None)
 def run(self) -> None
 ```
 
-Функция «run»: выполняет. Возвращает `None`. Вызывает: `compare_sources`, `analyze`, `compare`. Структура: ветвлений: 2, строк: 29.
+Функция «run»: выполняет. Возвращает `None`. Вызывает: `compare_sources`, `_load`, `compare`. Структура: ветвлений: 2, строк: 29.
+
+#### `_load()`
+
+*Сигнатура:*
+
+```python
+def _load(self, path: str)
+```
+
+Разобрать источник: снапшот JSON читается без файла Power BI.
 
 ## Кто использует
 

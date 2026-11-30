@@ -21,6 +21,7 @@
 **Стандартная библиотека:**
 
 - `from __future__ import annotations`
+- `import difflib`
 - `import os`
 - `from dataclasses import dataclass, field`
 - `from datetime import datetime`
@@ -31,6 +32,7 @@
 - from [`core.document`](document.md) import Section, cell_text
 - from [`core.linkcheck`](linkcheck.md) import check_html
 - from [`core.schema`](schema.md) import AnalysisResult, section_anchor
+- from [`core.textdiff`](textdiff.md) import diff_fragments
 
 ## Константы
 
@@ -39,6 +41,7 @@
 | `ADDED` | `'Добавлено'` |
 | `REMOVED` | `'Удалено'` |
 | `CHANGED` | `'Изменено'` |
+| `RENAMED` | `'Переименовано'` |
 | `HEADERS` | `['Объект', 'Изменение', 'Поле', 'Было', 'Стало']` |
 | `SUMMARY_NAME` | `'Сводка изменений'` |
 
@@ -91,7 +94,7 @@ def has_changes(self) -> bool
 def summary_line(self) -> str
 ```
 
-Функция «summary line». Возвращает `str`. Вызывается из: `_on_done`, `_summary`, `test_identical_versions_have_no_changes`. Структура: ветвлений: 1, строк: 6.
+Функция «summary line». Возвращает `str`. Вызывается из: `_on_done`, `_summary`, `test_identical_versions_have_no_changes`. Структура: ветвлений: 1, строк: 7.
 
 #### `old_name()`
 
@@ -161,7 +164,7 @@ def _flat(value: Any, limit: int=600) -> str
 def _flag(value: bool) -> str
 ```
 
-Вспомогательная функция «flag». Принимает: `value`. Возвращает `str`. Вызывается из: `compare`, `export_excel`, `export_html`. Структура: ветвлений: 1, строк: 2.
+Вспомогательная функция «flag». Принимает: `value`. Возвращает `str`. Вызывается из: `compare`, `export_excel`, `export_html`, `export_markdown`. Структура: ветвлений: 1, строк: 2.
 
 ## `_visual_fields()`
 
@@ -191,7 +194,7 @@ def _role_rules(role: Any) -> str
 def _tables(result: AnalysisResult) -> Dict[str, Any]
 ```
 
-Вспомогательная функция «tables». Что делает: формирует словарь из `result.model.tables`. Принимает: `result`. Возвращает словарь. Структура: строк: 2.
+Вспомогательная функция «tables». Что делает: формирует словарь из `result.model.tables`. Принимает: `result`. Возвращает словарь. Вызывается из: `compare`. Структура: строк: 2.
 
 ## `_columns()`
 
@@ -201,7 +204,7 @@ def _tables(result: AnalysisResult) -> Dict[str, Any]
 def _columns(result: AnalysisResult) -> Dict[Tuple[str, str], Any]
 ```
 
-Вспомогательная функция «columns». Что делает: формирует словарь из `result.model.tables`. Принимает: `result`. Возвращает словарь. Структура: строк: 3.
+Вспомогательная функция «columns». Что делает: формирует словарь из `result.model.tables`. Принимает: `result`. Возвращает словарь. Вызывается из: `compare`. Структура: строк: 3.
 
 ## `_measures()`
 
@@ -211,7 +214,7 @@ def _columns(result: AnalysisResult) -> Dict[Tuple[str, str], Any]
 def _measures(result: AnalysisResult) -> Dict[str, Any]
 ```
 
-Вспомогательная функция «measures». Что делает: формирует словарь из `result.model.tables`. Принимает: `result`. Возвращает словарь. Структура: строк: 3.
+Вспомогательная функция «measures». Что делает: формирует словарь из `result.model.tables`. Принимает: `result`. Возвращает словарь. Вызывается из: `compare`. Структура: строк: 3.
 
 ## `_relationships()`
 
@@ -221,7 +224,7 @@ def _measures(result: AnalysisResult) -> Dict[str, Any]
 def _relationships(result: AnalysisResult) -> Dict[Tuple[str, str], Any]
 ```
 
-Вспомогательная функция «relationships». Что делает: формирует словарь из `result.model.relationships`. Принимает: `result`. Возвращает словарь. Структура: строк: 3.
+Вспомогательная функция «relationships». Что делает: формирует словарь из `result.model.relationships`. Принимает: `result`. Возвращает словарь. Вызывается из: `compare`. Структура: строк: 3.
 
 ## `_expressions()`
 
@@ -231,7 +234,7 @@ def _relationships(result: AnalysisResult) -> Dict[Tuple[str, str], Any]
 def _expressions(result: AnalysisResult) -> Dict[str, Any]
 ```
 
-Вспомогательная функция «expressions». Что делает: формирует словарь из `result.model.expressions`. Принимает: `result`. Возвращает словарь. Структура: строк: 3.
+Вспомогательная функция «expressions». Что делает: формирует словарь из `result.model.expressions`. Принимает: `result`. Возвращает словарь. Вызывается из: `compare`. Структура: строк: 3.
 
 ## `_roles()`
 
@@ -241,7 +244,7 @@ def _expressions(result: AnalysisResult) -> Dict[str, Any]
 def _roles(result: AnalysisResult) -> Dict[str, Any]
 ```
 
-Вспомогательная функция «roles». Что делает: формирует словарь из `result.model.roles`. Принимает: `result`. Возвращает словарь. Структура: строк: 2.
+Вспомогательная функция «roles». Что делает: формирует словарь из `result.model.roles`. Принимает: `result`. Возвращает словарь. Вызывается из: `compare`. Структура: строк: 2.
 
 ## `_pages()`
 
@@ -251,7 +254,7 @@ def _roles(result: AnalysisResult) -> Dict[str, Any]
 def _pages(result: AnalysisResult) -> Dict[str, Any]
 ```
 
-Вспомогательная функция «pages». Что делает: формирует словарь из `result.report.pages`. Принимает: `result`. Возвращает словарь. Структура: строк: 2.
+Вспомогательная функция «pages». Что делает: формирует словарь из `result.report.pages`. Принимает: `result`. Возвращает словарь. Вызывается из: `compare`. Структура: строк: 2.
 
 ## `_visual_key()`
 
@@ -287,14 +290,68 @@ def _visuals(result: AnalysisResult) -> Dict[Tuple[str, str, int], Any]
 def _row_for(item: Any, change: str, field_name: str, was: Any='', now: Any='') -> List[Any]
 ```
 
-Вспомогательная функция «row for». Принимает: `item`, `change`, `field_name`, `was`, `now`. Возвращает `List[Any]`. Вызывает: `_flat`. Вызывается из: `_compare_block`. Структура: строк: 3.
+Вспомогательная функция «row for». Принимает: `item`, `change`, `field_name`, `was`, `now`. Возвращает `List[Any]`. Вызывает: `_flat`. Вызывается из: `_compare_block`, `detail`. Структура: строк: 3.
+
+## `_norm()`
+
+*Сигнатура:*
+
+```python
+def _norm(value: Any) -> str
+```
+
+Нормализованное значение для сравнения «сути», а не оформления.
+
+## `_identity_similarity()`
+
+*Сигнатура:*
+
+```python
+def _identity_similarity(old_parts: Sequence[str], new_parts: Sequence[str]) -> float
+```
+
+Насколько совпадает содержимое объектов (0..1).
+
+## `_match_renames()`
+
+*Сигнатура:*
+
+```python
+def _match_renames(old_items: Dict[Any, Any], new_items: Dict[Any, Any], removed_keys: Sequence[Any], added_keys: Sequence[Any], identity: Optional[Callable[[Any], Sequence[str]]]) -> List[Tuple[Any, Any]]
+```
+
+Пары «удалён + добавлен», которые на деле являются переименованием.
+
+Совпадение имени — не признак: сравнивается содержимое (выражение, тип,
+формат). Пара принимается, только если содержимое почти не изменилось,
+поэтому настоящее удаление и добавление не склеиваются.
+
+## `_dependencies()`
+
+*Сигнатура:*
+
+```python
+def _dependencies(expression: str, model: Any, owner: str='') -> set
+```
+
+Зависимости выражения: меры, столбцы и таблицы.
+
+## `_semantic_detail()`
+
+*Сигнатура:*
+
+```python
+def _semantic_detail(old_model: Any, new_model: Any) -> Callable[[Any, Any, str], List[List[Any]]]
+```
+
+Дополнительные строки: изменённые фрагменты DAX/M и зависимости.
 
 ## `_compare_block()`
 
 *Сигнатура:*
 
 ```python
-def _compare_block(section: Section, title: str, old_items: Dict[Any, Any], new_items: Dict[Any, Any], fields: _Fields, label_of: Callable[[Any], Any]) -> None
+def _compare_block(section: Section, title: str, old_items: Dict[Any, Any], new_items: Dict[Any, Any], fields: _Fields, label_of: Callable[[Any], Any], identity: Optional[Callable[[Any], Sequence[str]]]=None, detail: Optional[Callable[[Any, Any, str], List[List[Any]]]]=None, renames: Optional[List[Tuple[Any, Any]]]=None) -> None
 ```
 
 Добавить группу строк одного типа объектов, если есть изменения.
@@ -348,6 +405,66 @@ def _label_relation(relation: Any) -> str
 ```
 
 Вспомогательная функция «label relation». Принимает: `relation`. Возвращает `str`. Структура: строк: 2.
+
+## `_table_identity()`
+
+*Сигнатура:*
+
+```python
+def _table_identity(table: Any) -> Sequence[str]
+```
+
+Вспомогательная функция «table identity». Принимает: `table`. Возвращает `Sequence[str]`. Структура: строк: 4.
+
+## `_column_identity()`
+
+*Сигнатура:*
+
+```python
+def _column_identity(column: Any) -> Sequence[str]
+```
+
+Вспомогательная функция «column identity». Принимает: `column`. Возвращает `Sequence[str]`. Структура: строк: 2.
+
+## `_measure_identity()`
+
+*Сигнатура:*
+
+```python
+def _measure_identity(measure: Any) -> Sequence[str]
+```
+
+Вспомогательная функция «measure identity». Принимает: `measure`. Возвращает `Sequence[str]`. Структура: строк: 2.
+
+## `_page_identity()`
+
+*Сигнатура:*
+
+```python
+def _page_identity(page: Any) -> Sequence[str]
+```
+
+Вспомогательная функция «page identity». Принимает: `page`. Возвращает `Sequence[str]`. Структура: строк: 2.
+
+## `_visual_identity()`
+
+*Сигнатура:*
+
+```python
+def _visual_identity(visual: Any) -> Sequence[str]
+```
+
+Вспомогательная функция «visual identity». Принимает: `visual`. Возвращает `Sequence[str]`. Структура: строк: 2.
+
+## `_aliased()`
+
+*Сигнатура:*
+
+```python
+def _aliased(items: Dict[Any, Any], alias: Dict[Any, Any]) -> Dict[Any, Any]
+```
+
+Переименовать таблицы в ключах столбцов: ``(таблица, столбец)``.
 
 ## `compare()`
 
@@ -426,10 +543,27 @@ def default_diff_excel_name(diff: DiffResult) -> str
 
 Имя книги сравнения: ``diff_<было>_<стало>_<дата>.xlsx``.
 
+## Вложенные функции
+
+*Вложена в:* `_semantic_detail`
+
+### `detail()`
+
+*Сигнатура:*
+
+```python
+def detail(old_item: Any, new_item: Any, label: str) -> List[List[Any]]
+```
+
+Функция «detail». Принимает: `old_item`, `new_item`, `label`. Возвращает `List[List[Any]]`. Вызывает: `_norm`, `diff_fragments`, `_row_for`, `_dependencies`. Вызывается из: `_compare_block`. Структура: ветвлений: 2, циклов: 3, строк: 19.
+
 ## Кто использует
 
+- [`core.diff_map`](diff_map.md)
 - [`core.html_diff`](html_diff.md)
-- [`gui.views.diff`](../gui/views/diff.md)
+- [`core.impact`](impact.md)
+- [`gui.views.export`](../gui/views/export.md)
 - [`gui.worker`](../gui/worker.md)
+- [`tests.test_advanced_diff`](../tests/test_advanced_diff.md)
 - [`tests.test_diff`](../tests/test_diff.md)
 - [`tests.test_html_diff`](../tests/test_html_diff.md)

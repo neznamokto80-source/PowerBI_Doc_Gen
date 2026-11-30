@@ -269,4 +269,5 @@ def lineage_section_rows(graph: LineageGraph, focus: Optional[str]=None, directi
 
 - [`core.analyzer`](analyzer.md)
 - [`core.document`](document.md)
+- [`core.impact`](impact.md)
 - [`tests.test_lineage`](../tests/test_lineage.md)

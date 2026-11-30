@@ -194,7 +194,7 @@ def test_table_description_is_muted(sample_result):
     assert ".pbi-muted{color:#6b7280}" in html
     assert ".pbi-group-desc{color:#6b7280;font-weight:400}" in html
     assert "<summary>Лист: Основная</summary>" in html
-    assert "<summary>Продажи по датам</summary>" in html
+    assert "<summary>columnChart (Продажи по датам)</summary>" in html
 
 
 def test_html_visibility_is_yes_no(sample_result):

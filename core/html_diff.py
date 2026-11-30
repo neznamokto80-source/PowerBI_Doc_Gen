@@ -251,13 +251,19 @@ def _source_tables(source: Any) -> Tuple[Dict[str, List[Dict[str, Any]]],
                                          Optional[AnalysisResult], str]:
     """Таблицы, разбор (если есть) и подпись источника.
 
-    Источник — HTML-выгрузка, уже разобранный отчёт или путь к .pbit/.pbix.
+    Источник — HTML-выгрузка, снапшот JSON, уже разобранный отчёт или путь
+    к .pbit/.pbix.
     """
     if isinstance(source, AnalysisResult):
         return _result_tables(source), source, source.file_name
     path = str(source)
     if path.lower().endswith((".html", ".htm")):
         return _section_tables(path), None, os.path.basename(path)
+    if path.lower().endswith(".json"):
+        from core.snapshot import load_snapshot
+
+        result = load_snapshot(path)
+        return _result_tables(result), result, result.file_name
     from core.analyzer import analyze
 
     result = analyze(path)

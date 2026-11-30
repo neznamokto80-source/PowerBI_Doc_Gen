@@ -19,8 +19,24 @@ from PyQt5.QtWidgets import (
 
 from core.document import Section, cell_text
 
-# Общая ширина поля пути (в разделах «Документировать» и «Сравнение»).
-PATH_MAX_WIDTH = 520
+# Поле пути занимает четверть ширины окна.
+PATH_WIDTH_DIVISOR = 4
+MIN_PATH_WIDTH = 160
+
+
+def path_field_width(widget) -> int:
+    """Четверть ширины окна — общая мера для полей путей."""
+    window = widget.window()
+    width = window.width() if window is not None else widget.width()
+    return max(MIN_PATH_WIDTH, int(width / PATH_WIDTH_DIVISOR))
+
+
+def apply_path_width(widget, *edits) -> None:
+    """Подогнать поля путей под четверть окна без лишних перестроек."""
+    width = path_field_width(widget)
+    for edit in edits:
+        if edit.maximumWidth() != width:
+            edit.setFixedWidth(width)
 
 
 def offer_open(parent, files: List[str]) -> None:

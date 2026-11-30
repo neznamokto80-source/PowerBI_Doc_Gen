@@ -32,6 +32,8 @@
 
 **Модули проекта:**
 
+- from [`core.diff_map`](diff_map.md) import MAP_NAME as DIFF_MAP_NAME
+- from [`core.diff_map`](diff_map.md) import build_section as build_diff_map_section
 - from [`core.document`](document.md) import Block, Link, RichText, Section, build_document, cell_text
 - from [`core.mockup_grid`](mockup_grid.md) import KIND_HEADER, KIND_NOTE, KIND_ROW, KIND_SECTION, KIND_ZONE, build_grid
 - from [`core.mockup_positional`](mockup_positional.md) import render_excel_blocks
@@ -190,8 +192,8 @@ def export_diff_excel(diff, path: str, mockup: bool=True, problems: Optional[Lis
 
 ## Кто использует
 
-- [`gui.views.diff`](../gui/views/diff.md)
 - [`gui.views.export`](../gui/views/export.md)
+- [`tests.test_advanced_diff`](../tests/test_advanced_diff.md)
 - [`tests.test_diff`](../tests/test_diff.md)
 - [`tests.test_exports`](../tests/test_exports.md)
 - [`tests.test_linkcheck`](../tests/test_linkcheck.md)

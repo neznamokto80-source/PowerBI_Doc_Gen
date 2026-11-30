@@ -37,6 +37,16 @@ def test_grid_marks_filters(sample_result)
 
 Тест-функция: проверяет сценарий «grid marks filters». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_grid`. Структура: строк: 4.
 
+## `test_grid_links_visual_and_field()`
+
+*Сигнатура:*
+
+```python
+def test_grid_links_visual_and_field(sample_result)
+```
+
+Строка визуала ведёт к нему, поле — к мере или столбцу.
+
 ## `test_boxes_are_percentages()`
 
 *Сигнатура:*

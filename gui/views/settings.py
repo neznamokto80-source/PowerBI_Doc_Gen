@@ -86,8 +86,11 @@ class SettingsPage(QWidget):
         self.excel_check.toggled.connect(self._apply_excel)
         self.html_check = QCheckBox("HTML для Confluence")
         self.html_check.toggled.connect(self._apply_html)
+        self.markdown_check = QCheckBox("Markdown / JSON (docs as code)")
+        self.markdown_check.toggled.connect(self._apply_markdown)
         formats_row.addWidget(self.excel_check)
         formats_row.addWidget(self.html_check)
+        formats_row.addWidget(self.markdown_check)
         formats_row.addStretch()
         output_layout.addLayout(formats_row)
 
@@ -150,6 +153,12 @@ class SettingsPage(QWidget):
         self.context.set_export_html(checked)
         self._applied()
 
+    def _apply_markdown(self, checked: bool) -> None:
+        if self._loading:
+            return
+        self.context.set_export_markdown(checked)
+        self._applied()
+
     def _apply_mockup(self, _index: int) -> None:
         if self._loading:
             return
@@ -173,6 +182,7 @@ class SettingsPage(QWidget):
             self.title_edit.setText(self.context.title)
             self.excel_check.setChecked(self.context.export_excel)
             self.html_check.setChecked(self.context.export_html)
+            self.markdown_check.setChecked(self.context.export_markdown)
             mode = self.context.mockup_mode
             for title, value in MOCKUP_MODES.items():
                 if value == mode:

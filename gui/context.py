@@ -110,6 +110,13 @@ class AppContext(QObject):
         self.settings.setValue("export_html", "true" if value else "false")
 
     @property
+    def export_markdown(self) -> bool:
+        return self._flag("export_markdown", False)
+
+    def set_export_markdown(self, value: bool) -> None:
+        self.settings.setValue("export_markdown", "true" if value else "false")
+
+    @property
     def mockup_mode(self) -> str:
         mode = str(self.settings.value("mockup_mode", "both") or "both")
         return mode if mode in {"both", "grid", "positional", "none"} else "both"

@@ -159,7 +159,7 @@ def set_export_dir(self, value: str) -> None
 def _flag(self, key: str, default: bool=True) -> bool
 ```
 
-Вспомогательная функция «flag». Принимает: `key`, `default`. Возвращает `bool`. Вызывается из: `compare`, `export_excel`, `export_html`. Структура: ветвлений: 2, строк: 5.
+Вспомогательная функция «flag». Принимает: `key`, `default`. Возвращает `bool`. Вызывается из: `compare`, `export_excel`, `export_html`, `export_markdown`. Структура: ветвлений: 2, строк: 5.
 
 #### `export_excel()`
 
@@ -200,6 +200,26 @@ def set_export_html(self, value: bool) -> None
 ```
 
 Функция «set export html»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_apply_html`. Структура: ветвлений: 1, строк: 2.
+
+#### `export_markdown()`
+
+`@property` — *Сигнатура:*
+
+```python
+def export_markdown(self) -> bool
+```
+
+Функция «export markdown»: выгружает. Возвращает `bool`. Вызывает: `_flag`. Вызывается из: `export_documents`, `test_markdown_documentation_export`. Структура: строк: 2.
+
+#### `set_export_markdown()`
+
+*Сигнатура:*
+
+```python
+def set_export_markdown(self, value: bool) -> None
+```
+
+Функция «set export markdown»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_apply_markdown`. Структура: ветвлений: 1, строк: 2.
 
 #### `mockup_mode()`
 
@@ -259,7 +279,7 @@ def last_dir(self) -> str
 def set_last_dir(self, value: str) -> None
 ```
 
-Функция «set last dir»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_browse`, `_on_finished`, `browse`. Структура: строк: 2.
+Функция «set last dir»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_browse`, `_on_finished`, `browse`, `save_current_snapshot`. Структура: строк: 2.
 
 #### `status()`
 

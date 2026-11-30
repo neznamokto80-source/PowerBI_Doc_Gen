@@ -137,6 +137,7 @@ def render_excel_blocks(page: PageDoc) -> List[tuple]
 
 ## Кто использует
 
+- [`core.diff_map`](diff_map.md)
 - [`core.export_excel`](export_excel.md)
 - [`core.export_html`](export_html.md)
 - [`gui.views.docs`](../gui/views/docs.md)

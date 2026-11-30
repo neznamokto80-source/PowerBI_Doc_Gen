@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import difflib
 import os
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -16,10 +17,12 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from core.document import Section, cell_text
 from core.linkcheck import check_html
 from core.schema import AnalysisResult, section_anchor
+from core.textdiff import diff_fragments
 
 ADDED = "Добавлено"
 REMOVED = "Удалено"
 CHANGED = "Изменено"
+RENAMED = "Переименовано"
 
 HEADERS = ["Объект", "Изменение", "Поле", "Было", "Стало"]
 SUMMARY_NAME = "Сводка изменений"
@@ -44,7 +47,7 @@ class DiffResult:
 
     @property
     def totals(self) -> Dict[str, int]:
-        totals = {ADDED: 0, REMOVED: 0, CHANGED: 0}
+        totals = {ADDED: 0, REMOVED: 0, CHANGED: 0, RENAMED: 0}
         for section in self.sections:
             if section.name == SUMMARY_NAME:
                 continue
@@ -66,17 +69,18 @@ class DiffResult:
             return "Изменений нет"
         totals = self.totals
         return (f"изменений: {self.total} (добавлено {totals[ADDED]}, "
-                f"удалено {totals[REMOVED]}, изменено {totals[CHANGED]})")
+                f"удалено {totals[REMOVED]}, переименовано {totals[RENAMED]}, "
+                f"изменено {totals[CHANGED]})")
 
     @property
     def old_name(self) -> str:
-        if self.old is not None:
+        if self.old is not None and self.old.file_name:
             return self.old.file_name
         return self.old_label or "было"
 
     @property
     def new_name(self) -> str:
-        if self.new is not None:
+        if self.new is not None and self.new.file_name:
             return self.new.file_name
         return self.new_label or "стало"
 
@@ -193,15 +197,144 @@ def _row_for(item: Any, change: str, field_name: str,
     return [item, change, field_name, _flat(was), _flat(now)]
 
 
+def _norm(value: Any) -> str:
+    """Нормализованное значение для сравнения «сути», а не оформления."""
+    return " ".join(str(value or "").split()).casefold()
+
+
+def _identity_similarity(old_parts: Sequence[str],
+                         new_parts: Sequence[str]) -> float:
+    """Насколько совпадает содержимое объектов (0..1)."""
+    if len(old_parts) != len(new_parts) or not old_parts:
+        return 0.0
+    scores: List[float] = []
+    for was, now in zip(old_parts, new_parts):
+        if not was or not now:
+            scores.append(1.0 if was == now else 0.0)
+            continue
+        if was == now:
+            scores.append(1.0)
+        else:
+            scores.append(difflib.SequenceMatcher(None, was, now).ratio())
+    return sum(scores) / len(scores)
+
+
+def _match_renames(old_items: Dict[Any, Any], new_items: Dict[Any, Any],
+                   removed_keys: Sequence[Any], added_keys: Sequence[Any],
+                   identity: Optional[Callable[[Any], Sequence[str]]]
+                   ) -> List[Tuple[Any, Any]]:
+    """Пары «удалён + добавлен», которые на деле являются переименованием.
+
+    Совпадение имени — не признак: сравнивается содержимое (выражение, тип,
+    формат). Пара принимается, только если содержимое почти не изменилось,
+    поэтому настоящее удаление и добавление не склеиваются.
+    """
+    if identity is None or not removed_keys or not added_keys:
+        return []
+    candidates: List[Tuple[float, Any, Any]] = []
+    for old_key in removed_keys:
+        old_parts = [_norm(part) for part in identity(old_items[old_key])]
+        if not any(old_parts):
+            continue
+        for new_key in added_keys:
+            new_parts = [_norm(part) for part in identity(new_items[new_key])]
+            if not any(new_parts):
+                continue
+            content = _identity_similarity(old_parts, new_parts)
+            if content < 0.75:
+                continue
+            name_score = difflib.SequenceMatcher(
+                None, str(old_key), str(new_key)).ratio()
+            score = 0.7 * content + 0.3 * name_score
+            if score >= 0.70:
+                candidates.append((score, old_key, new_key))
+    candidates.sort(reverse=True)
+    used_old: set = set()
+    used_new: set = set()
+    pairs: List[Tuple[Any, Any]] = []
+    for _score, old_key, new_key in candidates:
+        if old_key in used_old or new_key in used_new:
+            continue
+        used_old.add(old_key)
+        used_new.add(new_key)
+        pairs.append((old_key, new_key))
+    return pairs
+
+
+def _dependencies(expression: str, model: Any, owner: str = "") -> set:
+    """Зависимости выражения: меры, столбцы и таблицы."""
+    from core.lineage import dax_references
+
+    if model is None or not (expression or "").strip():
+        return set()
+    measures, columns, tables = dax_references(expression, model, owner)
+    found = {f"Мера: {name}" for name in measures}
+    found |= {f"Столбец: {reference}" for reference in columns}
+    found |= {f"Таблица: {name}" for name in tables}
+    return found
+
+
+def _semantic_detail(old_model: Any, new_model: Any
+                    ) -> Callable[[Any, Any, str], List[List[Any]]]:
+    """Дополнительные строки: изменённые фрагменты DAX/M и зависимости."""
+
+    def detail(old_item: Any, new_item: Any, label: str) -> List[List[Any]]:
+        rows: List[List[Any]] = []
+        old_expr = getattr(old_item, "expression", "") or ""
+        new_expr = getattr(new_item, "expression", "") or ""
+        if (old_expr.strip() and new_expr.strip()
+                and _norm(old_expr) != _norm(new_expr)):
+            for fragment in diff_fragments(old_expr, new_expr, limit=10):
+                rows.append(_row_for(label, CHANGED,
+                                     f"Фрагмент · {fragment.kind}",
+                                     fragment.was or "—",
+                                     fragment.now or "—"))
+        owner = getattr(new_item, "name", "") if hasattr(new_item, "dax") else ""
+        was = _dependencies(old_expr, old_model, owner)
+        now = _dependencies(new_expr, new_model, owner)
+        for item in sorted(now - was):
+            rows.append([label, CHANGED, "Зависимость добавлена", "", item])
+        for item in sorted(was - now):
+            rows.append([label, CHANGED, "Зависимость удалена", item, ""])
+        return rows[:24]
+
+    return detail
+
+
 def _compare_block(section: Section, title: str, old_items: Dict[Any, Any],
                    new_items: Dict[Any, Any], fields: _Fields,
-                   label_of: Callable[[Any], Any]) -> None:
+                   label_of: Callable[[Any], Any],
+                   identity: Optional[Callable[[Any], Sequence[str]]] = None,
+                   detail: Optional[Callable[[Any, Any, str], List[List[Any]]]] = None,
+                   renames: Optional[List[Tuple[Any, Any]]] = None) -> None:
     """Добавить группу строк одного типа объектов, если есть изменения."""
-    added, removed, changed = [], [], []
-    for key in sorted(set(new_items) - set(old_items), key=str):
-        added.append([label_of(new_items[key]), ADDED, "", "", ""])
-    for key in sorted(set(old_items) - set(new_items), key=str):
-        removed.append([label_of(old_items[key]), REMOVED, "", "", ""])
+    removed_keys = set(old_items) - set(new_items)
+    added_keys = set(new_items) - set(old_items)
+    if renames is None:
+        renames = _match_renames(old_items, new_items, removed_keys,
+                                 added_keys, identity)
+    renamed_old = {old_key for old_key, _ in renames}
+    renamed_new = {new_key for _, new_key in renames}
+
+    added = [[label_of(new_items[key]), ADDED, "", "", ""]
+             for key in sorted(added_keys - renamed_new, key=str)]
+    removed = [[label_of(old_items[key]), REMOVED, "", "", ""]
+               for key in sorted(removed_keys - renamed_old, key=str)]
+
+    changed: List[List[Any]] = []
+    renamed: List[List[Any]] = []
+    for old_key, new_key in renames:
+        old_item, new_item = old_items[old_key], new_items[new_key]
+        renamed.append(_row_for(label_of(new_item), RENAMED, "Имя",
+                                label_of(old_item), label_of(new_item)))
+        for field_name, getter in fields:
+            was, now = _flat(getter(old_item)), _flat(getter(new_item))
+            if was != now:
+                changed.append(_row_for(label_of(new_item), CHANGED,
+                                        field_name, was, now))
+        if detail is not None:
+            changed.extend(detail(old_item, new_item, label_of(new_item)))
+
     for key in sorted(set(old_items) & set(new_items), key=str):
         old_item, new_item = old_items[key], new_items[key]
         for field_name, getter in fields:
@@ -209,11 +342,15 @@ def _compare_block(section: Section, title: str, old_items: Dict[Any, Any],
             if was != now:
                 changed.append(_row_for(label_of(new_item), CHANGED,
                                         field_name, was, now))
-    if not (added or removed or changed):
+        if detail is not None:
+            changed.extend(detail(old_item, new_item, label_of(new_item)))
+
+    if not (added or removed or changed or renamed):
         return
     block = section.add_block(
-        title=f"{title} · +{len(added)} / ~{len(changed)} / −{len(removed)}")
-    for row in added + removed + changed:
+        title=f"{title} · +{len(added)} / ~{len(changed)} / −{len(removed)}"
+              + (f" / ⇄{len(renamed)}" if renamed else ""))
+    for row in added + removed + renamed + changed:
         block.add(row)
 
 
@@ -242,17 +379,58 @@ def _label_relation(relation: Any) -> str:
     return f"{relation.from_ref} → {relation.to_ref}"
 
 
+def _table_identity(table: Any) -> Sequence[str]:
+    return (table.description,
+            ", ".join(sorted(column.name.casefold()
+                             for column in table.columns)))
+
+
+def _column_identity(column: Any) -> Sequence[str]:
+    return (column.expression, column.data_type, column.format_string)
+
+
+def _measure_identity(measure: Any) -> Sequence[str]:
+    return (measure.expression,)
+
+
+def _page_identity(page: Any) -> Sequence[str]:
+    return (str(len(page.visuals)), page.size)
+
+
+def _visual_identity(visual: Any) -> Sequence[str]:
+    return (visual.visual_type, visual.placement)
+
+
+def _aliased(items: Dict[Any, Any], alias: Dict[Any, Any]) -> Dict[Any, Any]:
+    """Переименовать таблицы в ключах столбцов: ``(таблица, столбец)``."""
+    if not alias:
+        return items
+    found: Dict[Any, Any] = {}
+    for (table_key, column_key), value in items.items():
+        found[(alias.get(table_key, table_key), column_key)] = value
+    return found
+
+
 def compare(old: AnalysisResult, new: AnalysisResult) -> DiffResult:
     """Сравнить два результата анализа и вернуть разделы «Что изменилось»."""
     sections: List[Section] = []
 
+    old_tables, new_tables = _tables(old), _tables(new)
+    table_renames = _match_renames(
+        old_tables, new_tables,
+        set(old_tables) - set(new_tables),
+        set(new_tables) - set(old_tables),
+        _table_identity)
+    alias = {old_key: new_key for old_key, new_key in table_renames}
+
+    semantic = _semantic_detail(old.model, new.model)
     plan = (
-        ("Таблицы", _tables, (
+        ("Таблицы", old_tables, new_tables, (
             ("Описание", lambda item: item.description),
             ("Скрыта", lambda item: _flag(item.is_hidden)),
             ("Вычисляемая", lambda item: _flag(item.is_calculated)),
-        ), _label_table),
-        ("Столбцы", _columns, (
+        ), _label_table, _table_identity, None, table_renames),
+        ("Столбцы", _aliased(_columns(old), alias), _columns(new), (
             ("Тип данных", lambda item: item.data_type),
             ("Формат", lambda item: item.format_string),
             ("Сортировка", lambda item: item.sort_by),
@@ -260,48 +438,56 @@ def compare(old: AnalysisResult, new: AnalysisResult) -> DiffResult:
             ("Формула", lambda item: item.expression),
             ("Описание", lambda item: item.description),
             ("Скрыт", lambda item: _flag(item.is_hidden)),
-        ), _label_column),
-        ("Меры", _measures, (
+        ), _label_column, _column_identity, semantic, None),
+        ("Меры", _measures(old), _measures(new), (
             ("Формула", lambda item: item.dax),
             ("Формат", lambda item: item.format_string),
             ("Папка", lambda item: item.display_folder),
             ("Описание", lambda item: item.description),
             ("Скрыта", lambda item: _flag(item.is_hidden)),
-        ), _label_measure),
-        ("Связи", _relationships, (
+        ), _label_measure, _measure_identity, semantic, None),
+        ("Связи", _relationships(old), _relationships(new), (
             ("Состояние", lambda item: item.state),
             ("Направление фильтра", lambda item: item.cross_filter),
-        ), _label_relation),
-        ("Листы", _pages, (
+        ), _label_relation, None, None, None),
+        ("Листы", _pages(old), _pages(new), (
             ("Видимость", lambda item: item.visibility),
             ("Размеры", lambda item: item.size),
             ("Визуалов", lambda item: len(item.visuals)),
-        ), lambda item: item.name),
-        ("Визуалы", _visuals, (
+        ), lambda item: item.name, _page_identity, None, None),
+        ("Визуалы", _visuals(old), _visuals(new), (
             ("Тип", lambda item: item.visual_type),
             ("Положение", lambda item: item.placement),
             ("Поля", _visual_fields),
-        ), _label_visual),
-        ("Источники M", _expressions, (
+        ), _label_visual, None, None, None),
+        ("Источники M", _expressions(old), _expressions(new), (
             ("Выражение", lambda item: item.expression),
             ("Тип", lambda item: item.kind),
             ("Описание", lambda item: item.description),
-        ), lambda item: item.name),
-        ("Роли безопасности", _roles, (
+        ), lambda item: item.name, lambda item: (item.expression,),
+         semantic, None),
+        ("Роли безопасности", _roles(old), _roles(new), (
             ("Разрешение модели", lambda item: item.model_permission),
             ("Правила", _role_rules),
-        ), lambda item: item.name),
+        ), lambda item: item.name, None, None, None),
     )
 
-    for title, getter, fields, label_of in plan:
+    for (title, old_items, new_items, fields, label_of,
+         identity, detail, renames) in plan:
         section = Section(title, HEADERS)
         section.anchor = section_anchor(title)
-        _compare_block(section, title, getter(old), getter(new),
-                       fields, label_of)
+        _compare_block(section, title, old_items, new_items, fields, label_of,
+                       identity=identity, detail=detail, renames=renames)
         if section.count:
             sections.append(section)
 
     diff = DiffResult(old=old, new=new, sections=sections)
+
+    from core.impact import build_impact_section
+
+    impact = build_impact_section(diff)
+    if impact is not None:
+        diff.sections.append(impact)
     diff.sections.insert(0, _summary_section(diff))
     return diff
 
@@ -318,6 +504,7 @@ def _summary_section(diff: DiffResult) -> Section:
     summary.add(["Всего изменений", diff.total])
     summary.add(["Добавлено", totals[ADDED]])
     summary.add(["Удалено", totals[REMOVED]])
+    summary.add(["Переименовано", totals[RENAMED]])
     summary.add(["Изменено", totals[CHANGED]])
     if not diff.has_changes:
         summary.add(["Итог", "Изменений нет"])
@@ -351,6 +538,12 @@ def build_diff_html(diff: DiffResult, title: str = "",
     changes = [(f"changes-{section.anchor or section_anchor(section.name)}",
                 section.name, _section_html(section))
                for section in diff.sections]
+
+    from core.diff_map import render_html as render_diff_map
+
+    change_map = render_diff_map(diff)
+    if change_map:
+        changes.append(("changes-map", "Карта изменений на макете", change_map))
     documentation: List[Tuple[str, str, str]] = []
     if diff.new is not None:
         documentation = document_entries(diff.new, mockup=mockup)
@@ -376,6 +569,7 @@ def build_diff_html(diff: DiffResult, title: str = "",
         f"Стало: {diff.new_name}",
         f"Добавлено: {totals[ADDED]}",
         f"Удалено: {totals[REMOVED]}",
+        f"Переименовано: {totals[RENAMED]}",
         f"Изменено: {totals[CHANGED]}",
     ]
     if documentation:

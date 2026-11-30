@@ -319,6 +319,15 @@ def _cell_html(value: Any, code: bool = False) -> str:
     return _escape(text).replace("\n", "<br>")
 
 
+# Фон строк сравнения: вид изменения виден и без чтения колонки.
+DIFF_ROW_TINTS = {
+    "Добавлено": "#eef7e9",
+    "Удалено": "#fdecea",
+    "Изменено": "#fff8e1",
+    "Переименовано": "#e8f1fb",
+}
+
+
 def _table_html(section: Section, block: Block) -> str:
     head = "".join(f"<th>{_escape(header)}</th>" for header in section.headers)
     code_columns = {
@@ -334,7 +343,9 @@ def _table_html(section: Section, block: Block) -> str:
             f"<td>{_cell_html(value, index in code_columns)}</td>"
             for index, value in enumerate(row)
         )
-        body.append(f"<tr{anchor_attr}>{cells}</tr>")
+        tint = DIFF_ROW_TINTS.get(str(row[1])) if len(row) > 1 else None
+        row_style = f' style="background:{tint}"' if tint else ""
+        body.append(f"<tr{anchor_attr}{row_style}>{cells}</tr>")
     return (f"<table><thead><tr>{head}</tr></thead>"
             f"<tbody>{''.join(body)}</tbody></table>")
 

@@ -52,7 +52,7 @@ def __init__(self, context, log, parent=None)
 def _build_ui(self) -> None
 ```
 
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QGroupBox`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 84.
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QGroupBox`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 87.
 
 #### `browse_dir()`
 
@@ -72,7 +72,7 @@ def browse_dir(self) -> None
 def _applied(self) -> None
 ```
 
-Вспомогательная функция «applied». Возвращает `None`. Вызывает: `status`. Вызывается из: `_apply_excel`, `_apply_focus`, `_apply_html`, `_apply_mockup`. Структура: строк: 2.
+Вспомогательная функция «applied». Возвращает `None`. Вызывает: `status`. Вызывается из: `_apply_excel`, `_apply_focus`, `_apply_html`, `_apply_markdown`, `_apply_mockup`. Структура: строк: 2.
 
 #### `_apply_dir()`
 
@@ -114,6 +114,16 @@ def _apply_html(self, checked: bool) -> None
 
 Вспомогательная функция «apply html»: применяет. Принимает: `checked`. Возвращает `None`. Вызывает: `set_export_html`, `_applied`. Структура: ветвлений: 1, строк: 5.
 
+#### `_apply_markdown()`
+
+*Сигнатура:*
+
+```python
+def _apply_markdown(self, checked: bool) -> None
+```
+
+Вспомогательная функция «apply markdown»: применяет. Принимает: `checked`. Возвращает `None`. Вызывает: `set_export_markdown`, `_applied`. Структура: ветвлений: 1, строк: 5.
+
 #### `_apply_mockup()`
 
 *Сигнатура:*
@@ -142,7 +152,7 @@ def _apply_focus(self, _index: int) -> None
 def refresh(self) -> None
 ```
 
-Функция «refresh». Возвращает `None`. Вызывает: `focus_options`. Действия: обновляет текст интерфейса. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 3, циклов: 2, строк: 29.
+Функция «refresh». Возвращает `None`. Вызывает: `focus_options`. Действия: обновляет текст интерфейса. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 3, циклов: 2, строк: 30.
 
 ## Кто использует
 

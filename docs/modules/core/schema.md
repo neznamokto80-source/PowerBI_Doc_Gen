@@ -487,7 +487,7 @@ def title(self) -> str
 def counters(self) -> Dict[str, int]
 ```
 
-Функция «counters». Возвращает `Dict[str, int]`. Вызывается из: `_on_finished`, `refresh`, `statistics_rows`, `test_counters`, `test_real_model_parsed`. Структура: строк: 14.
+Функция «counters». Возвращает `Dict[str, int]`. Вызывается из: `_on_finished`, `build_markdown`, `refresh`, `statistics_rows`, `test_counters`. Структура: строк: 14.
 
 #### `statistics_rows()`
 
@@ -599,16 +599,21 @@ def field_anchor(field_id: Any) -> str
 
 - [`core.analyzer`](analyzer.md)
 - [`core.diff`](diff.md)
+- [`core.diff_map`](diff_map.md)
 - [`core.document`](document.md)
 - [`core.export_excel`](export_excel.md)
 - [`core.export_html`](export_html.md)
+- [`core.export_markdown`](export_markdown.md)
 - [`core.html_diff`](html_diff.md)
+- [`core.impact`](impact.md)
 - [`core.lineage`](lineage.md)
 - [`core.mockup_grid`](mockup_grid.md)
 - [`core.mockup_positional`](mockup_positional.md)
 - [`core.pbit_model`](pbit_model.md)
 - [`core.pbit_report`](pbit_report.md)
 - [`core.pbix_reader`](pbix_reader.md)
+- [`core.snapshot`](snapshot.md)
 - [`gui.context`](../gui/context.md)
+- [`gui.views.diff`](../gui/views/diff.md)
 - [`tests.test_diff`](../tests/test_diff.md)
 - [`tests.test_lineage`](../tests/test_lineage.md)

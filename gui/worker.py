@@ -8,6 +8,7 @@ from PyQt5.QtCore import QThread, pyqtSignal
 from core.analyzer import AnalysisError, analyze
 from core.diff import compare
 from core.html_diff import compare_sources
+from core.snapshot import SnapshotError, load_snapshot
 
 
 class AnalyzeWorker(QThread):
@@ -61,18 +62,25 @@ class CompareWorker(QThread):
             if isinstance(self.old, str):
                 self.progress.emit(
                     f"Разбор «было»: {os.path.basename(self.old)}…")
-                old = analyze(self.old, progress=self.progress.emit)
+                old = self._load(self.old)
             else:
                 old = self.old
                 self.progress.emit("«Было»: уже разобранный отчёт")
             self.progress.emit(
                 f"Разбор «стало»: {os.path.basename(self.new_path)}…")
-            new = analyze(self.new_path, progress=self.progress.emit)
+            new = self._load(self.new_path)
             self.progress.emit("Сравнение разделов…")
             diff = compare(old, new)
-        except AnalysisError as error:
+        except (AnalysisError, SnapshotError) as error:
             self.failed.emit(str(error))
         except Exception as error:  # непредвиденное — показываем, не падаем
             self.failed.emit(f"Неожиданная ошибка: {error}")
         else:
             self.finishedOk.emit(diff)
+
+    def _load(self, path: str):
+        """Разобрать источник: снапшот JSON читается без файла Power BI."""
+        if path.lower().endswith(".json"):
+            self.progress.emit(f"Снапшот: {os.path.basename(path)}…")
+            return load_snapshot(path)
+        return analyze(path, progress=self.progress.emit)

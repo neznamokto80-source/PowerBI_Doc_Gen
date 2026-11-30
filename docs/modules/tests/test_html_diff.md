@@ -35,7 +35,7 @@
 def rows_of(diff, section_name)
 ```
 
-Функция «rows of». Принимает: `diff`, `section_name`. Возвращает вычисленное значение. Вызывается из: `test_html_is_a_source_on_either_side`, `test_html_versions_compare_by_sections`, `test_removed_column_is_reported_between_html`. Структура: строк: 3.
+Функция «rows of». Принимает: `diff`, `section_name`. Возвращает вычисленное значение. Вызывается из: `test_html_is_a_source_on_either_side`, `test_html_versions_compare_by_sections`, `test_impact_section_lists_dependents_of_removed_column`, `test_measure_change_reports_fragment_and_dependencies`, `test_removed_column_is_reported_between_html`. Структура: строк: 3.
 
 ## `test_html_versions_compare_by_sections()`
 

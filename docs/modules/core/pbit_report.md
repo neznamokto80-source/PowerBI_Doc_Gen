@@ -62,7 +62,7 @@ def _json_any(value: Any) -> Any
 def _number(value: Any, default: float=0.0) -> float
 ```
 
-Вспомогательная функция «number». Принимает: `value`, `default`. Возвращает `float`. Вызывается из: `_fill_storage`, `parse_report`. Структура: строк: 5.
+Вспомогательная функция «number». Принимает: `value`, `default`. Возвращает `float`. Вызывается из: `_fill_storage`, `_read_page`, `_read_storage`, `_read_visual`, `_read_visual_field`. Структура: строк: 5.
 
 ## `_string()`
 

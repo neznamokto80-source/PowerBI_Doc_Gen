@@ -51,6 +51,7 @@
 | `CODE_KEYWORDS` | `{'var', 'return', 'in', 'not', 'and', 'or', 'true', 'false', 'blank', 'evaluate'` |
 | `_CODE_TOKEN` | `re.compile('(?P<comment>//[^\\n]*\|/\\*.*?\\*/)\|(?P<string>\\"(?:[^\\"]\|\\"\\")*\` |
 | `GRID_CLASSES` | `{KIND_ZONE: 'mockup-zone', KIND_SECTION: 'mockup-section', KIND_HEADER: 'mockup-` |
+| `DIFF_ROW_TINTS` | `{'Добавлено': '#eef7e9', 'Удалено': '#fdecea', 'Изменено': '#fff8e1', 'Переимено` |
 
 ## `_escape()`
 
@@ -120,7 +121,7 @@ def _cell_html(value: Any, code: bool=False) -> str
 def _table_html(section: Section, block: Block) -> str
 ```
 
-Вспомогательная функция «table html». Принимает: `section`, `block`. Возвращает `str`. Вызывает: `_escape`, `_cell_html`. Вызывается из: `_block_html`, `flush_table`. Структура: ветвлений: 2, циклов: 1, строк: 18.
+Вспомогательная функция «table html». Принимает: `section`, `block`. Возвращает `str`. Вызывает: `_escape`, `_cell_html`. Вызывается из: `_block_html`, `flush_table`. Структура: ветвлений: 4, циклов: 1, строк: 20.
 
 ## `_has_content()`
 

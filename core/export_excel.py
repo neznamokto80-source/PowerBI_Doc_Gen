@@ -15,6 +15,8 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
+from core.diff_map import MAP_NAME as DIFF_MAP_NAME
+from core.diff_map import build_section as build_diff_map_section
 from core.document import Block, Link, RichText, Section, build_document, cell_text
 from core.mockup_grid import (
     KIND_HEADER,
@@ -333,6 +335,7 @@ CHANGE_FILLS = {
     "Добавлено": PatternFill("solid", fgColor="D9EAD3"),
     "Удалено": PatternFill("solid", fgColor="F4CCCC"),
     "Изменено": PatternFill("solid", fgColor="FFF2CC"),
+    "Переименовано": PatternFill("solid", fgColor="DDEBF7"),
 }
 
 
@@ -377,6 +380,12 @@ def export_diff_excel(diff, path: str, mockup: bool = True,
     for section in changes:
         ws = workbook.create_sheet(titles[id(section)])
         _write_section(ws, section, id_cells, problems)
+        _paint_changes(ws)
+
+    map_section = build_diff_map_section(diff)
+    if map_section is not None:
+        ws = workbook.create_sheet(sheet_title(DIFF_MAP_NAME, used_titles))
+        _write_section(ws, map_section, id_cells, problems)
         _paint_changes(ws)
 
     for section in document_sections:

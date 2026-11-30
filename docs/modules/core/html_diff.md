@@ -167,7 +167,8 @@ def _source_tables(source: Any) -> Tuple[Dict[str, List[Dict[str, Any]]], Option
 
 Таблицы, разбор (если есть) и подпись источника.
 
-Источник — HTML-выгрузка, уже разобранный отчёт или путь к .pbit/.pbix.
+Источник — HTML-выгрузка, снапшот JSON, уже разобранный отчёт или путь
+к .pbit/.pbix.
 
 ## `compare_sources()`
 
@@ -209,4 +210,5 @@ def walk(block, groups: List[str]) -> None
 ## Кто использует
 
 - [`gui.worker`](../gui/worker.md)
+- [`tests.test_advanced_diff`](../tests/test_advanced_diff.md)
 - [`tests.test_html_diff`](../tests/test_html_diff.md)

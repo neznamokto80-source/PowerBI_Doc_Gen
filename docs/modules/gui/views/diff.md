@@ -10,9 +10,9 @@
 
 Раздел «Сравнение»: что изменилось между двумя версиями отчёта.
 
-Выше — выбор двух источников (`.pbit`/`.pbix` или HTML-выгрузки) и запуск
-сравнения, ниже — вкладки разделов «Что изменилось». Результат выгружается
-в HTML и (или) Excel вместе с полной документацией версии «стало».
+Выше — выбор двух источников (`.pbit`/`.pbix`, HTML или JSON-снапшот) и
+запуск сравнения, ниже — вкладки «Что изменилось» и полная документация
+версии «стало» — та же, что в разделе «Документировать».
 
 ## Что использует
 
@@ -23,69 +23,22 @@
 
 **Внешние пакеты:**
 
-- `from PyQt5.QtWidgets import QCheckBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QTableWidget, QTabWidget, QVBoxLayout, QWidget`
+- `from PyQt5.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QTableWidget, QTabWidget, QVBoxLayout, QWidget`
 
 **Модули проекта:**
 
-- from [`core.diff`](../../core/diff.md) import default_diff_excel_name, default_diff_name, export_diff_html
-- from [`core.document`](../../core/document.md) import build_document
-- from [`core.export_excel`](../../core/export_excel.md) import export_diff_excel
-- from [`gui.views.base`](base.md) import PATH_MAX_WIDTH, EmptyState, PageHeader, fill_table, offer_open
+- from [`core.schema`](../../core/schema.md) import AnalysisResult
+- from [`core.snapshot`](../../core/snapshot.md) import default_snapshot_name, save_snapshot
+- from [`gui.views.base`](base.md) import EmptyState, PageHeader, apply_path_width, fill_table
+- from [`gui.views.docs`](docs.md) import DocsPanel
+- from [`gui.views.export`](export.md) import ExportDialog
 - from [`gui.worker`](../worker.md) import CompareWorker
 
 ## Константы
 
 | Имя | Значение |
 | --- | --- |
-| `FILE_FILTER` | `'Файлы Power BI и HTML (*.pbit *.pbix *.html *.htm);;Шаблоны (*.pbit);;Модели (*` |
-
-## Класс `DiffExportDialog`
-
-*Базовые классы:* `QDialog`
-
-Окно выгрузки сравнения: форматы, полная документация «стало».
-
-### Методы
-
-#### `__init__()`
-
-*Сигнатура:*
-
-```python
-def __init__(self, context, diff, log, parent=None)
-```
-
-Вспомогательная функция «init»: инициализирует. Принимает: `context`, `diff`, `log`, `parent`. Ничего не возвращает. Вызывает: `__init__`, `_build_ui`. Структура: строк: 9.
-
-#### `_build_ui()`
-
-*Сигнатура:*
-
-```python
-def _build_ui(self) -> None
-```
-
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QCheckBox`, `QHBoxLayout`. Возвращает `None`. Вызывает: `_summary`. Вызывается из: `__init__`. Структура: строк: 46.
-
-#### `_summary()`
-
-*Сигнатура:*
-
-```python
-def _summary(self) -> str
-```
-
-Вспомогательная функция «summary». Возвращает `str`. Вызывает: `summary_line`, `build_document`. Вызывается из: `_build_ui`, `refresh`. Структура: ветвлений: 1, строк: 7.
-
-#### `export_result()`
-
-*Сигнатура:*
-
-```python
-def export_result(self) -> None
-```
-
-Функция «export result»: выгружает. Возвращает `None`. Вызывает: `default_diff_name`, `export_diff_html`, `log`, `default_diff_excel_name`, `export_diff_excel`, `status`. Действия: пишет в лог, обновляет текст интерфейса. Структура: ветвлений: 4, циклов: 1, строк: 50.
+| `FILE_FILTER` | `'Файлы Power BI, HTML и снапшоты (*.pbit *.pbix *.html *.htm *.json);;Шаблоны (*` |
 
 ## Класс `DiffPage`
 
@@ -113,7 +66,7 @@ def __init__(self, context, log, parent=None)
 def _build_ui(self) -> None
 ```
 
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QCheckBox`, `QPushButton`. Возвращает `None`. Вызывает: `_file_row`. Вызывается из: `__init__`. Структура: строк: 64.
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QCheckBox`, `QPushButton`. Возвращает `None`. Вызывает: `_file_row`. Вызывается из: `__init__`. Структура: строк: 69.
 
 #### `_file_row()`
 
@@ -123,7 +76,17 @@ def _build_ui(self) -> None
 def _file_row(self, layout: QVBoxLayout, label: str, trailing: QWidget | None=None) -> QLineEdit
 ```
 
-Вспомогательная функция «file row». Что делает: создаёт `QLineEdit`, `QPushButton`, `QHBoxLayout`, `QLabel`. Принимает: `layout`, `label`, `trailing`. Возвращает `QLineEdit`. Вызывается из: `_build_ui`. Структура: ветвлений: 1, строк: 18.
+Вспомогательная функция «file row». Что делает: создаёт `QLineEdit`, `QPushButton`, `QHBoxLayout`, `QLabel`. Принимает: `layout`, `label`, `trailing`. Возвращает `QLineEdit`. Вызывается из: `_build_ui`. Структура: ветвлений: 1, строк: 17.
+
+#### `resizeEvent()`
+
+*Сигнатура:*
+
+```python
+def resizeEvent(self, event) -> None
+```
+
+Поля путей — по четверти ширины окна.
 
 #### `_browse()`
 
@@ -183,7 +146,7 @@ def _on_failed(self, message: str) -> None
 def _on_done(self, diff) -> None
 ```
 
-Обработчик события «on done». Что делает: создаёт `QTableWidget`. Принимает: `diff`. Возвращает `None`. Вызывает: `_reset_progress`, `fill_table`, `summary_line`, `log`, `status`. Действия: добавляет вкладку, обновляет текст интерфейса, пишет в лог. Структура: циклов: 1, строк: 14.
+Обработчик события «on done». Что делает: создаёт `QTableWidget`, `DocsPanel`. Принимает: `diff`. Возвращает `None`. Вызывает: `_reset_progress`, `fill_table`, `summary_line`, `log`, `status`. Действия: добавляет вкладку, обновляет текст интерфейса, пишет в лог. Структура: ветвлений: 1, циклов: 1, строк: 18.
 
 #### `_reset_progress()`
 
@@ -195,6 +158,16 @@ def _reset_progress(self) -> None
 
 Вспомогательная функция «reset progress»: сбрасывает. Возвращает `None`. Вызывается из: `_on_done`, `_on_failed`. Структура: строк: 5.
 
+#### `save_current_snapshot()`
+
+*Сигнатура:*
+
+```python
+def save_current_snapshot(self) -> None
+```
+
+Сохранить снапшот разобранного отчёта — его можно сравнивать позже.
+
 #### `export_result()`
 
 *Сигнатура:*
@@ -203,7 +176,7 @@ def _reset_progress(self) -> None
 def export_result(self) -> None
 ```
 
-Функция «export result»: выгружает. Что делает: создаёт `DiffExportDialog`. Возвращает `None`. Структура: ветвлений: 1, строк: 4.
+То же окно выгрузки, что и у документации, — с полной версией «стало».
 
 #### `refresh()`
 

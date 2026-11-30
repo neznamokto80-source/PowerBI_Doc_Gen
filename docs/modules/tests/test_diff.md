@@ -58,7 +58,7 @@ def test_identical_versions_have_no_changes(sample_result)
 def test_measure_and_description_changes(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «measure and description changes». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `measure`, `table`, `compare`, `block_rows`. Структура: строк: 18.
+Тест-функция: проверяет сценарий «measure and description changes». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `measure`, `table`, `compare`, `block_rows`. Структура: строк: 20.
 
 ## `test_added_and_removed_objects()`
 
@@ -98,7 +98,7 @@ def test_untitled_visuals_are_matched_without_loss(tmp_path)
 def test_diff_html_export(sample_result, tmp_path)
 ```
 
-Тест-функция: проверяет сценарий «diff html export». Что делает: создаёт `Path`. Принимает: `sample_result`, `tmp_path`. Ничего не возвращает. Вызывает: `measure`, `compare`, `build_diff_html`, `export_diff_html`, `default_diff_name`. Структура: строк: 22.
+Тест-функция: проверяет сценарий «diff html export». Что делает: создаёт `Path`. Принимает: `sample_result`, `tmp_path`. Ничего не возвращает. Вызывает: `measure`, `compare`, `build_diff_html`, `export_diff_html`, `default_diff_name`. Структура: строк: 24.
 
 ## `test_diff_excel_contains_changes_and_new_document()`
 

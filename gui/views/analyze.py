@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from gui.views.base import PATH_MAX_WIDTH
+from gui.views.base import apply_path_width
 from gui.worker import AnalyzeWorker
 
 
@@ -42,7 +42,6 @@ class FilePanel(QWidget):
 
         self.path_edit = QLineEdit()
         self.path_edit.setPlaceholderText("Путь к файлу .pbit или .pbix")
-        self.path_edit.setMaximumWidth(PATH_MAX_WIDTH)
         self.path_edit.returnPressed.connect(self.run_analysis)
 
         browse = QPushButton("Выбрать файл…")
@@ -87,6 +86,12 @@ class FilePanel(QWidget):
         self.warnings.setWordWrap(True)
         self.warnings.setVisible(False)
         layout.addWidget(self.warnings)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - имя из Qt
+        """Поле пути — четверть ширины окна, в том числе после растягивания."""
+        super().resizeEvent(event)
+        if hasattr(self, "path_edit"):
+            apply_path_width(self, self.path_edit)
 
     # ------------------------------------------------------------------ #
     #  Действия

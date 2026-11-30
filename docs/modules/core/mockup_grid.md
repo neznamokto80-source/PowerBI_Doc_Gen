@@ -26,7 +26,7 @@
 
 **Модули проекта:**
 
-- from [`core.schema`](schema.md) import PageDoc, VisualDoc, field_anchor, grid_anchor
+- from [`core.schema`](schema.md) import PageDoc, VisualDoc, field_anchor, grid_anchor, visual_anchor
 
 ## Константы
 
@@ -64,6 +64,16 @@ def _field_link(item) -> str
 ```
 
 Ссылка поля визуала на строку столбца или меры.
+
+## `_field_kind()`
+
+*Сигнатура:*
+
+```python
+def _field_kind(item) -> str
+```
+
+Вид поля по его ID: мера, столбец или неразрешённое поле.
 
 ## `build_grid()`
 

@@ -85,7 +85,7 @@ def count(self) -> int
 def add(self, row: Sequence[Any], anchor: str='') -> None
 ```
 
-Функция «add»: добавляет. Принимает: `row`, `anchor`. Возвращает `None`. Вызывается из: `_collect_callers`, `_compare_block`, `_compare_section`, `_contents_section`, `_rows_block`. Структура: строк: 3.
+Функция «add»: добавляет. Принимает: `row`, `anchor`. Возвращает `None`. Вызывается из: `_affected`, `_collect_callers`, `_compare_block`, `_compare_section`, `_contents_section`. Структура: строк: 3.
 
 #### `add_block()`
 
@@ -191,6 +191,16 @@ def _formula_links(result: AnalysisResult, expression: str, owner_id: str='') ->
 
 Ссылки в DAX ведут к строкам разделов «Столбцы»/«Меры»; в Excel остаётся
 текст (одна ячейка — одна гиперссылка), а в HTML — все переходы.
+
+## `visual_label()`
+
+*Сигнатура:*
+
+```python
+def visual_label(visual: Any) -> str
+```
+
+Подпись визуала: тип, а в скобках — заголовок, если он есть.
 
 ## `_table_description()`
 
@@ -340,9 +350,10 @@ def build_document(result: AnalysisResult, focus: str='') -> List[Section]
 - [`core.diff`](diff.md)
 - [`core.export_excel`](export_excel.md)
 - [`core.export_html`](export_html.md)
+- [`core.export_markdown`](export_markdown.md)
 - [`core.html_diff`](html_diff.md)
+- [`core.impact`](impact.md)
 - [`gui.views.base`](../gui/views/base.md)
-- [`gui.views.diff`](../gui/views/diff.md)
 - [`gui.views.docs`](../gui/views/docs.md)
 - [`tests.test_diff`](../tests/test_diff.md)
 - [`tests.test_sample_integration`](../tests/test_sample_integration.md)

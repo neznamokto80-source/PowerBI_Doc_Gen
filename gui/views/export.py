@@ -17,8 +17,12 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
 )
 
-from core.export_excel import default_excel_name, export_excel
+from core.diff import (default_diff_excel_name, default_diff_name,
+                       export_diff_html)
+from core.export_excel import default_excel_name, export_diff_excel, export_excel
 from core.export_html import default_html_name, export_html
+from core.export_markdown import default_markdown_name, export_markdown
+from core.snapshot import default_snapshot_name, save_snapshot
 from gui.views.base import offer_open
 
 MOCKUP_MODES = {
@@ -32,11 +36,14 @@ MOCKUP_MODES = {
 class ExportDialog(QDialog):
     """Модальное окно выгрузки: показывает настройки и пишет файлы."""
 
-    def __init__(self, context, log, parent=None):
+    def __init__(self, context, log, parent=None, diff=None):
         super().__init__(parent)
         self.context = context
         self.log = log
-        self.setWindowTitle("Выгрузка документации")
+        # С diff окно то же самое, но пишет сравнение и документацию «стало».
+        self.diff = diff
+        self.setWindowTitle("Выгрузка сравнения" if diff is not None
+                            else "Выгрузка документации")
         self.setModal(True)
         self.setMinimumWidth(600)
         self._build_ui()
@@ -65,9 +72,17 @@ class ExportDialog(QDialog):
         layout.setContentsMargins(16, 16, 16, 16)
         layout.setSpacing(12)
 
-        hint = QLabel(
-            "Параметры выгрузки задаются в разделе «Настройки» и применяются "
-            "сразу. Здесь — проверка выбранного и запуск записи.")
+        if self.diff is not None:
+            hint_text = (
+                "Выгрузка содержит разделы «Что изменилось» и полную "
+                "документацию версии «стало»: модель, отчёт и макеты листов. "
+                "Параметры — в «Настройках».")
+        else:
+            hint_text = (
+                "Параметры выгрузки задаются в разделе «Настройки» и "
+                "применяются сразу. Здесь — проверка выбранного и запуск "
+                "записи.")
+        hint = QLabel(hint_text)
         hint.setObjectName("subtitle")
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -96,12 +111,24 @@ class ExportDialog(QDialog):
         close_row.addWidget(close_button)
         layout.addLayout(close_row)
 
-    def _summary(self) -> str:
+    def _formats(self) -> List[str]:
         formats = []
         if self.context.export_excel:
             formats.append("Excel (.xlsx)")
         if self.context.export_html:
             formats.append("HTML для Confluence")
+        if self.context.export_markdown:
+            formats.append("Markdown + JSON (docs as code)")
+        return formats
+
+    def _summary(self) -> str:
+        if self.diff is not None:
+            return (
+                f"<b>Сравнение:</b> {self.diff.summary_line()}<br>"
+                f"<b>Папка:</b> {self.context.export_dir}<br>"
+                f"<b>Форматы:</b> "
+                f"{', '.join(self._formats()) or 'не выбран ни один'}")
+        formats = self._formats()
         mode = self.context.mockup_mode
         mockup = "без макета"
         for title, value in MOCKUP_MODES.items():
@@ -123,16 +150,23 @@ class ExportDialog(QDialog):
     # ------------------------------------------------------------------ #
 
     def export_documents(self) -> None:
-        result = self.context.result
-        if result is None:
+        result = (self.context.result if self.diff is None
+                  else (self.diff.new or self.context.result))
+        if self.diff is None and result is None:
             QMessageBox.information(self, "Нет данных",
                                     "Сначала разберите файл Power BI.")
             return
         excel = self.context.export_excel
         html_export = self.context.export_html
-        if not excel and not html_export:
+        markdown = self.context.export_markdown
+        if not excel and not html_export and not markdown:
             QMessageBox.information(self, "Форматы не выбраны",
-                                    "Отметьте Excel и (или) HTML в разделе «Настройки».")
+                                    "Отметьте формат в разделе «Настройки».")
+            return
+        if self.diff is not None and markdown and self.diff.new is None:
+            QMessageBox.information(
+                self, "Нет документации «стало»",
+                "Markdown строится только по разобранной версии «стало».")
             return
 
         out_dir = self.context.export_dir
@@ -152,7 +186,27 @@ class ExportDialog(QDialog):
         files: List[str] = []
         problems: List[str] = []
         try:
-            if excel:
+            if self.diff is not None:
+                if excel:
+                    path = os.path.join(out_dir,
+                                        default_diff_excel_name(self.diff))
+                    export_diff_excel(self.diff, path, mockup=mode != "none",
+                                      problems=problems)
+                    files.append(path)
+                    self.log(f"Сравнение (Excel): {path}", "ok")
+                if html_export:
+                    path = os.path.join(out_dir, default_diff_name(self.diff))
+                    export_diff_html(self.diff, path, mockup=mode,
+                                     problems=problems)
+                    files.append(path)
+                    self.log(f"Сравнение (HTML): {path}", "ok")
+                if markdown and self.diff.new is not None:
+                    path = os.path.join(out_dir,
+                                        default_markdown_name(self.diff.new))
+                    export_markdown(self.diff.new, path)
+                    files.append(path)
+                    self.log(f"Markdown «стало»: {path}", "ok")
+            elif excel:
                 path = os.path.join(out_dir, default_excel_name(result))
                 export_excel(result, path, focus=focus, mockup=mode != "none",
                              problems=problems)
@@ -164,6 +218,15 @@ class ExportDialog(QDialog):
                             problems=problems)
                 files.append(path)
                 self.log(f"HTML: {path}", "ok")
+            if markdown:
+                path = os.path.join(out_dir, default_markdown_name(result))
+                export_markdown(result, path)
+                files.append(path)
+                self.log(f"Markdown: {path}", "ok")
+                path = os.path.join(out_dir, default_snapshot_name(result))
+                save_snapshot(result, path)
+                files.append(path)
+                self.log(f"Снапшот: {path}", "ok")
         except OSError as error:
             self.log(f"Ошибка записи: {error}", "error")
             QMessageBox.critical(self, "Не удалось записать файл", str(error))
@@ -182,7 +245,9 @@ class ExportDialog(QDialog):
                 + "\n".join(f"• {item}" for item in problems[:10])
                 + "\n\nФайлы записаны, но переходы стоит проверить.")
         self._fit_to_content()
-        self.context.status(f"Документы сформированы: {len(files)}")
+        label = ("Сравнение выгружено" if self.diff is not None
+                 else "Документы сформированы")
+        self.context.status(f"{label}: {len(files)}")
         self._offer_open(files)
 
     def _offer_open(self, files: List[str]) -> None:
@@ -194,12 +259,15 @@ class ExportDialog(QDialog):
     # ------------------------------------------------------------------ #
 
     def refresh(self) -> None:
-        result = self.context.result
+        result = (self.context.result if self.diff is None
+                  else (self.diff.new or self.context.result))
         self.settings_label.setText(self._summary())
-        self.run_button.setEnabled(result is not None
-                                   and (self.context.export_excel or self.context.export_html))
+        self.run_button.setEnabled(
+            (self.diff is not None or result is not None)
+            and bool(self._formats()))
         if result is None:
-            self.result_label.setText("Файлы ещё не формировались: сначала разберите файл.")
+            self.result_label.setText(
+                "Файлы ещё не формировались: сначала разберите файл.")
             return
         self.result_label.setText(
             f"Готов к выгрузке: {result.file_name} · {result.generated_at}")

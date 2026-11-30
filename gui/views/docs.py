@@ -96,10 +96,12 @@ class MockupCanvas(QWidget):
 class DocsPanel(QWidget):
     """Разделы документации, макет листов и фокус lineage одной лентой вкладок."""
 
-    def __init__(self, context, log, parent=None):
+    def __init__(self, context, log, parent=None, result=None):
         super().__init__(parent)
         self.context = context
         self.log = log
+        # Своя версия отчёта: сравнение показывает документацию «стало».
+        self._result = result
         self._tables: Dict[int, QTableWidget] = {}
         self._section_tabs: Dict[str, int] = {}
         self._row_index: Dict[str, Dict[str, int]] = {}
@@ -143,7 +145,7 @@ class DocsPanel(QWidget):
         self._mockup_grid = None
         self._mockup_rows = None
 
-        result = self.context.result
+        result = self._result if self._result is not None else self.context.result
         if result is None:
             self.tabs.addTab(EmptyState(
                 "Документации пока нет",
@@ -162,6 +164,11 @@ class DocsPanel(QWidget):
 
         self._add_mockup_tab(result)
         self._add_lineage_tab(result)
+
+    def set_result(self, result) -> None:
+        """Показать документацию другого отчёта (версия «стало»)."""
+        self._result = result
+        self.refresh()
 
     def _add_section_tab(self, section: Section) -> None:
         table = QTableWidget()
@@ -267,10 +274,17 @@ class DocsPanel(QWidget):
             page_rows["rows"] = rows
             canvas.set_page(page)
 
-        def open_from_grid(row: int, _column: int) -> None:
+        def open_from_grid(row: int, column: int) -> None:
             rows = page_rows["rows"]
-            if 0 <= row < len(rows):
-                self._open_visual(rows[row].anchor)
+            if not (0 <= row < len(rows)):
+                return
+            grid_row = rows[row]
+            href = (grid_row.links[column]
+                    if column < len(grid_row.links) else "")
+            if href and self._goto_anchor(href):
+                self.context.status("Поле: строка в документации")
+                return
+            self._open_visual(grid_row.anchor)
 
         grid_table.cellClicked.connect(open_from_grid)
         canvas.visualClicked.connect(self._show_structure)
