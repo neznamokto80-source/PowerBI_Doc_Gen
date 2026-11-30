@@ -97,8 +97,8 @@ def _command_gui(onefile: bool) -> list[str]:
         cmd.append("--collect-all PyQt5")
     if _collect_hn("pbixray"):
         cmd.extend(["--collect-all pbixray"])
-    cmd.append("--add-data", "run_gui.py;.")
-    cmd.append("run_gui.py")
+    cmd.extend(["--add-data", "run_gui.py;."])
+    cmd.extend(["run_gui.py"])
     return cmd
 
 
@@ -140,10 +140,37 @@ def _build_gui(onefile: bool) -> bool:
     return res.returncode == 0
 
 
+def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Сборка EXE-файла приложения")
+    parser.add_argument("--dir", action="store_true", help="папка с файлами (быстрее запуск)")
+    parser.add_argument("--clean", action="store_true", help="только очистка")
+    args = parser.parse_args()
+
+    if args.clean:
+        clean()
+        return
+
+    _ensure_pyinstaller()
+    onefile = not args.dir
+
+    print(f"\nРежим: {'onefile' if onefile else 'onedir'}\n")
+    success = _build_gui(onefile)
+    print()
+    _after()
+    if not success:
+        sys.exit(1)
+
+
 def _after():
     if os.path.exists(DIST_DIR):
-        print(f"\nРезультаты в: {DIST_DIR}")
+        print(f"Результаты в: {DIST_DIR}")
         for f in sorted(os.listdir(DIST_DIR)):
             print(f"  {f}")
     else:
-        print("\nПапка dist/ не создана — сборка не выполнена.")
+        print("Папка dist/ не создана — сборка не выполнена.")
+
+
+if __name__ == "__main__":
+    main()

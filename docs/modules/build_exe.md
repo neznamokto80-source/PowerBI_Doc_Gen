@@ -27,7 +27,6 @@
 **Стандартная библиотека:**
 
 - `from __future__ import annotations`
-- `import argparse`
 - `import importlib`
 - `import os`
 - `import subprocess`
@@ -116,7 +115,7 @@ def clean() -> None
 def _ensure_pyinstaller() -> None
 ```
 
-Вспомогательная функция «ensure pyinstaller»: обеспечивает. Возвращает `None`. Структура: строк: 11.
+Вспомогательная функция «ensure pyinstaller»: обеспечивает. Возвращает `None`. Вызывается из: `main`. Структура: строк: 11.
 
 ## `_build_gui()`
 
@@ -126,7 +125,17 @@ def _ensure_pyinstaller() -> None
 def _build_gui(onefile: bool) -> bool
 ```
 
-Вспомогательная функция «build gui»: строит. Принимает: `onefile`. Возвращает `bool`. Вызывает: `_command_gui`, `run`. Структура: циклов: 1, строк: 8.
+Вспомогательная функция «build gui»: строит. Принимает: `onefile`. Возвращает `bool`. Вызывает: `_command_gui`, `run`. Вызывается из: `main`. Структура: циклов: 1, строк: 8.
+
+## `main()`
+
+*Сигнатура:*
+
+```python
+def main() -> None
+```
+
+Функция «main». Возвращает `None`. Вызывает: `clean`, `_ensure_pyinstaller`, `_build_gui`, `_after`. Структура: ветвлений: 3, строк: 21.
 
 ## `_after()`
 
@@ -136,7 +145,7 @@ def _build_gui(onefile: bool) -> bool
 def _after()
 ```
 
-Вспомогательная функция «after». Ничего не возвращает. Структура: ветвлений: 1, циклов: 1, строк: 7.
+Вспомогательная функция «after». Ничего не возвращает. Вызывается из: `main`. Структура: ветвлений: 1, циклов: 1, строк: 7.
 
 ## Кто использует
 
