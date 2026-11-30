@@ -19,8 +19,8 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from core.document import Section, build_document
-from core.mockup_grid import build_grid
+from core.document import Block, Link, Section, build_document
+from core.mockup_grid import GRID_HEADERS, KIND_SECTION, build_grid
 from core.mockup_positional import page_boxes
 from gui.views.base import EmptyState, fill_table
 
@@ -102,6 +102,8 @@ class DocsPanel(QWidget):
         self.log = log
         self._tables: Dict[int, QTableWidget] = {}
         self._section_tabs: Dict[str, int] = {}
+        self._row_index: Dict[str, Dict[str, int]] = {}
+        self._section_rows: Dict[str, list] = {}
         self._mockup_mode = None
         self._mockup_grid = None
         self._mockup_rows = None
@@ -135,6 +137,8 @@ class DocsPanel(QWidget):
         self.tabs.clear()
         self._tables.clear()
         self._section_tabs.clear()
+        self._row_index.clear()
+        self._section_rows.clear()
         self._mockup_mode = None
         self._mockup_grid = None
         self._mockup_rows = None
@@ -162,6 +166,8 @@ class DocsPanel(QWidget):
     def _add_section_tab(self, section: Section) -> None:
         table = QTableWidget()
         fill_table(table, section, max_rows=MAX_ROWS)
+        self._row_index[section.name] = self._block_rows(section)
+        self._section_rows[section.name] = section.rows
 
         wrapper = QWidget()
         layout = QVBoxLayout(wrapper)
@@ -184,6 +190,24 @@ class DocsPanel(QWidget):
         self._section_tabs[section.name] = self.tabs.count() - 1
         if section.name == "Визуальные элементы":
             table.cellClicked.connect(self._on_visual_table_click)
+
+    @staticmethod
+    def _block_rows(section: Section) -> Dict[str, int]:
+        """Якорь блока → номер его первой строки в плоской таблице раздела."""
+        mapping: Dict[str, int] = {}
+        position = 0
+
+        def walk(block: Block) -> None:
+            nonlocal position
+            if block.anchor:
+                mapping[block.anchor] = position
+            position += len(block.rows)
+            for child in block.blocks:
+                walk(child)
+
+        for block in section.blocks:
+            walk(block)
+        return mapping
 
     def _add_mockup_tab(self, result) -> None:
         if not result.report.has_report_layer:
@@ -230,12 +254,11 @@ class DocsPanel(QWidget):
                 return
             rows = build_grid(page)
             grid_table.clear()
-            grid_table.setColumnCount(6)
+            grid_table.setColumnCount(len(GRID_HEADERS))
             grid_table.setRowCount(len(rows))
-            grid_table.setHorizontalHeaderLabels(
-                ["№", "ID визуала", "Тип", "Заголовок", "Расположение", "Роли"])
+            grid_table.setHorizontalHeaderLabels(list(GRID_HEADERS))
             for row_index, row in enumerate(rows):
-                for column_index in range(6):
+                for column_index in range(len(GRID_HEADERS)):
                     value = row.cells[column_index] if column_index < len(row.cells) else ""
                     grid_table.setItem(row_index, column_index,
                                        QTableWidgetItem(str(value)))
@@ -246,7 +269,7 @@ class DocsPanel(QWidget):
         def open_from_grid(row: int, _column: int) -> None:
             rows = page_rows["rows"]
             if 0 <= row < len(rows):
-                self._open_visual(rows[row].visual_id)
+                self._open_visual(rows[row].anchor)
 
         grid_table.cellClicked.connect(open_from_grid)
         canvas.visualClicked.connect(self._show_structure)
@@ -345,9 +368,7 @@ class DocsPanel(QWidget):
         table = self._mockup_grid
         rows = (self._mockup_rows or {}).get("rows", [])
         for index, row in enumerate(rows):
-            cells = row.cells or []
-            if (row.visual_id == visual_id and len(cells) > 1
-                    and str(cells[1]).startswith("VIS_ID")):
+            if row.kind == KIND_SECTION and row.visual_id == visual_id:
                 table.setCurrentCell(index, 0)
                 table.selectRow(index)
                 item = table.item(index, 0)
@@ -357,25 +378,59 @@ class DocsPanel(QWidget):
                     f"Визуал {visual_id}: строка в структуре листа")
                 return
 
-    def _open_visual(self, visual_id: str) -> None:
-        """Клик по визуалу макета: его строка в таблице «Визуальные элементы»."""
-        if not visual_id:
+    def _open_visual(self, anchor: str) -> None:
+        """Клик по визуалу макета: его группа в разделе «Визуальные элементы»."""
+        if not anchor:
             return
-        if self._focus_row("Визуальные элементы", 1, f"VIS_ID :{visual_id}"):
-            self.context.status(f"Визуал {visual_id}: строка в «Визуальные элементы»")
+        name = "Визуальные элементы"
+        target = anchor[5:] if anchor.startswith("grid-") else anchor
+        tab = self._section_tabs.get(name)
+        row = self._row_index.get(name, {}).get(target)
+        if tab is None or row is None:
+            return
+        self.tabs.setCurrentIndex(tab)
+        table = self._tables.get(id(self.tabs.widget(tab)))
+        if table is None or row >= table.rowCount():
+            return
+        table.setCurrentCell(row, 0)
+        table.selectRow(row)
+        item = table.item(row, 0)
+        if item is not None:
+            table.scrollToItem(item)
+        self.context.status("Визуал: строка в «Визуальные элементы»")
+
+    def _goto_anchor(self, href: str) -> bool:
+        """Перейти к строке по якорю ссылки документа."""
+        anchor = str(href or "").lstrip("#")
+        if not anchor:
+            return False
+        for name, mapping in self._row_index.items():
+            row = mapping.get(anchor)
+            if row is None:
+                continue
+            tab = self._section_tabs.get(name)
+            table = (self._tables.get(id(self.tabs.widget(tab)))
+                     if tab is not None else None)
+            if table is None or row >= table.rowCount():
+                continue
+            self.tabs.setCurrentIndex(tab)
+            table.setCurrentCell(row, 0)
+            table.selectRow(row)
+            item = table.item(row, 0)
+            if item is not None:
+                table.scrollToItem(item)
+            return True
+        return False
 
     def _on_visual_table_click(self, row: int, column: int) -> None:
-        """Клик по полю визуала: переход к столбцу или мере."""
-        table = self.sender()
-        item = table.item(row, column) if table is not None else None
-        if item is None:
+        """Клик по полю визуала: переход к его столбцу или мере."""
+        values = self._section_rows.get("Визуальные элементы") or []
+        if not (0 <= row < len(values)):
             return
-        text = item.text().strip()
-        if column == 7 and text:
-            self._focus_row("Справочник таблиц", 0, text)
-        elif column == 8 and text:
-            target = "Меры" if text.startswith("M") else "Столбцы"
-            self._focus_row(target, 0, text)
+        cells = values[row]
+        value = cells[column] if column < len(cells) else None
+        if isinstance(value, Link):
+            self._goto_anchor(value.href)
 
     # ------------------------------------------------------------------ #
     #  Фильтр

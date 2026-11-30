@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import Cell
@@ -15,7 +15,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from core.document import Link, RichText, Section, build_document, cell_text
+from core.document import Block, Link, RichText, Section, build_document, cell_text
 from core.mockup_grid import (
     KIND_HEADER,
     KIND_NOTE,
@@ -96,6 +96,53 @@ def _set_widths(ws: Worksheet, headers: Sequence[str],
         ws.column_dimensions[get_column_letter(column_index)].width = min(width, MAX_WIDTH)
 
 
+def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int,
+                 id_cells: Dict[str, Tuple[str, int]],
+                 pending: List[Tuple[Cell, str]]) -> int:
+    """Записать группу строк с её заголовком; вернуть следующую свободную строку."""
+    width = max(len(section.headers), 1)
+    if block.title:
+        fill = PatternFill("solid", fgColor="E2EFDA")
+        for column_index in range(1, width + 1):
+            cell = ws.cell(row=row_index, column=column_index)
+            cell.fill = fill
+            cell.border = BORDER
+        title_cell = ws.cell(row=row_index, column=1, value=block.title)
+        title_cell.font = Font(bold=True, color="0B3D66")
+        row_index += 1
+    if block.note:
+        note_cell = ws.cell(row=row_index, column=1, value=block.note)
+        note_cell.font = Font(italic=True, color="6B7280")
+        row_index += 1
+
+    for offset, row in enumerate(block.rows):
+        anchor = block.anchors[offset] if offset < len(block.anchors) else ""
+        if anchor:
+            id_cells.setdefault(anchor, (ws.title, row_index))
+        for column_index, value in enumerate(row, start=1):
+            cell = ws.cell(row=row_index, column=column_index)
+            if isinstance(value, Link):
+                cell.value = cell_text(value)
+                pending.append((cell, value.href))
+            else:
+                cell.value = cell_text(value)
+                # Несколько ссылок в одну ячейку Excel не развести: остаётся
+                # текст, а в HTML все переходы сохраняются.
+                if isinstance(value, RichText):
+                    links = [part for part in value.parts if isinstance(part, Link)]
+                    if len(links) == 1:
+                        pending.append((cell, links[0].href))
+            cell.alignment = WRAP
+            cell.border = BORDER
+            if row_index % 2 == 0:
+                cell.fill = ZEBRA_FILL
+        row_index += 1
+
+    for child in block.blocks:
+        row_index = _write_block(ws, section, child, row_index, id_cells, pending)
+    return row_index
+
+
 def _write_section(ws: Worksheet, section: Section,
                    id_cells: Dict[str, Tuple[str, int]]) -> List[Tuple[Cell, str]]:
     """Записать раздел; вернуть ячейки-ссылки для второго прохода."""
@@ -107,38 +154,20 @@ def _write_section(ws: Worksheet, section: Section,
         cell.alignment = CENTER
         cell.border = BORDER
 
-    for row_index, row in enumerate(section.rows, start=2):
-        first = row[0] if row else None
-        if not isinstance(first, (Link, RichText)):
-            identifier = cell_text(first)
-            if identifier and identifier != "—" and len(identifier) <= 40:
-                id_cells.setdefault(identifier, (ws.title, row_index))
-        for column_index, value in enumerate(row, start=1):
-            cell = ws.cell(row=row_index, column=column_index)
-            if isinstance(value, Link):
-                cell.value = cell_text(value)
-                pending.append((cell, value.href))
-            else:
-                cell.value = cell_text(value)
-                # Одна зависимость — гиперссылка; список из нескольких Excel
-                # в одну ячейку не развести, остаётся текстом (в HTML — ссылки).
-                if isinstance(value, RichText):
-                    links = [part for part in value.parts if isinstance(part, Link)]
-                    if len(links) == 1:
-                        pending.append((cell, links[0].href))
-            cell.alignment = WRAP
-            cell.border = BORDER
-            if row_index % 2 == 0:
-                cell.fill = ZEBRA_FILL
+    row_index = 2
+    for block in section.blocks:
+        row_index = _write_block(ws, section, block, row_index, id_cells, pending)
 
     ws.freeze_panes = "A2"
-    if section.rows:
-        ws.auto_filter.ref = f"A1:{get_column_letter(len(section.headers))}{len(section.rows) + 1}"
+    if section.count and not any(block.title for block in section.blocks):
+        ws.auto_filter.ref = (f"A1:{get_column_letter(len(section.headers))}"
+                              f"{section.count + 1}")
     _set_widths(ws, section.headers, section.rows)
     return pending
 
 
-def _write_grid(ws: Worksheet, start_row: int, page: PageDoc) -> int:
+def _write_grid(ws: Worksheet, start_row: int, page: PageDoc,
+                pending: Optional[List[Tuple[Cell, str]]] = None) -> int:
     """Структурная сетка листа; вернуть следующую свободную строку."""
     row = start_row
     title = ws.cell(row=row, column=1, value="Структура")
@@ -163,6 +192,10 @@ def _write_grid(ws: Worksheet, start_row: int, page: PageDoc) -> int:
             cell.border = BORDER
             if grid_row.kind in (KIND_SECTION, KIND_HEADER):
                 cell.font = Font(bold=True)
+            href = (grid_row.links[column_index - 1]
+                    if column_index - 1 < len(grid_row.links) else "")
+            if href and pending is not None:
+                pending.append((cell, href))
         row += 1
     return row + 1
 
@@ -204,10 +237,15 @@ def _write_positional(ws: Worksheet, start_row: int, page: PageDoc,
 
 
 def _resolve_links(pending: Sequence[Tuple[Cell, str]],
-                   id_cells: Dict[str, Tuple[str, int]]) -> None:
+                   id_cells: Dict[str, Tuple[str, int]],
+                   section_sheets: Optional[Dict[str, str]] = None) -> None:
     for cell, href in pending:
-        identifier = str(href or "").replace("#row-", "").replace("#", "")
-        target = id_cells.get(identifier)
+        anchor = str(href or "").lstrip("#")
+        if section_sheets and anchor in section_sheets:
+            cell.hyperlink = f"#'{section_sheets[anchor]}'!A1"
+            cell.font = Font(color="0078D4", underline="single")
+            continue
+        target = id_cells.get(anchor)
         if target is None:
             continue
         sheet, row = target
@@ -222,20 +260,24 @@ def export_excel(result: AnalysisResult, path: str, focus: str = "",
     workbook = Workbook()
     workbook.remove(workbook.active)
     used_titles: set = set()
+    titles = {id(section): sheet_title(section.name, used_titles)
+              for section in sections}
+    section_sheets = {section.anchor: titles[id(section)]
+                      for section in sections if section.anchor}
     id_cells: Dict[str, Tuple[str, int]] = {}
     pending: List[Tuple[Cell, str]] = []
 
     for section in sections:
-        ws = workbook.create_sheet(sheet_title(section.name, used_titles))
+        ws = workbook.create_sheet(titles[id(section)])
         pending.extend(_write_section(ws, section, id_cells))
 
     if mockup and result.report.has_report_layer:
         for page in result.report.pages:
             ws = workbook.create_sheet(sheet_title(f"Макет {page.name}", used_titles))
-            next_row = _write_grid(ws, 1, page)
+            next_row = _write_grid(ws, 1, page, pending)
             _write_positional(ws, next_row, page)
 
-    _resolve_links(pending, id_cells)
+    _resolve_links(pending, id_cells, section_sheets)
 
     directory = os.path.dirname(os.path.abspath(path))
     if directory:

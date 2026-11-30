@@ -1,0 +1,157 @@
+# `core/export_excel.py`
+
+*Навигация:* [Техническая документация](../../TECHNICAL.md) · [core](index.md)
+
+**Модуль:** `core.export_excel`
+
+**Назначение:** Выгрузка документации в Excel.
+
+## Описание
+
+Выгрузка документации в Excel.
+
+Одна книга: «Содержание отчета», разделы документации и по листу макета на
+каждый лист отчёта. В листе макета сверху — структурная сетка блоков, ниже —
+расположение элементов пропорционально координатам листа.
+
+## Что использует
+
+**Стандартная библиотека:**
+
+- `from __future__ import annotations`
+- `import os`
+- `from typing import Any, Dict, List, Optional, Sequence, Tuple`
+
+**Внешние пакеты:**
+
+- `from openpyxl import Workbook`
+- `from openpyxl.cell.cell import Cell`
+- `from openpyxl.styles import Alignment, Border, Font, PatternFill, Side`
+- `from openpyxl.utils import get_column_letter`
+- `from openpyxl.worksheet.worksheet import Worksheet`
+
+**Модули проекта:**
+
+- from [`core.document`](document.md) import Block, Link, RichText, Section, build_document, cell_text
+- from [`core.mockup_grid`](mockup_grid.md) import KIND_HEADER, KIND_NOTE, KIND_ROW, KIND_SECTION, KIND_ZONE, build_grid
+- from [`core.mockup_positional`](mockup_positional.md) import render_excel_blocks
+- from [`core.schema`](schema.md) import AnalysisResult, PageDoc
+
+## Константы
+
+| Имя | Значение |
+| --- | --- |
+| `HEADER_FILL` | `PatternFill('solid', fgColor='001A3D')` |
+| `HEADER_FONT` | `Font(color='FFFFFF', bold=True, size=11)` |
+| `ZEBRA_FILL` | `PatternFill('solid', fgColor='F5F8FC')` |
+| `TITLE_FONT` | `Font(bold=True, size=12, color='00325F')` |
+| `THIN` | `Side(style='thin', color='D9DEE7')` |
+| `BORDER` | `Border(left=THIN, right=THIN, top=THIN, bottom=THIN)` |
+| `WRAP` | `Alignment(wrap_text=True, vertical='top')` |
+| `CENTER` | `Alignment(horizontal='center', vertical='center', wrap_text=True)` |
+| `GRID_FILLS` | `{KIND_ZONE: PatternFill('solid', fgColor='BDD7EE'), KIND_SECTION: PatternFill('s` |
+| `CODE_HEADERS` | `{'Формула (DAX)', 'Формула (если вычисляемый)', 'Как создается', 'DAX-выражение'` |
+| `MAX_WIDTH` | `60` |
+| `MAX_SHEET_TITLE` | `31` |
+| `POSITIONAL_COLUMN` | `8` |
+| `POSITIONAL_COLUMNS` | `40` |
+| `POSITIONAL_ROWS` | `26` |
+
+## `sheet_title()`
+
+*Сигнатура:*
+
+```python
+def sheet_title(name: str, used: set) -> str
+```
+
+Безопасное уникальное имя листа Excel.
+
+## `_set_widths()`
+
+*Сигнатура:*
+
+```python
+def _set_widths(ws: Worksheet, headers: Sequence[str], rows: Sequence[Sequence[Any]]) -> None
+```
+
+Вспомогательная функция «set widths»: устанавливает. Принимает: `ws`, `headers`, `rows`. Возвращает `None`. Вызывает: `cell_text`. Вызывается из: `_write_section`. Структура: ветвлений: 2, циклов: 2, строк: 13.
+
+## `_write_block()`
+
+*Сигнатура:*
+
+```python
+def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int, id_cells: Dict[str, Tuple[str, int]], pending: List[Tuple[Cell, str]]) -> int
+```
+
+Записать группу строк с её заголовком; вернуть следующую свободную строку.
+
+## `_write_section()`
+
+*Сигнатура:*
+
+```python
+def _write_section(ws: Worksheet, section: Section, id_cells: Dict[str, Tuple[str, int]]) -> List[Tuple[Cell, str]]
+```
+
+Записать раздел; вернуть ячейки-ссылки для второго прохода.
+
+## `_write_grid()`
+
+*Сигнатура:*
+
+```python
+def _write_grid(ws: Worksheet, start_row: int, page: PageDoc, pending: Optional[List[Tuple[Cell, str]]]=None) -> int
+```
+
+Структурная сетка листа; вернуть следующую свободную строку.
+
+## `_write_positional()`
+
+*Сигнатура:*
+
+```python
+def _write_positional(ws: Worksheet, start_row: int, page: PageDoc, start_column: int=POSITIONAL_COLUMN) -> int
+```
+
+Расположение элементов: заливка ячеек пропорционально координатам.
+
+Макет рисуется правее структурной сетки: у сетки широкие колонки, у
+«холста» — узкие, а ширина колонки в Excel задаётся на весь лист.
+
+## `_resolve_links()`
+
+*Сигнатура:*
+
+```python
+def _resolve_links(pending: Sequence[Tuple[Cell, str]], id_cells: Dict[str, Tuple[str, int]], section_sheets: Optional[Dict[str, str]]=None) -> None
+```
+
+Вспомогательная функция «resolve links»: разрешает. Что делает: создаёт `Font`. Принимает: `pending`, `id_cells`, `section_sheets`. Возвращает `None`. Вызывается из: `export_excel`. Структура: ветвлений: 2, циклов: 1, строк: 15.
+
+## `export_excel()`
+
+*Сигнатура:*
+
+```python
+def export_excel(result: AnalysisResult, path: str, focus: str='', mockup: bool=True) -> str
+```
+
+Записать книгу документации и вернуть путь к файлу.
+
+## `default_excel_name()`
+
+*Сигнатура:*
+
+```python
+def default_excel_name(result: AnalysisResult) -> str
+```
+
+Имя файла по умолчанию: ``pbi_report_<файл>_<дата>.xlsx``.
+
+## Кто использует
+
+- [`gui.views.export`](../gui/views/export.md)
+- [`tests.test_exports`](../tests/test_exports.md)
+- [`tests.test_sample_integration`](../tests/test_sample_integration.md)

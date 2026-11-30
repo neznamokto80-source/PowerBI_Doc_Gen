@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, List
 
-from core.schema import PageDoc
+from core.schema import PageDoc, grid_anchor
 
 # Цветовые семейства визуалов: (заливка, рамка, подпись)
 FAMILIES: Dict[str, tuple] = {
@@ -70,6 +70,7 @@ class Box:
     family: str = "other"
     title: str = ""
     visual_id: str = ""
+    anchor: str = ""
 
     @property
     def fill(self) -> str:
@@ -89,7 +90,7 @@ def page_boxes(page: PageDoc) -> List[Box]:
     page_width = page.width or 1280.0
     page_height = page.height or 720.0
     boxes: List[Box] = []
-    for visual in page.visuals:
+    for index, visual in enumerate(page.visuals, start=1):
         left = _clamp(visual.x / page_width * 100)
         top = _clamp(visual.y / page_height * 100)
         width = _clamp(visual.width / page_width * 100)
@@ -113,6 +114,7 @@ def page_boxes(page: PageDoc) -> List[Box]:
             family=family,
             title=fields,
             visual_id=visual.visual_id,
+            anchor=grid_anchor(page, visual, index),
         ))
     return boxes
 
@@ -127,8 +129,8 @@ def render_html(page: PageDoc) -> str:
     ]
     for box in boxes:
         tooltip = f' title="{_escape(box.title or box.label)}"'
-        target = (f' href="#grid-VIS-{_escape(box.visual_id)}"' if box.visual_id else "")
-        tag = "a" if box.visual_id else "div"
+        target = f' href="#{_escape(box.anchor)}"' if box.anchor else ""
+        tag = "a" if box.anchor else "div"
         parts.append(
             f'<{tag} class="mockup-box"{target} style="left:{box.left}%;top:{box.top}%;'
             f'width:{box.width}%;height:{box.height}%;background:{box.fill};'

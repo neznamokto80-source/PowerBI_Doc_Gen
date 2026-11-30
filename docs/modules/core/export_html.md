@@ -1,0 +1,194 @@
+# `core/export_html.py`
+
+*Навигация:* [Техническая документация](../../TECHNICAL.md) · [core](index.md)
+
+**Модуль:** `core.export_html`
+
+**Назначение:** Выгрузка документации в HTML-фрагмент для Confluence.
+
+## Описание
+
+Выгрузка документации в HTML-фрагмент для Confluence.
+
+Формат фрагмента: ``<style>`` плюс один ``<div class="pbi-wrap">`` без
+``<html>/<head>/<body>`` — Confluence сохраняет макрос как текст, поэтому
+разметка и стили самодостаточны. Тот же файл открывается локально в браузере.
+
+Таблицы разделов раскрываются: группировка идёт по таблицам модели и листам
+отчёта, поэтому название таблицы стоит один раз в заголовке группы, а ниже —
+все её столбцы или меры. Служебные разделы lineage в HTML не выводятся.
+
+## Что использует
+
+**Стандартная библиотека:**
+
+- `from __future__ import annotations`
+- `import html`
+- `import os`
+- `from datetime import datetime`
+- `from typing import Any, List, Optional, Sequence, Tuple`
+
+**Модули проекта:**
+
+- from [`core.document`](document.md) import Block, Link, RichText, Section, build_document, cell_text
+- from [`core.mockup_grid`](mockup_grid.md) import KIND_HEADER, KIND_NOTE, KIND_ROW, KIND_SECTION, KIND_ZONE, build_grid, grid_columns
+- from [`core.mockup_positional`](mockup_positional.md) import render_html as render_positional
+- from [`core.schema`](schema.md) import AnalysisResult, PageDoc
+
+## Константы
+
+| Имя | Значение |
+| --- | --- |
+| `CONTENTS_NAME` | `'Содержание отчета'` |
+| `LINEAGE_NAMES` | `{'Линейдж', 'Lineage_Upstream', 'Lineage_Downstream'}` |
+| `_STYLE` | `'\n  .pbi-wrap{font-family:"Segoe UI",Arial,Calibri,sans-serif;color:#1f2937;lin` |
+| `_LAYOUT_STYLE` | `'display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:26px;align-items:sta` |
+| `_TOC_STYLE` | `'position:sticky;top:14px;background:#fff;border:1px solid #dfe3e8;border-radius` |
+| `CODE_HEADERS` | `{'Формула (DAX)', 'Формула (если вычисляемый)', 'Как создается', 'DAX-выражение'` |
+| `GRID_CLASSES` | `{KIND_ZONE: 'mockup-zone', KIND_SECTION: 'mockup-section', KIND_HEADER: 'mockup-` |
+
+## `_escape()`
+
+*Сигнатура:*
+
+```python
+def _escape(value: Any) -> str
+```
+
+Вспомогательная функция «escape». Принимает: `value`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_grid_html`, `_link_html`, `_table_html`. Структура: ветвлений: 1, строк: 2.
+
+## `_link_html()`
+
+*Сигнатура:*
+
+```python
+def _link_html(value: Link) -> str
+```
+
+Вспомогательная функция «link html». Принимает: `value`. Возвращает `str`. Вызывает: `_escape`. Вызывается из: `_cell_html`. Структура: строк: 2.
+
+## `_text_html()`
+
+*Сигнатура:*
+
+```python
+def _text_html(value: Any, code: bool) -> str
+```
+
+Вспомогательная функция «text html». Принимает: `value`, `code`. Возвращает `str`. Вызывает: `_escape`, `cell_text`. Вызывается из: `_cell_html`. Структура: ветвлений: 1, строк: 3.
+
+## `_cell_html()`
+
+*Сигнатура:*
+
+```python
+def _cell_html(value: Any, code: bool=False) -> str
+```
+
+Ячейка таблицы: текст, ссылка или несколько фрагментов.
+
+## `_table_html()`
+
+*Сигнатура:*
+
+```python
+def _table_html(section: Section, block: Block) -> str
+```
+
+Вспомогательная функция «table html». Принимает: `section`, `block`. Возвращает `str`. Вызывает: `_escape`, `_cell_html`. Вызывается из: `_block_html`, `flush_table`. Структура: ветвлений: 2, циклов: 1, строк: 18.
+
+## `_has_content()`
+
+*Сигнатура:*
+
+```python
+def _has_content(block: Block) -> bool
+```
+
+Вспомогательная функция «has content»: проверяет. Принимает: `block`. Возвращает `bool`. Вызывает: `_has_content`. Вызывается из: `_block_html`, `_section_html`. Структура: строк: 3.
+
+## `_block_html()`
+
+*Сигнатура:*
+
+```python
+def _block_html(section: Section, block: Block) -> str
+```
+
+Блок раздела: раскрывающаяся группа строк.
+
+## `_section_html()`
+
+*Сигнатура:*
+
+```python
+def _section_html(section: Section) -> str
+```
+
+Вспомогательная функция «section html». Принимает: `section`. Возвращает `str`. Вызывает: `_block_html`, `_has_content`. Вызывается из: `build_html`. Структура: строк: 4.
+
+## `_contents_section()`
+
+*Сигнатура:*
+
+```python
+def _contents_section(entries: Sequence[Tuple[str, str, Optional[str]]]) -> Section
+```
+
+«Содержание отчета» по фактически выведенным разделам.
+
+## `_grid_html()`
+
+*Сигнатура:*
+
+```python
+def _grid_html(page: PageDoc) -> str
+```
+
+Вспомогательная функция «grid html». Принимает: `page`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`. Вызывается из: `_mockup_html`. Структура: ветвлений: 6, циклов: 2, строк: 28.
+
+## `_mockup_html()`
+
+*Сигнатура:*
+
+```python
+def _mockup_html(page: PageDoc, mode: str) -> str
+```
+
+Блоки макета: сначала расположение, затем структура.
+
+## `build_html()`
+
+*Сигнатура:*
+
+```python
+def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]]=None, title: str='', focus: str='', mockup: str='both') -> str
+```
+
+Собрать HTML-фрагмент документа (без ``<html>/<body>``).
+
+## `export_html()`
+
+*Сигнатура:*
+
+```python
+def export_html(result: AnalysisResult, path: str, focus: str='', mockup: str='both', title: str='') -> str
+```
+
+Записать HTML-фрагмент в файл UTF-8 и вернуть путь.
+
+## `default_html_name()`
+
+*Сигнатура:*
+
+```python
+def default_html_name(result: AnalysisResult) -> str
+```
+
+Имя файла по умолчанию: ``pbi_report_<файл>_<дата>.html``.
+
+## Кто использует
+
+- [`gui.views.export`](../gui/views/export.md)
+- [`tests.test_exports`](../tests/test_exports.md)
+- [`tests.test_sample_integration`](../tests/test_sample_integration.md)

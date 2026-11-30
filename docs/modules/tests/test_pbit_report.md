@@ -1,0 +1,116 @@
+# `tests/test_pbit_report.py`
+
+*Навигация:* [Техническая документация](../../TECHNICAL.md) · [tests](index.md)
+
+**Модуль:** `tests.test_pbit_report`
+
+**Назначение:** Модуль без описания.
+
+## Описание
+
+Модуль без описания.
+
+## Что использует
+
+**Стандартная библиотека:**
+
+- `import json`
+
+**Модули проекта:**
+
+- from [`core.pbit_report`](../core/pbit_report.md) import _ast_text, parse_report
+- from [`tests.conftest`](conftest.md) import layout
+
+## `test_pages_and_sizes()`
+
+*Сигнатура:*
+
+```python
+def test_pages_and_sizes()
+```
+
+Тест-функция: проверяет сценарий «pages and sizes». Ничего не возвращает. Вызывает: `parse_report`, `layout`. Структура: строк: 10.
+
+## `test_visual_type_title_and_placement()`
+
+*Сигнатура:*
+
+```python
+def test_visual_type_title_and_placement()
+```
+
+Тест-функция: проверяет сценарий «visual type title and placement». Ничего не возвращает. Вызывает: `parse_report`, `layout`. Структура: строк: 6.
+
+## `test_query_metadata_restores_real_field_name()`
+
+*Сигнатура:*
+
+```python
+def test_query_metadata_restores_real_field_name()
+```
+
+Имя из queryMetadata важнее queryRef: «700.1 …», а не «1 …».
+
+## `test_visual_fields_roles()`
+
+*Сигнатура:*
+
+```python
+def test_visual_fields_roles()
+```
+
+Тест-функция: проверяет сценарий «visual fields roles». Ничего не возвращает. Вызывает: `parse_report`, `layout`. Структура: строк: 6.
+
+## `test_filters_summary()`
+
+*Сигнатура:*
+
+```python
+def test_filters_summary()
+```
+
+Тест-функция: проверяет сценарий «filters summary». Ничего не возвращает. Вызывает: `parse_report`, `layout`. Структура: строк: 8.
+
+## `test_conditional_formatting()`
+
+*Сигнатура:*
+
+```python
+def test_conditional_formatting()
+```
+
+Тест-функция: проверяет сценарий «conditional formatting». Ничего не возвращает. Вызывает: `parse_report`, `layout`. Структура: строк: 9.
+
+## `test_conditional_current_layout_shape()`
+
+*Сигнатура:*
+
+```python
+def test_conditional_current_layout_shape()
+```
+
+Актуальный Layout: правило в Condition, цвет в Value.
+
+## `test_empty_layout()`
+
+*Сигнатура:*
+
+```python
+def test_empty_layout()
+```
+
+Тест-функция: проверяет сценарий «empty layout». Ничего не возвращает. Вызывает: `parse_report`. Структура: строк: 4.
+
+## `test_ast_text_operators()`
+
+*Сигнатура:*
+
+```python
+def test_ast_text_operators()
+```
+
+Тест-функция: проверяет сценарий «ast text operators». Ничего не возвращает. Вызывает: `_ast_text`. Структура: строк: 4.
+
+## Кто использует
+
+Модуль не импортируется другими модулями проекта.

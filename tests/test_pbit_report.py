@@ -12,7 +12,7 @@ def test_pages_and_sizes():
     assert page.name == "Основная"
     assert page.page_id == "ReportSection1"
     assert page.size == "1280 x 720"
-    assert page.visibility == "Видим"
+    assert page.visibility == "Да"
     assert len(page.visuals) == 2
 
 

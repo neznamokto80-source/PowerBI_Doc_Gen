@@ -1,0 +1,134 @@
+# `core/pbit_reader.py`
+
+*Навигация:* [Техническая документация](../../TECHNICAL.md) · [core](index.md)
+
+**Модуль:** `core.pbit_reader`
+
+**Назначение:** Чтение пакета ``.pbit``.
+
+## Описание
+
+Чтение пакета ``.pbit``.
+
+Файл ``.pbit`` — это ZIP, внутри которого лежат JSON-части без расширений.
+``DataModelSchema`` и ``Report/Layout`` записаны в UTF-16 без BOM (иногда с
+BOM или в UTF-8), поэтому кодировка определяется по содержимому, а не по имени.
+
+## Что использует
+
+**Стандартная библиотека:**
+
+- `from __future__ import annotations`
+- `import json`
+- `import zipfile`
+- `from dataclasses import dataclass`
+- `from typing import Any, Dict, Optional`
+
+## Константы
+
+| Имя | Значение |
+| --- | --- |
+| `MODEL_PART` | `'datamodelschema'` |
+| `LAYOUT_PART` | `'report/layout'` |
+| `VERSION_PART` | `'version'` |
+
+## Класс `PbitReadError`
+
+*Базовые классы:* `Exception`
+
+Файл не является пакетом Power BI или повреждён.
+
+## Класс `PbitPackage`
+
+*Декораторы:* `@dataclass`
+
+Разобранные части пакета.
+
+### Методы
+
+#### `model_schema()`
+
+`@property` — *Сигнатура:*
+
+```python
+def model_schema(self) -> Dict[str, Any]
+```
+
+Функция «model schema». Возвращает `Dict[str, Any]`. Вызывается из: `sample_pbit`, `test_calculated_table_detected`, `test_measures_sorted_and_formatted`, `test_parameter_detection_and_queries`, `test_relationship_state`. Структура: строк: 2.
+
+#### `layout()`
+
+`@property` — *Сигнатура:*
+
+```python
+def layout(self) -> Dict[str, Any]
+```
+
+Функция «layout». Возвращает `Dict[str, Any]`. Вызывается из: `_fit_to_content`, `sample_pbit`, `test_conditional_formatting`, `test_filters_summary`, `test_pages_and_sizes`. Структура: строк: 2.
+
+#### `version()`
+
+`@property` — *Сигнатура:*
+
+```python
+def version(self) -> str
+```
+
+Функция «version». Возвращает `str`. Структура: строк: 2.
+
+## `decode_text()`
+
+*Сигнатура:*
+
+```python
+def decode_text(raw: bytes) -> str
+```
+
+Декодирование части пакета: UTF-16 (BOM/без), UTF-8, затем cp1251.
+
+## `decode_json()`
+
+*Сигнатура:*
+
+```python
+def decode_json(raw: bytes) -> Dict[str, Any]
+```
+
+JSON-объект из части пакета; пустой словарь, если часть не JSON.
+
+## `normalize_name()`
+
+*Сигнатура:*
+
+```python
+def normalize_name(name: str) -> str
+```
+
+Имя части ZIP в нижнем регистре с прямыми слэшами.
+
+## `read_package()`
+
+*Сигнатура:*
+
+```python
+def read_package(path: str) -> PbitPackage
+```
+
+Открыть ``.pbit`` и разобрать нужные части.
+
+Отсутствие ``DataModelSchema`` — не ошибка сама по себе: у отчёта с живым
+подключением модели в файле нет. Решение принимает вызывающий код.
+
+## `read_package_safe()`
+
+*Сигнатура:*
+
+```python
+def read_package_safe(path: str) -> Optional[PbitPackage]
+```
+
+Как :func:`read_package`, но возвращает ``None`` вместо исключения.
+
+## Кто использует
+
+- [`core.analyzer`](analyzer.md)

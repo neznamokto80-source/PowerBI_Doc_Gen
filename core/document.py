@@ -2,34 +2,31 @@
 
 Здесь строится один набор строк, который затем одинаково выгружается в книгу
 Excel и в HTML-фрагмент: расхождений между форматами не возникает.
+
+Раздел состоит из блоков: блок — группа строк с общим заголовком (таблица
+модели, лист отчёта, визуал). Блоки могут быть вложенными, поэтому название
+таблицы не повторяется в каждой строке: оно стоит один раз в заголовке
+группы, а ниже идут все столбцы или меры этой таблицы.
 """
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, List, NamedTuple, Optional, Sequence
+from typing import Any, List, NamedTuple, Sequence
 
-from core.lineage import (
-    RELATION_CONTAINS,
-    RELATION_LINK,
-    RELATION_SUPPLY,
-    TYPE_COLUMN,
-    TYPE_MEASURE,
-    TYPE_TABLE,
-    LineageGraph,
-    name_key,
-)
+from core.lineage import name_key
 from core.schema import (
     EMPTY,
     AnalysisResult,
+    data_type_label,
+    field_anchor,
+    page_anchor,
     text_or_dash,
+    visual_anchor,
 )
 
 # Иконки типов объектов — те же, что в названиях ссылок.
-ICONS = {TYPE_TABLE: "📊", TYPE_COLUMN: "📋", TYPE_MEASURE: "📐"}
-
-_TABLE_ID = re.compile(r"^s\d+$")
-_FIELD_ID = re.compile(r"^[AM]\d+$")
+ICONS = {"Таблица": "📊", "Столбец": "📋", "Мера": "📐"}
 
 
 class Link(NamedTuple):
@@ -46,16 +43,69 @@ class RichText(NamedTuple):
 
 
 @dataclass
+class Block:
+    """Группа строк раздела: таблица модели, лист отчёта, визуал."""
+
+    title: str = ""
+    anchor: str = ""
+    note: str = ""
+    rows: List[Sequence[Any]] = field(default_factory=list)
+    anchors: List[str] = field(default_factory=list)
+    blocks: List["Block"] = field(default_factory=list)
+
+    @property
+    def count(self) -> int:
+        return len(self.rows) + sum(block.count for block in self.blocks)
+
+    def add(self, row: Sequence[Any], anchor: str = "") -> None:
+        self.rows.append(row)
+        self.anchors.append(anchor)
+
+    def add_block(self, title: str = "", anchor: str = "",
+                  note: str = "") -> "Block":
+        block = Block(title=title, anchor=anchor, note=note)
+        self.blocks.append(block)
+        return block
+
+
+@dataclass
 class Section:
     """Табличный раздел документа."""
 
     name: str
     headers: List[str]
-    rows: List[Sequence[Any]] = field(default_factory=list)
+    blocks: List[Block] = field(default_factory=list)
+    anchor: str = ""
+
+    @property
+    def rows(self) -> List[Sequence[Any]]:
+        """Плоский список строк — для поиска по документу и просмотра в GUI."""
+        collected: List[Sequence[Any]] = []
+
+        def walk(block: Block) -> None:
+            collected.extend(block.rows)
+            for child in block.blocks:
+                walk(child)
+
+        for block in self.blocks:
+            walk(block)
+        return collected
 
     @property
     def count(self) -> int:
-        return len(self.rows)
+        return sum(block.count for block in self.blocks)
+
+    def add(self, row: Sequence[Any], anchor: str = "") -> None:
+        """Добавить строку в первую (безымянную) группу раздела."""
+        if not self.blocks or self.blocks[0].title:
+            self.blocks.insert(0, Block())
+        self.blocks[0].add(row, anchor)
+
+    def add_block(self, title: str = "", anchor: str = "",
+                  note: str = "") -> Block:
+        block = Block(title=title, anchor=anchor, note=note)
+        self.blocks.append(block)
+        return block
 
 
 def cell_text(value: Any) -> str:
@@ -76,33 +126,14 @@ def cell_text(value: Any) -> str:
     return text if text.strip() else EMPTY
 
 
-def row_anchor(cells: Sequence[Any]) -> str:
-    """ID строки для якоря: первый столбец с ID-подобным значением."""
-    for value in cells[:2]:
-        if isinstance(value, (Link, RichText)):
-            continue
-        text = cell_text(value)
-        if not text or text == EMPTY:
-            continue
-        if text.startswith("VIS_ID"):
-            identifier = text.split(":", 1)[-1].strip()
-            if identifier:
-                return f"row-VIS-{identifier}"
-        if text[0] in "sAM" and text[1:].replace(".", "").replace(":", "").isdigit():
-            return f"row-{text}"
-        if text.startswith("VIS:"):
-            return f"row-{text.replace(':', '-')}"
-    return ""
-
-
 def node_link(node_id: str, node_type: str, name: str) -> Link:
     """Ссылка на объект модели в стиле «📊 S1»."""
     icon = ICONS.get(node_type, "•")
     label = node_id.replace("VIS:", "VIS ") if node_type not in ICONS else node_id
-    if node_type == TYPE_TABLE:
+    if node_type == "Таблица":
         label = node_id.upper()
     text = f"{icon} {label}"
-    if name and node_type != TYPE_TABLE:
+    if name and node_type != "Таблица":
         text = f"{icon} {label} · {name}"
     return Link(text, f"#row-{node_id.replace(':', '-')}")
 
@@ -177,44 +208,36 @@ def _formula_links(result: AnalysisResult, expression: str,
     return RichText(parts)
 
 
-def _dependency_links(result: AnalysisResult, node_id: str) -> RichText:
-    """Прямые зависимости узла по графу lineage (что на него влияет)."""
-    graph: Optional[LineageGraph] = result.lineage
-    if graph is None or not node_id or node_id not in graph.nodes:
-        return RichText([EMPTY])
-    parts: List[Any] = []
-    seen: set[str] = set()
-    # Только входящие рёбра: зависимости самой формулы, а не весь транзитивный
-    # граф — иначе прямые [200.2 %] и [0.1 Период] тонут среди дальних.
-    for edge in graph.edges:
-        if edge.target_id != node_id:
-            continue
-        # Связи модели — не зависимости формулы: они живут в разделе «Связи»
-        # и в Lineage, а здесь показываем только то, что влияет на значение.
-        if edge.relation in (RELATION_CONTAINS, RELATION_SUPPLY, RELATION_LINK):
-            continue
-        key = edge.source_id
-        if key in seen or key == node_id:
-            continue
-        if edge.source_type not in ICONS:
-            continue
-        seen.add(key)
-        if parts:
-            parts.append("\n")
-        parts.append(node_link(edge.source_id, edge.source_type, edge.source_name))
-    if not parts:
-        return RichText([EMPTY])
-    return RichText(parts)
+def _data_type_text(column: Any) -> str:
+    """Тип данных столбца; у вычисляемых — с пометкой «(DAX)»."""
+    label = data_type_label(column.data_type)
+    calculated = (column.column_type in ("calculated", "calculatedTableColumn")
+                  or column.is_calculated)
+    return f"{label} (DAX)" if calculated else label
 
 
-def _table_ref(table_id: str, table_name: str) -> Link:
-    return Link(f"📊 {table_id.upper()} · {table_name}", f"#row-{table_id}")
+def _field_href(item: Any, model: Any) -> str:
+    """Ссылка поля визуала на строку столбца или меры."""
+    anchor = field_anchor(item.field_id)
+    if anchor:
+        return anchor
+    table = model.table(item.table) if item.table else None
+    if table is None:
+        return ""
+    for column in table.columns:
+        if column.name == item.field:
+            return f"#row-{column.column_id}"
+    for measure in table.measures:
+        if measure.name == item.field:
+            return f"#row-{measure.measure_id}"
+    return ""
 
 
-def _object_ref(node_id: str, node_type: str, name: str) -> Any:
-    if not node_id:
-        return f"{name}"
-    return node_link(node_id, node_type, name)
+def _filter_text(item: Any) -> str:
+    target = ".".join(part for part in (item.entity, item.property_name) if part)
+    if target and item.expression:
+        return f"{target} = {item.expression}"
+    return target or item.expression or item.raw or ""
 
 
 def _source_label(result: AnalysisResult, table_name: str) -> str:
@@ -233,112 +256,101 @@ def build_sections(result: AnalysisResult) -> List[Section]:
     sections: List[Section] = []
 
     # 1. Справочник таблиц ------------------------------------------------
-    table_rows: List[Sequence[Any]] = []
+    tables_section = Section("Справочник таблиц", ["Имя таблицы", "Описание"])
     for table in model.tables:
-        table_rows.append([
-            table.table_id,
-            table.name,
-            text_or_dash(table.description),
-        ])
-    sections.append(Section("Справочник таблиц",
-                            ["№ таблицы", "Имя таблицы", "Описание"], table_rows))
+        tables_section.add(
+            [table.name, text_or_dash(table.description)],
+            anchor=f"row-{table.table_id}",
+        )
+    sections.append(tables_section)
 
-    # 2. Столбцы ----------------------------------------------------------
-    column_rows: List[Sequence[Any]] = []
+    # 2. Столбцы: группа на таблицу, внутри — её столбцы ------------------
+    columns_section = Section("Столбцы", [
+        "Столбец", "Описание", "Тип данных", "Формат",
+        "Сортировка по столбцу", "Агрегация по умолчанию",
+        "Формула (если вычисляемый)",
+    ])
     for table in model.tables:
+        if not table.columns:
+            continue
+        block = columns_section.add_block(
+            title=table.name, anchor=f"cols-{table.table_id}",
+            note=f"Столбцов: {len(table.columns)}")
         for column in table.columns:
-            column_rows.append([
-                column.column_id,
-                column.table_id,
-                Link(table.name, f"#row-{table.table_id}"),
+            block.add([
                 column.name,
                 text_or_dash(column.description),
-                text_or_dash(column.data_type),
-                column.value_type,
+                _data_type_text(column),
                 text_or_dash(column.format_string),
                 text_or_dash(column.sort_by),
                 text_or_dash(column.summarize_by),
                 _formula_links(result, column.expression, column.column_id),
-                _dependency_links(result, column.column_id),
-            ])
-    sections.append(Section(
-        "Столбцы",
-        ["№ столбца", "№ таблицы", "Таблица", "Столбец", "Описание", "Тип данных",
-         "Тип значения", "Формат", "Сортировка по столбцу",
-         "Агрегация по умолчанию", "Формула (если вычисляемый)", "Зависимости"],
-        column_rows))
+            ], anchor=f"row-{column.column_id}")
+    sections.append(columns_section)
 
-    # 3. Меры -------------------------------------------------------------
-    measure_rows: List[Sequence[Any]] = []
+    # 3. Меры: группа на таблицу -----------------------------------------
+    measures_section = Section("Меры", [
+        "Мера", "Описание", "Формула (DAX)", "Формат", "Папка отображения",
+    ])
     for table in model.tables:
+        if not table.measures:
+            continue
+        block = measures_section.add_block(
+            title=table.name, anchor=f"measures-{table.table_id}",
+            note=f"Мер: {len(table.measures)}")
         for measure in table.measures:
-            measure_rows.append([
-                measure.measure_id,
-                measure.table_id,
-                Link(table.name, f"#row-{table.table_id}"),
+            block.add([
                 measure.name,
                 text_or_dash(measure.description),
-                text_or_dash(measure.dax),
+                _formula_links(result, measure.dax, measure.measure_id),
                 text_or_dash(measure.format_string),
                 text_or_dash(measure.display_folder),
-                _dependency_links(result, measure.measure_id),
-            ])
-    sections.append(Section(
-        "Меры",
-        ["№ меры", "№ таблицы", "Таблица", "Мера", "Описание", "Формула (DAX)",
-         "Формат", "Папка отображения", "Зависимости"],
-        measure_rows))
+            ], anchor=f"row-{measure.measure_id}")
+    sections.append(measures_section)
 
     # 4. Источники --------------------------------------------------------
-    source_rows: List[Sequence[Any]] = []
+    source_section = Section("Источники",
+                             ["Таблица", "Тип источника", "Как создается"])
     for table in model.tables:
-        source_rows.append([
-            table.table_id,
+        source_section.add([
             Link(table.name, f"#row-{table.table_id}"),
             text_or_dash(_source_label(result, table.name)),
-            text_or_dash(table.source_expression),
-            _dependency_links(result, table.table_id),
-        ])
-    sections.append(Section(
-        "Источники",
-        ["№ таблицы", "Таблица", "Тип источника", "Как создается", "Зависимости"],
-        source_rows))
+            _formula_links(result, table.source_expression),
+        ], anchor=f"row-src-{table.table_id}")
+    sections.append(source_section)
 
     # 5. Вычисляемые таблицы ---------------------------------------------
-    calculated_rows: List[Sequence[Any]] = []
+    calculated_section = Section("Вычисляемые таблицы",
+                                 ["Таблица", "DAX-выражение", "Столбцов", "Мер"])
     for table in model.tables:
         if not table.is_calculated:
             continue
-        calculated_rows.append([
-            table.table_id,
+        calculated_section.add([
             Link(table.name, f"#row-{table.table_id}"),
-            text_or_dash(table.source_expression),
+            _formula_links(result, table.source_expression, table.table_id),
             len(table.columns),
             len(table.measures),
-            _dependency_links(result, table.table_id),
-        ])
-    sections.append(Section(
-        "Вычисляемые таблицы",
-        ["№ таблицы", "Таблица", "DAX-выражение", "Столбцов", "Мер", "Зависимости"],
-        calculated_rows))
+        ], anchor=f"row-calc-{table.table_id}")
+    sections.append(calculated_section)
 
     # 6. Параметры M ------------------------------------------------------
-    parameter_rows: List[Sequence[Any]] = []
+    parameter_section = Section(
+        "Параметры M",
+        ["Имя параметра", "Тип", "Значение по умолчанию", "Выражение M", "Описание"])
     for expression in model.parameters:
-        parameter_rows.append([
+        parameter_section.add([
             expression.name,
             text_or_dash(expression.param_type),
             text_or_dash(expression.default_value),
-            text_or_dash(expression.expression),
+            _formula_links(result, expression.expression),
             text_or_dash(expression.description),
         ])
-    sections.append(Section(
-        "Параметры M",
-        ["Имя параметра", "Тип", "Значение по умолчанию", "Выражение M", "Описание"],
-        parameter_rows))
+    sections.append(parameter_section)
 
     # 7. Связи ------------------------------------------------------------
-    relation_rows: List[Sequence[Any]] = []
+    relation_section = Section(
+        "Связи",
+        ["Название связи", "Откуда", "Куда", "Состояние", "Направление фильтра"])
     for relation in model.relationships:
         from_table = model.table(relation.from_table)
         to_table = model.table(relation.to_table)
@@ -346,140 +358,135 @@ def build_sections(result: AnalysisResult) -> List[Section]:
         to_id = to_table.table_id if to_table else ""
         from_text = relation.from_ref + (f" ({from_id})" if from_id else "")
         to_text = relation.to_ref + (f" ({to_id})" if to_id else "")
-        relation_rows.append([
+        relation_section.add([
             text_or_dash(relation.name),
             from_text,
             to_text,
             relation.state,
             text_or_dash(relation.cross_filter),
         ])
-    sections.append(Section(
-        "Связи",
-        ["Название связи", "Откуда", "Куда", "Состояние", "Направление фильтра"],
-        relation_rows))
+    sections.append(relation_section)
 
     # 8. Листы ------------------------------------------------------------
-    page_rows: List[Sequence[Any]] = []
+    pages_section = Section(
+        "Листы",
+        ["№ листа", "Имя листа", "ID листа", "Видимость",
+         "Количество визуалов", "Размеры"])
     for index, page in enumerate(result.report.pages, start=1):
-        page_rows.append([
+        pages_section.add([
             index,
             page.name,
             page.page_id,
             page.visibility,
             len(page.visuals),
             page.size,
-        ])
-    sections.append(Section(
-        "Листы",
-        ["№ листа", "Имя листа", "ID листа", "Видимость", "Количество визуалов", "Размеры"],
-        page_rows))
+        ], anchor=page_anchor(page))
+    sections.append(pages_section)
 
-    # 9. Визуальные элементы ---------------------------------------------
-    visual_rows: List[Sequence[Any]] = []
+    # 9. Визуальные элементы: лист → визуал → поля ------------------------
+    visual_section = Section("Визуальные элементы",
+                             ["Роль", "Порядок", "Поле", "Отображаемое имя"])
     for page in result.report.pages:
-        for visual in page.visuals:
-            if not visual.fields:
-                visual_rows.append([
-                    page.name,
-                    f"VIS_ID :{visual.visual_id}",
-                    visual.visual_type,
-                    EMPTY, EMPTY, EMPTY, text_or_dash(visual.title),
-                    EMPTY, EMPTY,
-                    "—", "—", "—",
-                ])
-                continue
+        page_block = visual_section.add_block(
+            title=f"Лист: {page.name}",
+            anchor=f"{page_anchor(page)}-visuals",
+            note=f"Визуалов: {len(page.visuals)}")
+        for visual_index, visual in enumerate(page.visuals, start=1):
+            title = visual.title or visual.visual_type or "Визуал"
+            note = " · ".join(part for part in (
+                visual.visual_type, visual.placement) if part)
+            filters = [_filter_text(item) for item in visual.filters]
+            filters = [item for item in filters if item]
+            if filters:
+                note += " · Фильтры: " + "; ".join(filters)
+            block = page_block.add_block(
+                title=title,
+                anchor=visual_anchor(page, visual, visual_index),
+                note=note)
             for item in visual.fields:
-                filters = visual.filters[0] if visual.filters else None
-                table_cell = (Link(item.table_id, f"#row-{item.table_id}")
-                              if _TABLE_ID.match(item.table_id or "") else EMPTY)
-                field_cell = (Link(item.field_id, f"#row-{item.field_id}")
-                              if _FIELD_ID.match(item.field_id or "") else EMPTY)
-                visual_rows.append([
-                    page.name,
-                    f"VIS_ID :{visual.visual_id}",
-                    visual.visual_type,
-                    item.role,
-                    item.order,
-                    item.display_name or item.field,
+                href = _field_href(item, model)
+                name = item.field or item.display_name or EMPTY
+                block.add([
+                    text_or_dash(item.role),
+                    item.order if item.order else "",
+                    Link(name, href) if href else name,
                     text_or_dash(item.display_name),
-                    table_cell,
-                    field_cell,
-                    text_or_dash(filters.entity) if filters else "—",
-                    text_or_dash(filters.property_name) if filters else "—",
-                    text_or_dash(filters.expression) if filters else "—",
                 ])
-    sections.append(Section(
-        "Визуальные элементы",
-        ["Имя листа", "ID визуала", "Тип визуала", "Роль", "Порядок", "Поле",
-         "Отображаемое имя", "№ таблицы", "№ столбца/меры",
-         "FilterTargetEntity", "FilterTargetProperty", "FilterExpressionShort"],
-        visual_rows))
+    sections.append(visual_section)
 
-    # 10. Условное форматирование ----------------------------------------
-    format_rows: List[Sequence[Any]] = []
+    # 10. Условное форматирование: группировка по листам ------------------
+    format_section = Section("Условное форматирование",
+                             ["Поле", "Элемент", "Правило", "Цвет"])
+    formats_by_page: dict = {}
     for item in result.report.conditional_formats:
-        format_rows.append([
-            item.page,
-            f"VIS_ID :{item.visual_id}",
-            text_or_dash(item.field),
-            text_or_dash(item.element),
-            text_or_dash(item.rule),
-            text_or_dash(item.color),
-        ])
-    sections.append(Section(
-        "Условное форматирование",
-        ["Имя листа", "ID визуала", "Поле", "Элемент", "Правило", "Цвет"],
-        format_rows))
+        formats_by_page.setdefault(item.page, []).append(item)
+    for page_name, items in formats_by_page.items():
+        block = format_section.add_block(
+            title=f"Лист: {page_name}", note=f"Правил: {len(items)}")
+        for item in items:
+            block.add([
+                text_or_dash(item.field),
+                text_or_dash(item.element),
+                text_or_dash(item.rule),
+                text_or_dash(item.color),
+            ])
+    sections.append(format_section)
 
     # 11. RLS/OLS ---------------------------------------------------------
-    role_rows: List[Sequence[Any]] = []
+    role_section = Section(
+        "Безопасность (RLS/OLS)",
+        ["Роль", "Разрешение модели", "Таблица", "Правило RLS",
+         "Объектные ограничения"])
     for role in model.roles:
         if not role.table_permissions and not role.column_permissions:
-            role_rows.append([role.name, text_or_dash(role.model_permission),
+            role_section.add([role.name, text_or_dash(role.model_permission),
                               EMPTY, EMPTY, EMPTY])
             continue
         for permission in role.table_permissions:
-            role_rows.append([
+            role_section.add([
                 role.name,
                 text_or_dash(role.model_permission),
                 text_or_dash(permission.table),
-                text_or_dash(permission.filter),
+                _formula_links(result, permission.filter),
                 "\n".join(role.column_permissions) if role.column_permissions else EMPTY,
             ])
         for restriction in role.column_permissions:
-            role_rows.append([
+            role_section.add([
                 role.name,
                 text_or_dash(role.model_permission),
                 EMPTY, EMPTY, restriction,
             ])
-    sections.append(Section(
-        "Безопасность (RLS/OLS)",
-        ["Роль", "Разрешение модели", "Таблица", "Правило RLS", "Объектные ограничения"],
-        role_rows))
+    sections.append(role_section)
 
     # 12. Линейдж ---------------------------------------------------------
     lineage_headers = ["Тип источника", "ID источника", "Имя источника",
                        "Тип приемника", "ID приемника", "Имя приемника",
                        "Тип связи", "Контекст"]
-    all_edges = graph.rows() if graph is not None else []
-    sections.append(Section("Линейдж", lineage_headers, all_edges))
+    lineage_section = Section("Линейдж", lineage_headers)
+    for row in (graph.rows() if graph is not None else []):
+        lineage_section.add(row)
+    sections.append(lineage_section)
 
     focus_headers = ["ID фокуса", "Тип фокуса", "Имя фокуса"] + lineage_headers
-    upstream_rows: List[Sequence[Any]] = []
-    downstream_rows: List[Sequence[Any]] = []
+    upstream_section = Section("Lineage_Upstream", focus_headers)
+    downstream_section = Section("Lineage_Downstream", focus_headers)
     if graph is not None:
         # Как в эталонном документе: зависимости по каждому объекту модели.
         for node_id, node_type, _name in graph.focus_options():
-            if node_type not in (TYPE_TABLE, TYPE_COLUMN, TYPE_MEASURE):
+            if node_type not in ICONS:
                 continue
-            upstream_rows.extend(graph.rows(node_id, "up"))
-            downstream_rows.extend(graph.rows(node_id, "down"))
-    sections.append(Section("Lineage_Upstream", focus_headers, upstream_rows))
-    sections.append(Section("Lineage_Downstream", focus_headers, downstream_rows))
+            for row in graph.rows(node_id, "up"):
+                upstream_section.add(row)
+            for row in graph.rows(node_id, "down"):
+                downstream_section.add(row)
+    sections.append(upstream_section)
+    sections.append(downstream_section)
 
     # 13. Статистика ------------------------------------------------------
-    sections.append(Section("Статистика", ["Параметр", "Значение"],
-                            result.statistics_rows()))
+    statistics = Section("Статистика", ["Параметр", "Значение"])
+    for row in result.statistics_rows():
+        statistics.add(row)
+    sections.append(statistics)
     return sections
 
 
@@ -495,16 +502,29 @@ def build_focus_sections(result: AnalysisResult, focus: str) -> List[Section]:
                 Section("Lineage_Downstream", headers, [])]
     node_id = graph.find_id(focus) or focus
     return [
-        Section("Lineage_Upstream", headers, graph.rows(node_id, "up")),
-        Section("Lineage_Downstream", headers, graph.rows(node_id, "down")),
+        Section("Lineage_Upstream", headers,
+                blocks=_rows_block(graph.rows(node_id, "up"))),
+        Section("Lineage_Downstream", headers,
+                blocks=_rows_block(graph.rows(node_id, "down"))),
     ]
 
 
+def _rows_block(rows: Sequence[Sequence[Any]]) -> List[Block]:
+    block = Block()
+    for row in rows:
+        block.add(row)
+    return [block]
+
+
 def build_contents(sections: Sequence[Section]) -> Section:
-    """Раздел «Содержание отчета»: номер, имя и количество строк."""
-    rows = [[index, section.name, section.count]
-            for index, section in enumerate(sections, start=1)]
-    return Section("Содержание отчета", ["№ раздела", "Имя раздела", "Количество"], rows)
+    """Раздел «Содержание отчета»: номер и имя раздела со ссылкой."""
+    contents = Section("Содержание отчета", ["№ раздела", "Имя раздела"])
+    block = contents.add_block()
+    for index, section in enumerate(sections, start=1):
+        title = (Link(section.name, f"#{section.anchor}")
+                 if section.anchor else section.name)
+        block.add([index, title])
+    return contents
 
 
 def build_document(result: AnalysisResult,
@@ -516,5 +536,9 @@ def build_document(result: AnalysisResult,
         by_name = {section.name: section for section in base}
         by_name["Lineage_Upstream"] = focus_sections[0]
         by_name["Lineage_Downstream"] = focus_sections[1]
+    # Якоря разделов: «Содержание отчета» — первый, остальные — по порядку.
+    for index, section in enumerate(base, start=2):
+        section.anchor = f"sec-{index}"
     contents = build_contents(base)
+    contents.anchor = "sec-1"
     return [contents] + base

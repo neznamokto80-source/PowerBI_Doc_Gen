@@ -132,15 +132,16 @@ def test_column_reference_respects_case():
     assert [edge.source_id for edge in edges] == [source]
 
 
-def test_document_measure_dependencies_are_direct(sample_result):
-    """В ячейке — только прямые зависимости формулы, без транзитивных."""
-    from core.document import build_document, cell_text
+def test_document_measure_formula_links_are_direct(sample_result):
+    """В формуле меры — ссылки только на прямые зависимости."""
+    from core.document import Link, build_document
 
     sections = {section.name: section for section in build_document(sample_result)}
-    row = next(item for item in sections["Меры"].rows if item[0] == "M2")
-    text = cell_text(row[-1])
-    assert "A103" in text and "M1" in text
-    assert "A102" not in text
+    row = next(item for block in sections["Меры"].blocks
+               for item in block.rows if item[0] == "Маржа %")
+    formula = row[2]
+    links = [part.href for part in formula.parts if isinstance(part, Link)]
+    assert links == ["#row-A103", "#row-M1"]
 
 
 def test_focus_options_are_sorted(sample_result):

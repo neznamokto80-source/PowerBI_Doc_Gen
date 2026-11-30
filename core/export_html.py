@@ -1,9 +1,12 @@
 """Выгрузка документации в HTML-фрагмент для Confluence.
 
-Формат повторяет принятый в BO DocGen: ``<style>`` плюс один
-``<div class="pbi-wrap">`` без ``<html>/<head>/<body>`` — Confluence сохраняет
-макрос как текст, поэтому разметка и стили самодостаточны. Тот же файл
-открывается локально в браузере.
+Формат фрагмента: ``<style>`` плюс один ``<div class="pbi-wrap">`` без
+``<html>/<head>/<body>`` — Confluence сохраняет макрос как текст, поэтому
+разметка и стили самодостаточны. Тот же файл открывается локально в браузере.
+
+Таблицы разделов раскрываются: группировка идёт по таблицам модели и листам
+отчёта, поэтому название таблицы стоит один раз в заголовке группы, а ниже —
+все её столбцы или меры. Служебные разделы lineage в HTML не выводятся.
 """
 from __future__ import annotations
 
@@ -12,7 +15,14 @@ import os
 from datetime import datetime
 from typing import Any, List, Optional, Sequence, Tuple
 
-from core.document import Link, RichText, Section, build_document, cell_text, row_anchor
+from core.document import (
+    Block,
+    Link,
+    RichText,
+    Section,
+    build_document,
+    cell_text,
+)
 from core.mockup_grid import (
     KIND_HEADER,
     KIND_NOTE,
@@ -20,9 +30,14 @@ from core.mockup_grid import (
     KIND_SECTION,
     KIND_ZONE,
     build_grid,
+    grid_columns,
 )
 from core.mockup_positional import render_html as render_positional
 from core.schema import AnalysisResult, PageDoc
+
+CONTENTS_NAME = "Содержание отчета"
+# Служебные разделы lineage: в документ для Confluence не попадают.
+LINEAGE_NAMES = {"Линейдж", "Lineage_Upstream", "Lineage_Downstream"}
 
 _STYLE = """
   .pbi-wrap{font-family:"Segoe UI",Arial,Calibri,sans-serif;color:#1f2937;line-height:1.6;
@@ -47,14 +62,22 @@ _STYLE = """
     border-radius:0 6px 6px 0;margin:13px 0;font-size:13.5px}
   .pbi-wrap table{border-collapse:collapse;width:100%;font-size:13.5px;margin:12px 0}
   .pbi-wrap th,  .pbi-wrap td{border:1px solid #dfe3e8;padding:7px 9px;
-    text-align:left;vertical-align:top;overflow-wrap:anywhere}
+    text-align:left;vertical-align:top;overflow-wrap:normal;word-break:normal;
+    hyphens:auto}
   .pbi-wrap th{background:#e7f1fa;color:#00325f}
   .pbi-wrap tr:nth-child(even) td{background:#fafbfc}
   .pbi-content tr:target td{background:#fff3c4}
   .pbi-content :target{scroll-margin-top:14px}
   .pbi-code{margin:0;font-family:Consolas,monospace;font-size:11.5px;
-    white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
+    white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;
     max-width:100%;color:#1f2430}
+  .pbi-group{border:1px solid #dfe3e8;border-radius:8px;margin:10px 0;background:#fff}
+  .pbi-group>summary{cursor:pointer;padding:8px 12px;font-weight:600;font-size:14px;
+    color:#00325f;background:#f3f7fb;border-radius:8px;list-style-position:inside}
+  .pbi-group[open]>summary{border-bottom:1px solid #dfe3e8;border-radius:8px 8px 0 0}
+  .pbi-group-body{padding:2px 12px 10px}
+  .pbi-group .pbi-group{margin:8px 0}
+  .pbi-group-note{color:#5b6472;font-size:12.5px;margin:8px 0 0}
   .pbi-wrap .mockup-grid{table-layout:fixed;border-collapse:collapse;width:100%;background:#fff}
   .pbi-wrap .mockup-grid td{border:1px solid #c9ced6;padding:4px 6px;
     vertical-align:middle;min-height:20px}
@@ -96,6 +119,11 @@ _LAYOUT_STYLE = ("display:grid;grid-template-columns:minmax(0,1fr) 285px;"
 _TOC_STYLE = ("position:sticky;top:14px;background:#fff;border:1px solid #dfe3e8;"
               "border-radius:10px;padding:16px 14px;")
 
+CODE_HEADERS = {
+    "Формула (DAX)", "Формула (если вычисляемый)", "Как создается",
+    "DAX-выражение", "Выражение M", "Правило RLS",
+}
+
 GRID_CLASSES = {
     KIND_ZONE: "mockup-zone",
     KIND_SECTION: "mockup-section",
@@ -109,12 +137,25 @@ def _escape(value: Any) -> str:
     return html.escape("" if value is None else str(value), quote=True)
 
 
+def _link_html(value: Link) -> str:
+    return f'<a href="{_escape(value.href)}">{_escape(value.text)}</a>'
+
+
+def _text_html(value: Any, code: bool) -> str:
+    text = _escape(cell_text(value))
+    return text if code else text.replace("\n", "<br>")
+
+
 def _cell_html(value: Any, code: bool = False) -> str:
     """Ячейка таблицы: текст, ссылка или несколько фрагментов."""
     if isinstance(value, RichText):
-        return "".join(_cell_html(part, code) for part in value.parts)
+        inner = "".join(
+            _link_html(part) if isinstance(part, Link) else _text_html(part, code)
+            for part in value.parts
+        )
+        return f'<pre class="pbi-code">{inner}</pre>' if code else inner
     if isinstance(value, Link):
-        return f'<a href="{_escape(value.href)}">{_escape(value.text)}</a>'
+        return _link_html(value)
     text = cell_text(value)
     if text == "—":
         return "—"
@@ -123,19 +164,16 @@ def _cell_html(value: Any, code: bool = False) -> str:
     return _escape(text).replace("\n", "<br>")
 
 
-def _table_html(section: Section) -> str:
-    if not section.rows:
-        return '<p class="pbi-empty">Нет строк</p>'
+def _table_html(section: Section, block: Block) -> str:
     head = "".join(f"<th>{_escape(header)}</th>" for header in section.headers)
     code_columns = {
         index for index, header in enumerate(section.headers)
-        if header in {"Формула (DAX)", "Формула (если вычисляемый)",
-                      "Как создается", "DAX-выражение", "Выражение M",
-                      "Правило RLS"}
+        if header in CODE_HEADERS
     }
     body: List[str] = []
-    for row in section.rows:
-        anchor = row_anchor(row)
+    for row_index, row in enumerate(block.rows):
+        anchor = (block.anchors[row_index]
+                  if row_index < len(block.anchors) else "")
         anchor_attr = f' id="{_escape(anchor)}"' if anchor else ""
         cells = "".join(
             f"<td>{_cell_html(value, index in code_columns)}</td>"
@@ -146,34 +184,72 @@ def _table_html(section: Section) -> str:
             f"<tbody>{''.join(body)}</tbody></table>")
 
 
+def _has_content(block: Block) -> bool:
+    return bool(block.title or block.rows
+                or any(_has_content(child) for child in block.blocks))
+
+
+def _block_html(section: Section, block: Block) -> str:
+    """Блок раздела: раскрывающаяся группа строк."""
+    parts: List[str] = []
+    expanded = bool(block.title)
+    if expanded:
+        anchor = f' id="{_escape(block.anchor)}"' if block.anchor else ""
+        parts.append(f'<details class="pbi-group"{anchor}>')
+        parts.append(f"<summary>{_escape(block.title)}</summary>")
+        parts.append('<div class="pbi-group-body">')
+    if block.note:
+        parts.append(f'<p class="pbi-group-note">{_escape(block.note)}</p>')
+    if block.rows:
+        parts.append(_table_html(section, block))
+    for child in block.blocks:
+        if _has_content(child):
+            parts.append(_block_html(section, child))
+    if expanded:
+        parts.append("</div></details>")
+    return "".join(parts)
+
+
+def _section_html(section: Section) -> str:
+    parts = [_block_html(section, block)
+             for block in section.blocks if _has_content(block)]
+    return "".join(parts) or '<p class="pbi-empty">Нет строк</p>'
+
+
+def _contents_section(entries: Sequence[Tuple[str, str, Optional[str]]]) -> Section:
+    """«Содержание отчета» по фактически выведенным разделам."""
+    contents = Section(CONTENTS_NAME, ["№ раздела", "Имя раздела"])
+    block = contents.add_block()
+    for index, (anchor, name, _content) in enumerate(entries, start=1):
+        block.add([index, Link(name, f"#{anchor}")])
+    return contents
+
+
 def _grid_html(page: PageDoc) -> str:
     rows = build_grid(page)
     if not rows:
         return '<p class="pbi-empty">Нет строк</p>'
+    columns = grid_columns(rows)
     parts: List[str] = ['<table class="mockup-grid"><tbody>']
     for grid_row in rows:
         css = GRID_CLASSES.get(grid_row.kind, "mockup-cell")
-        if grid_row.kind == KIND_ZONE:
-            parts.append(f'<tr><td class="{css}" colspan="6">'
-                         f'{_escape(" · ".join(grid_row.cells))}</td></tr>')
-            continue
-        if grid_row.kind == KIND_NOTE:
-            parts.append(f'<tr><td class="{css}" colspan="6">'
-                         f'{_escape(" · ".join(cell for cell in grid_row.cells if cell))}'
-                         f"</td></tr>")
+        if grid_row.kind in (KIND_ZONE, KIND_NOTE):
+            text = " · ".join(cell for cell in grid_row.cells if cell)
+            parts.append(f'<tr><td class="{css}" colspan="{columns}">'
+                         f"{_escape(text)}</td></tr>")
             continue
         cells: List[str] = []
         for cell_index, value in enumerate(grid_row.cells):
+            href = (grid_row.links[cell_index]
+                    if cell_index < len(grid_row.links) else "")
             if not value:
                 cells.append('<td class="mockup-empty"></td>')
-            elif cell_index == 1 and grid_row.visual_id:
-                cells.append(
-                    f'<td class="{css}"><a href="#row-VIS-'
-                    f'{_escape(grid_row.visual_id)}">{_escape(value)}</a></td>')
-            else:
-                cells.append(f'<td class="{css}">{_escape(value)}</td>')
-        row_id = (f' id="grid-VIS-{_escape(grid_row.visual_id)}"'
-                  if grid_row.kind == KIND_SECTION and grid_row.visual_id else "")
+                continue
+            text = _escape(value)
+            if href:
+                text = f'<a href="{_escape(href)}">{text}</a>'
+            cells.append(f'<td class="{css}">{text}</td>')
+        row_id = f' id="{_escape(grid_row.anchor)}"' if grid_row.anchor else ""
         parts.append(f"<tr{row_id}>" + "".join(cells) + "</tr>")
     parts.append("</tbody></table>")
     return "".join(parts)
@@ -198,23 +274,34 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
     if sections is None:
         sections = build_document(result, focus)
 
-    # Табличные разделы, затем макеты листов: из расположения — в строку
-    # структуры, из структуры — к визуалу, из поля — к столбцу или мере.
-    entries: List[Tuple[str, str]] = []
-    for section in sections:
-        entries.append((section.name, _table_html(section)))
+    # Табличные разделы (без служебного lineage), затем макеты листов:
+    # из расположения — в строку структуры, из структуры — к столбцу или мере.
+    rendered: List[Tuple[str, str, Optional[str]]] = []
+    for index, section in enumerate(sections, start=1):
+        if section.name in LINEAGE_NAMES:
+            continue
+        anchor = section.anchor or f"sec-{index}"
+        content = None if section.name == CONTENTS_NAME else _section_html(section)
+        rendered.append((anchor, section.name, content))
+
     if mockup != "none" and result.report.has_report_layer:
-        for page in result.report.pages:
-            entries.append((f"Макет листа: {page.name}", _mockup_html(page, mockup)))
+        # Свой префикс: анкоры разделов заняты, в том числе скрытыми lineage.
+        for number, page in enumerate(result.report.pages, start=1):
+            rendered.append((f"mockup-{number}", f"Макет листа: {page.name}",
+                             _mockup_html(page, mockup)))
+
+    contents = _section_html(_contents_section(rendered))
+    entries = [(anchor, name, contents if content is None else content)
+               for anchor, name, content in rendered]
 
     doc_title = title or result.title
     stamp = result.generated_at or datetime.now().strftime("%d.%m.%Y %H:%M")
     nav: List[str] = []
     body: List[str] = []
-    for index, (name, content) in enumerate(entries, start=1):
-        anchor = f"sec-{index}"
-        nav.append(f'<li><a href="#{anchor}">{_escape(name)}</a></li>')
-        body.append(f'<section id="{anchor}"><h2>{_escape(name)}</h2>{content}</section>')
+    for anchor, name, content in entries:
+        nav.append(f'<li><a href="#{_escape(anchor)}">{_escape(name)}</a></li>')
+        body.append(f'<section id="{_escape(anchor)}"><h2>{_escape(name)}</h2>'
+                    f"{content}</section>")
 
     badges = "".join(
         f'<span class="pbi-badge">{_escape(value)}</span>' for value in (
@@ -229,7 +316,7 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
 
     return (
         "<style>" + _STYLE + "</style>\n\n"
-        '<div class="pbi-wrap">\n\n'
+        '<div class="pbi-wrap" lang="ru">\n\n'
         '  <div class="pbi-header">\n'
         f"    <h1>{_escape(doc_title)}</h1>\n"
         "    <p>Документация по отчёту · PowerBI DocGen</p>\n"

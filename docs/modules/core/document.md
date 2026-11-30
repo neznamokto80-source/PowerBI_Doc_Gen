@@ -1,0 +1,285 @@
+# `core/document.py`
+
+*Навигация:* [Техническая документация](../../TECHNICAL.md) · [core](index.md)
+
+**Модуль:** `core.document`
+
+**Назначение:** Разделы документации — общий слой для Excel и HTML.
+
+## Описание
+
+Разделы документации — общий слой для Excel и HTML.
+
+Здесь строится один набор строк, который затем одинаково выгружается в книгу
+Excel и в HTML-фрагмент: расхождений между форматами не возникает.
+
+Раздел состоит из блоков: блок — группа строк с общим заголовком (таблица
+модели, лист отчёта, визуал). Блоки могут быть вложенными, поэтому название
+таблицы не повторяется в каждой строке: оно стоит один раз в заголовке
+группы, а ниже идут все столбцы или меры этой таблицы.
+
+## Что использует
+
+**Стандартная библиотека:**
+
+- `from __future__ import annotations`
+- `import re`
+- `from dataclasses import dataclass, field`
+- `from typing import Any, List, NamedTuple, Sequence`
+
+**Модули проекта:**
+
+- from [`core.lineage`](lineage.md) import name_key
+- from [`core.schema`](schema.md) import EMPTY, AnalysisResult, data_type_label, field_anchor, page_anchor, text_or_dash, visual_anchor
+
+## Константы
+
+| Имя | Значение |
+| --- | --- |
+| `ICONS` | `{'Таблица': '📊', 'Столбец': '📋', 'Мера': '📐'}` |
+| `_COLUMN_QUOTED_REF` | `re.compile("'([^']+)'\\s*\\[([^\\]]+)\\]")` |
+| `_COLUMN_BARE_REF` | `re.compile('(?<![\\w\\]])([A-Za-zА-Яа-я_][\\w.]*)\\s*\\[([^\\]]+)\\]')` |
+| `_BRACKET_REF` | `re.compile('\\[([^\\]]+)\\]')` |
+
+## Класс `Link`
+
+*Базовые классы:* `NamedTuple`
+
+Ячейка-ссылка на строку другого раздела.
+
+## Класс `RichText`
+
+*Базовые классы:* `NamedTuple`
+
+Ячейка из нескольких фрагментов: текст и ссылки.
+
+## Класс `Block`
+
+*Декораторы:* `@dataclass`
+
+Группа строк раздела: таблица модели, лист отчёта, визуал.
+
+### Методы
+
+#### `count()`
+
+`@property` — *Сигнатура:*
+
+```python
+def count(self) -> int
+```
+
+Функция «count». Возвращает `int`. Вызывается из: `_add_section_tab`, `decode_text`. Структура: строк: 2.
+
+#### `add()`
+
+*Сигнатура:*
+
+```python
+def add(self, row: Sequence[Any], anchor: str='') -> None
+```
+
+Функция «add»: добавляет. Принимает: `row`, `anchor`. Возвращает `None`. Вызывается из: `_collect_callers`, `_contents_section`, `_rows_block`, `_walk`, `build_contents`. Структура: строк: 3.
+
+#### `add_block()`
+
+*Сигнатура:*
+
+```python
+def add_block(self, title: str='', anchor: str='', note: str='') -> 'Block'
+```
+
+Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`. Возвращает `'Block'`. Вызывается из: `_contents_section`, `build_contents`, `build_sections`. Структура: строк: 5.
+
+## Класс `Section`
+
+*Декораторы:* `@dataclass`
+
+Табличный раздел документа.
+
+### Методы
+
+#### `rows()`
+
+`@property` — *Сигнатура:*
+
+```python
+def rows(self) -> List[Sequence[Any]]
+```
+
+Плоский список строк — для поиска по документу и просмотра в GUI.
+
+#### `count()`
+
+`@property` — *Сигнатура:*
+
+```python
+def count(self) -> int
+```
+
+Функция «count». Возвращает `int`. Вызывается из: `_add_section_tab`, `decode_text`. Структура: строк: 2.
+
+#### `add()`
+
+*Сигнатура:*
+
+```python
+def add(self, row: Sequence[Any], anchor: str='') -> None
+```
+
+Добавить строку в первую (безымянную) группу раздела.
+
+#### `add_block()`
+
+*Сигнатура:*
+
+```python
+def add_block(self, title: str='', anchor: str='', note: str='') -> Block
+```
+
+Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`. Возвращает `Block`. Вызывается из: `_contents_section`, `build_contents`, `build_sections`. Структура: строк: 5.
+
+#### Вложенные функции
+
+*Вложена в:* `Section.rows`
+
+#### `walk()`
+
+*Сигнатура:*
+
+```python
+def walk(block: Block) -> None
+```
+
+Функция «walk». Принимает: `block`. Возвращает `None`. Вызывает: `walk`. Вызывается из: `_block_rows`, `_body_actions`, `collect_nested`, `main`, `module_stats`. Структура: циклов: 1, строк: 4.
+
+## `cell_text()`
+
+*Сигнатура:*
+
+```python
+def cell_text(value: Any) -> str
+```
+
+Плоский текст ячейки — для Excel и для поиска ID.
+
+## `node_link()`
+
+*Сигнатура:*
+
+```python
+def node_link(node_id: str, node_type: str, name: str) -> Link
+```
+
+Ссылка на объект модели в стиле «📊 S1».
+
+## `_formula_links()`
+
+*Сигнатура:*
+
+```python
+def _formula_links(result: AnalysisResult, expression: str, owner_id: str='') -> Any
+```
+
+Формула с ссылками на используемые поля, меры и таблицы.
+
+Ссылки в DAX ведут к строкам разделов «Столбцы»/«Меры»; в Excel остаётся
+текст (одна ячейка — одна гиперссылка), а в HTML — все переходы.
+
+## `_data_type_text()`
+
+*Сигнатура:*
+
+```python
+def _data_type_text(column: Any) -> str
+```
+
+Тип данных столбца; у вычисляемых — с пометкой «(DAX)».
+
+## `_field_href()`
+
+*Сигнатура:*
+
+```python
+def _field_href(item: Any, model: Any) -> str
+```
+
+Ссылка поля визуала на строку столбца или меры.
+
+## `_filter_text()`
+
+*Сигнатура:*
+
+```python
+def _filter_text(item: Any) -> str
+```
+
+Вспомогательная функция «filter text». Принимает: `item`. Возвращает `str`. Вызывается из: `build_sections`. Структура: ветвлений: 1, строк: 5.
+
+## `_source_label()`
+
+*Сигнатура:*
+
+```python
+def _source_label(result: AnalysisResult, table_name: str) -> str
+```
+
+Вспомогательная функция «source label». Принимает: `result`, `table_name`. Возвращает `str`. Вызывает: `table`, `source_type_label`. Вызывается из: `build_sections`. Структура: ветвлений: 1, строк: 7.
+
+## `build_sections()`
+
+*Сигнатура:*
+
+```python
+def build_sections(result: AnalysisResult) -> List[Section]
+```
+
+Полный набор разделов документа.
+
+## `build_focus_sections()`
+
+*Сигнатура:*
+
+```python
+def build_focus_sections(result: AnalysisResult, focus: str) -> List[Section]
+```
+
+Разделы Lineage_Upstream/Downstream для выбранного фокуса.
+
+## `_rows_block()`
+
+*Сигнатура:*
+
+```python
+def _rows_block(rows: Sequence[Sequence[Any]]) -> List[Block]
+```
+
+Вспомогательная функция «rows block». Что делает: создаёт `Block`. Принимает: `rows`. Возвращает `List[Block]`. Вызывает: `add`. Вызывается из: `build_focus_sections`. Структура: циклов: 1, строк: 5.
+
+## `build_contents()`
+
+*Сигнатура:*
+
+```python
+def build_contents(sections: Sequence[Section]) -> Section
+```
+
+Раздел «Содержание отчета»: номер и имя раздела со ссылкой.
+
+## `build_document()`
+
+*Сигнатура:*
+
+```python
+def build_document(result: AnalysisResult, focus: str='') -> List[Section]
+```
+
+Документ целиком: содержание + разделы (+ линедж по фокусу).
+
+## Кто использует
+
+- [`core.export_excel`](export_excel.md)
+- [`core.export_html`](export_html.md)
+- [`gui.views.base`](../gui/views/base.md)
+- [`gui.views.docs`](../gui/views/docs.md)
+- [`tests.test_sample_integration`](../tests/test_sample_integration.md)

@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, Iterable, List, Optional
@@ -366,7 +367,7 @@ class PageDoc:
 
     @property
     def visibility(self) -> str:
-        return "Скрыт" if self.hidden else "Видим"
+        return "Нет" if self.hidden else "Да"
 
 
 @dataclass
@@ -489,3 +490,42 @@ def iter_measures(tables: Iterable[TableDoc]) -> Iterable[MeasureDoc]:
     for table in tables:
         for measure in table.measures:
             yield measure
+
+
+def _anchor_slug(value: Any) -> str:
+    """Безопасная часть якоря: буквы, цифры, «-» и «_»."""
+    text = re.sub(r"[^0-9A-Za-zА-Яа-яЁё_-]+", "-", str(value or "")).strip("-")
+    return text or "x"
+
+
+def page_anchor(page: "PageDoc") -> str:
+    """Якорь листа отчёта."""
+    return f"page-{_anchor_slug(page.page_id or page.name)}"
+
+
+_FIELD_ID = re.compile(r"^[AM]\d+$")
+
+
+def visual_anchor(page: "PageDoc", visual: "VisualDoc", index: int = 1) -> str:
+    """Якорь визуала: заголовок его группы в разделе «Визуальные элементы».
+
+    В ``Report/Layout`` поле ``id`` контейнера часто пустое, поэтому номер
+    визуала на листе входит в якорь — иначе все визуалы листа совпали бы.
+    """
+    label = _anchor_slug(visual.visual_id or visual.title or visual.visual_type)
+    return f"{page_anchor(page)}-vis-{index}-{label}"
+
+
+def grid_anchor(page: "PageDoc", visual: "VisualDoc", index: int = 1) -> str:
+    """Якорь визуала в структурной сетке листа («Структура»)."""
+    return f"grid-{visual_anchor(page, visual, index)}"
+
+
+def field_anchor(field_id: Any) -> str:
+    """Якорь строки столбца/меры по ID поля.
+
+    Из ``Report/Layout`` приходят и служебные значения (``field``), для них
+    ссылки нет: иначе в документе появляется битый переход.
+    """
+    text = str(field_id or "")
+    return f"#row-{text}" if _FIELD_ID.match(text) else ""

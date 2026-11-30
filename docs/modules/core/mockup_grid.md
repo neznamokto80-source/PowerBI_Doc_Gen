@@ -1,0 +1,93 @@
+# `core/mockup_grid.py`
+
+*Навигация:* [Техническая документация](../../TECHNICAL.md) · [core](index.md)
+
+**Модуль:** `core.mockup_grid`
+
+**Назначение:** Макет листа отчёта: структурная сетка блоков.
+
+## Описание
+
+Макет листа отчёта: структурная сетка блоков.
+
+Макет повторяет логику бумажного макета BO_API: полоса листа (зона), затем
+блоки визуалов и строки их полей. Каждая строка помечена видом — от вида
+зависит заливка в Excel и класс в HTML. Ячейка может нести ссылку: визуал
+ведёт к своей группе в разделе «Визуальные элементы», поле — к столбцу или
+мере документации.
+
+## Что использует
+
+**Стандартная библиотека:**
+
+- `from __future__ import annotations`
+- `from dataclasses import dataclass, field`
+- `from typing import List, Sequence`
+
+**Модули проекта:**
+
+- from [`core.schema`](schema.md) import PageDoc, VisualDoc, field_anchor, grid_anchor
+
+## Константы
+
+| Имя | Значение |
+| --- | --- |
+| `KIND_ZONE` | `'zone'` |
+| `KIND_SECTION` | `'section'` |
+| `KIND_HEADER` | `'header'` |
+| `KIND_ROW` | `'row'` |
+| `KIND_NOTE` | `'note'` |
+| `GRID_HEADERS` | `['№', 'Тип / Роль', 'Заголовок / Поле', 'Расположение', 'Роли']` |
+
+## Класс `GridRow`
+
+*Декораторы:* `@dataclass`
+
+Строка макета.
+
+## `_visual_roles()`
+
+*Сигнатура:*
+
+```python
+def _visual_roles(visual: VisualDoc) -> str
+```
+
+Вспомогательная функция «visual roles». Принимает: `visual`. Возвращает `str`. Вызывается из: `build_grid`. Структура: ветвлений: 1, строк: 3.
+
+## `_field_link()`
+
+*Сигнатура:*
+
+```python
+def _field_link(item) -> str
+```
+
+Ссылка поля визуала на строку столбца или меры.
+
+## `build_grid()`
+
+*Сигнатура:*
+
+```python
+def build_grid(page: PageDoc) -> List[GridRow]
+```
+
+Структурная сетка листа: зона → визуалы → поля → фильтры.
+
+## `grid_columns()`
+
+*Сигнатура:*
+
+```python
+def grid_columns(rows: Sequence[GridRow]) -> int
+```
+
+Максимальная ширина сетки.
+
+## Кто использует
+
+- [`core.export_excel`](export_excel.md)
+- [`core.export_html`](export_html.md)
+- [`gui.views.docs`](../gui/views/docs.md)
+- [`tests.test_mockup`](../tests/test_mockup.md)
