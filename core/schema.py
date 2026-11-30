@@ -1,0 +1,491 @@
+"""Единый контракт результата анализа Power BI.
+
+Извлекатели (``pbit_model``, ``pbit_report``, ``pbix_reader``) наполняют эти
+структуры, а экспортёры (Excel, HTML, GUI) читают только их. Поэтому форматы
+выгрузки не зависят от того, откуда пришли данные — из ``.pbit`` или ``.pbix``.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Dict, Iterable, List, Optional
+
+FILE_KIND_PBIT = "PBIT"
+FILE_KIND_PBIX = "PBIX"
+
+# Пустая ячейка документации: единый вид для Excel и HTML.
+EMPTY = "—"
+
+DATA_TYPE_LABELS = {
+    "int64": "Целое число",
+    "int32": "Целое число",
+    "double": "Десятичное число",
+    "decimal": "Десятичное число",
+    "string": "Текст",
+    "dateTime": "Дата/время",
+    "boolean": "Логическое",
+    "currency": "Валюта",
+    "binary": "Двоичные данные",
+    "variant": "Вариант",
+}
+
+COLUMN_TYPE_LABELS = {
+    "calculated": "Вычисляемый столбец",
+    "calculatedTableColumn": "Столбец вычисляемой таблицы",
+    "rowNumber": "Номер строки",
+    "data": "Данные",
+}
+
+
+def data_type_label(data_type: Any) -> str:
+    """Человеческая подпись типа данных модели."""
+    return DATA_TYPE_LABELS.get(str(data_type or ""), str(data_type or EMPTY))
+
+
+def value_type_label(data_type: Any, column_type: Any) -> str:
+    """«Тип значения»: вычисляемость важнее физического типа.
+
+    Для обычных столбцов (``type == "data"``) показывается тип данных: так
+    документация отвечает на вопрос «что за значение», а не «откуда взялось».
+    """
+    key = str(column_type or "")
+    if key in {"calculated", "calculatedTableColumn", "rowNumber"}:
+        return COLUMN_TYPE_LABELS[key]
+    return data_type_label(data_type)
+
+
+def text_or_dash(value: Any) -> str:
+    """Текст ячейки без пустых значений — с прочерком, как в эталоне."""
+    text = "" if value is None else str(value)
+    return text if text.strip() else EMPTY
+
+
+def as_multiline(value: Any) -> str:
+    """Выражение модели: список строк DAX/M склеивается переводами строк."""
+    if isinstance(value, (list, tuple)):
+        return "\n".join(str(item) for item in value)
+    return "" if value is None else str(value)
+
+
+@dataclass
+class PartitionDoc:
+    """Раздел таблицы (источник данных)."""
+
+    name: str = ""
+    source_type: str = ""
+    expression: str = ""
+    mode: str = ""
+
+
+@dataclass
+class ColumnDoc:
+    """Столбец таблицы."""
+
+    name: str
+    table: str = ""
+    description: str = ""
+    data_type: str = ""
+    column_type: str = ""
+    format_string: str = ""
+    sort_by: str = ""
+    summarize_by: str = ""
+    expression: str = ""
+    is_hidden: bool = False
+    column_id: str = ""
+    table_id: str = ""
+
+    @property
+    def qualified(self) -> str:
+        return f"{self.table}[{self.name}]"
+
+    @property
+    def is_calculated(self) -> bool:
+        return bool(self.expression.strip())
+
+    @property
+    def value_type(self) -> str:
+        return value_type_label(self.data_type, self.column_type)
+
+
+@dataclass
+class MeasureDoc:
+    """Мера модели: DAX-выражение и оформление."""
+
+    name: str
+    table: str = ""
+    expression: str = ""
+    format_string: str = ""
+    display_folder: str = ""
+    description: str = ""
+    is_hidden: bool = False
+    measure_id: str = ""
+    table_id: str = ""
+
+    @property
+    def dax(self) -> str:
+        """DAX в виде «Имя = выражение», как в окне Power BI."""
+        expression = self.expression.strip()
+        if not expression:
+            return self.name
+        return f"{self.name} =\n{expression}"
+
+
+@dataclass
+class TableDoc:
+    """Таблица модели."""
+
+    name: str
+    description: str = ""
+    is_hidden: bool = False
+    is_calculated: bool = False
+    columns: List[ColumnDoc] = field(default_factory=list)
+    measures: List[MeasureDoc] = field(default_factory=list)
+    partitions: List[PartitionDoc] = field(default_factory=list)
+    table_id: str = ""
+
+    @property
+    def source_type(self) -> str:
+        for partition in self.partitions:
+            if partition.source_type:
+                return partition.source_type
+        return ""
+
+    @property
+    def source_expression(self) -> str:
+        for partition in self.partitions:
+            if partition.expression:
+                return partition.expression
+        return ""
+
+
+@dataclass
+class RelationshipDoc:
+    """Связь между таблицами модели."""
+
+    name: str = ""
+    from_table: str = ""
+    from_column: str = ""
+    to_table: str = ""
+    to_column: str = ""
+    is_active: bool = True
+    cross_filter: str = ""
+    from_cardinality: str = ""
+    to_cardinality: str = ""
+
+    @property
+    def from_ref(self) -> str:
+        return f"{self.from_table}[{self.from_column}]"
+
+    @property
+    def to_ref(self) -> str:
+        return f"{self.to_table}[{self.to_column}]"
+
+    @property
+    def state(self) -> str:
+        return "Активна" if self.is_active else "Не активна"
+
+
+@dataclass
+class ExpressionDoc:
+    """Общее выражение модели: запрос Power Query или M-параметр."""
+
+    name: str
+    expression: str = ""
+    description: str = ""
+    kind: str = "m"
+    is_parameter: bool = False
+    param_type: str = ""
+    default_value: str = ""
+
+
+@dataclass
+class TablePermissionDoc:
+    """Правило RLS для таблицы."""
+
+    table: str = ""
+    filter: str = ""
+
+
+@dataclass
+class RoleDoc:
+    """Роль безопасности модели (RLS/OLS)."""
+
+    name: str
+    model_permission: str = ""
+    table_permissions: List[TablePermissionDoc] = field(default_factory=list)
+    column_permissions: List[str] = field(default_factory=list)
+
+
+@dataclass
+class StorageStatDoc:
+    """Статистика хранения столбца (только для PBIX)."""
+
+    table: str = ""
+    column: str = ""
+    cardinality: int = 0
+    data_size: int = 0
+    dictionary: int = 0
+    hash_index: int = 0
+
+
+@dataclass
+class ModelDoc:
+    """Слой модели данных."""
+
+    name: str = ""
+    compatibility_level: Any = ""
+    culture: str = ""
+    tables: List[TableDoc] = field(default_factory=list)
+    relationships: List[RelationshipDoc] = field(default_factory=list)
+    expressions: List[ExpressionDoc] = field(default_factory=list)
+    roles: List[RoleDoc] = field(default_factory=list)
+    storage: List[StorageStatDoc] = field(default_factory=list)
+
+    # ------------------------------------------------------------------ #
+    #  Поиск объектов
+    # ------------------------------------------------------------------ #
+
+    def table(self, name: str) -> Optional[TableDoc]:
+        for table in self.tables:
+            if table.name == name:
+                return table
+        return None
+
+    def column(self, table: str, name: str) -> Optional[ColumnDoc]:
+        found = self.table(table)
+        if found is None:
+            return None
+        for column in found.columns:
+            if column.name == name:
+                return column
+        return None
+
+    def measure(self, name: str) -> Optional[MeasureDoc]:
+        for table in self.tables:
+            for measure in table.measures:
+                if measure.name == name:
+                    return measure
+        return None
+
+    @property
+    def all_columns(self) -> List[ColumnDoc]:
+        return [column for table in self.tables for column in table.columns]
+
+    @property
+    def all_measures(self) -> List[MeasureDoc]:
+        return [measure for table in self.tables for measure in table.measures]
+
+    @property
+    def parameters(self) -> List[ExpressionDoc]:
+        return [item for item in self.expressions if item.is_parameter]
+
+    @property
+    def power_queries(self) -> List[ExpressionDoc]:
+        return [item for item in self.expressions if not item.is_parameter]
+
+
+@dataclass
+class VisualFieldDoc:
+    """Поле визуала в конкретной роли."""
+
+    role: str = ""
+    order: int = 0
+    query_ref: str = ""
+    display_name: str = ""
+    table: str = ""
+    field: str = ""
+    table_id: str = ""
+    field_id: str = ""
+
+
+@dataclass
+class VisualFilterDoc:
+    """Фильтр визуала."""
+
+    entity: str = ""
+    property_name: str = ""
+    expression: str = ""
+    raw: str = ""
+
+
+@dataclass
+class VisualDoc:
+    """Визуальный элемент листа отчёта."""
+
+    visual_id: str = ""
+    visual_type: str = ""
+    title: str = ""
+    x: float = 0.0
+    y: float = 0.0
+    width: float = 0.0
+    height: float = 0.0
+    z: int = 0
+    page: str = ""
+    fields: List[VisualFieldDoc] = field(default_factory=list)
+    filters: List[VisualFilterDoc] = field(default_factory=list)
+
+    @property
+    def placement(self) -> str:
+        return (f"x:{self.x:g} y:{self.y:g} "
+                f"w:{self.width:g} h:{self.height:g}")
+
+    @property
+    def roles(self) -> List[str]:
+        seen: List[str] = []
+        for item in self.fields:
+            if item.role and item.role not in seen:
+                seen.append(item.role)
+        return seen
+
+    def fields_of(self, role: str) -> List[VisualFieldDoc]:
+        return [item for item in self.fields if item.role == role]
+
+
+@dataclass
+class PageDoc:
+    """Лист отчёта."""
+
+    page_id: str = ""
+    display_name: str = ""
+    internal_name: str = ""
+    ordinal: int = 0
+    width: float = 0.0
+    height: float = 0.0
+    hidden: bool = False
+    visuals: List[VisualDoc] = field(default_factory=list)
+
+    @property
+    def name(self) -> str:
+        return self.display_name or self.internal_name or self.page_id
+
+    @property
+    def size(self) -> str:
+        width = f"{self.width:g}" if self.width else "0"
+        height = f"{self.height:g}" if self.height else "0"
+        return f"{width} x {height}"
+
+    @property
+    def visibility(self) -> str:
+        return "Скрыт" if self.hidden else "Видим"
+
+
+@dataclass
+class ConditionalFormatDoc:
+    """Условное форматирование визуала."""
+
+    page: str = ""
+    visual_id: str = ""
+    field: str = ""
+    element: str = ""
+    rule: str = ""
+    color: str = ""
+
+
+@dataclass
+class ReportDoc:
+    """Слой отчёта (есть только у .pbit)."""
+
+    pages: List[PageDoc] = field(default_factory=list)
+    conditional_formats: List[ConditionalFormatDoc] = field(default_factory=list)
+    has_report_layer: bool = True
+    absent_reason: str = ""
+
+    @property
+    def visuals(self) -> List[VisualDoc]:
+        return [visual for page in self.pages for visual in page.visuals]
+
+    def page(self, name: str) -> Optional[PageDoc]:
+        for page in self.pages:
+            if page.name == name or page.page_id == name:
+                return page
+        return None
+
+
+@dataclass
+class AnalysisResult:
+    """Всё, что нужно экспортёрам: модель, отчёт, lineage, предупреждения."""
+
+    source_path: str = ""
+    file_kind: str = FILE_KIND_PBIT
+    generated_at: str = ""
+    model: ModelDoc = field(default_factory=ModelDoc)
+    report: ReportDoc = field(default_factory=ReportDoc)
+    lineage: Any = None
+    warnings: List[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if not self.generated_at:
+            self.generated_at = datetime.now().strftime("%d.%m.%Y %H:%M")
+
+    @property
+    def file_name(self) -> str:
+        import os
+
+        return os.path.basename(self.source_path)
+
+    @property
+    def stem(self) -> str:
+        import os
+
+        name = os.path.basename(self.source_path)
+        return os.path.splitext(name)[0]
+
+    @property
+    def title(self) -> str:
+        return f"Документация по отчёту {self.stem or 'Power BI'}"
+
+    def counters(self) -> Dict[str, int]:
+        model = self.model
+        return {
+            "tables": len(model.tables),
+            "columns": len(model.all_columns),
+            "measures": len(model.all_measures),
+            "relationships": len(model.relationships),
+            "sources": len(model.expressions),
+            "parameters": len(model.parameters),
+            "roles": len(model.roles),
+            "pages": len(self.report.pages),
+            "visuals": len(self.report.visuals),
+            "conditional_formats": len(self.report.conditional_formats),
+        }
+
+    def statistics_rows(self) -> List[tuple]:
+        """Пара «параметр — значение» для раздела «Статистика»."""
+        counters = self.counters()
+        rows: List[tuple] = [
+            ("Файл", self.file_name),
+            ("Тип файла", self.file_kind),
+            ("Дата формирования", self.generated_at),
+            ("Уровень совместимости", text_or_dash(self.model.compatibility_level)),
+            ("Культура модели", text_or_dash(self.model.culture)),
+            ("Всего таблиц", counters["tables"]),
+            ("Всего столбцов", counters["columns"]),
+            ("Всего мер", counters["measures"]),
+            ("Всего связей", counters["relationships"]),
+            ("Источников (M)", counters["sources"]),
+            ("Параметров M", counters["parameters"]),
+            ("Ролей безопасности", counters["roles"]),
+        ]
+        if self.report.has_report_layer:
+            rows.extend([
+                ("Всего листов", counters["pages"]),
+                ("Всего визуалов", counters["visuals"]),
+                ("Правил условного форматирования", counters["conditional_formats"]),
+            ])
+        else:
+            rows.append(("Слой отчёта", "Недоступен в PBIX: только модель данных"))
+        return rows
+
+
+def iter_columns(tables: Iterable[TableDoc]) -> Iterable[ColumnDoc]:
+    """Плоский перебор столбцов по таблицам."""
+    for table in tables:
+        for column in table.columns:
+            yield column
+
+
+def iter_measures(tables: Iterable[TableDoc]) -> Iterable[MeasureDoc]:
+    """Плоский перебор мер по таблицам."""
+    for table in tables:
+        for measure in table.measures:
+            yield measure

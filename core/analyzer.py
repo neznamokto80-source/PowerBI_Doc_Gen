@@ -1,0 +1,219 @@
+"""Фасад анализа: определить формат файла, разобрать его и присвоить ID.
+
+ID-схема совпадает с принятой в документации:
+``s1`` — таблица, ``A101`` — столбец (номер таблицы + номер столбца),
+``M1`` — мера. Эти ID связывают разделы документа между собой.
+"""
+from __future__ import annotations
+
+import os
+import time
+import zipfile
+from typing import Callable, List, Optional
+
+from core import pbit_model, pbit_report
+from core.lineage import build_lineage
+from core.pbit_reader import MODEL_PART, PbitReadError, normalize_name, read_package
+from core.pbix_reader import PbixReadError, pbix_absent_report_reason, read_pbix
+from core.schema import (
+    AnalysisResult,
+    FILE_KIND_PBIT,
+    FILE_KIND_PBIX,
+    ModelDoc,
+    ReportDoc,
+)
+
+ProgressCallback = Callable[[str], None]
+
+
+class AnalysisError(Exception):
+    """Ошибка анализа файла (показывается пользователю как есть)."""
+
+
+def _notify(progress: Optional[ProgressCallback], message: str) -> None:
+    if progress is not None:
+        progress(message)
+
+
+def detect_file_kind(path: str) -> str:
+    """Определить формат: расширение, затем содержимое ZIP."""
+    extension = os.path.splitext(path)[1].lower()
+    if extension == ".pbit":
+        return FILE_KIND_PBIT
+    if extension == ".pbix":
+        return FILE_KIND_PBIX
+
+    try:
+        with zipfile.ZipFile(path) as archive:
+            names = {normalize_name(name) for name in archive.namelist()}
+    except (OSError, zipfile.BadZipFile):
+        raise AnalysisError(
+            f"«{os.path.basename(path)}» — не файл Power BI: ожидается .pbit или .pbix."
+        )
+    if MODEL_PART in names:
+        return FILE_KIND_PBIT
+    raise AnalysisError(
+        "Файл похож на архив, но это не шаблон .pbit и не модель .pbix."
+    )
+
+
+def assign_ids(model: ModelDoc) -> None:
+    """Присвоить сквозные ID таблицам, столбцам и мерам."""
+    for table_index, table in enumerate(model.tables, start=1):
+        table.table_id = f"s{table_index}"
+        for column_index, column in enumerate(table.columns, start=1):
+            column.table_id = table.table_id
+            column.column_id = f"A{table_index}{column_index:02d}"
+    for measure_index, measure in enumerate(model.all_measures, start=1):
+        measure.measure_id = f"M{measure_index}"
+        table = model.table(measure.table)
+        measure.table_id = table.table_id if table is not None else ""
+
+
+def _split_ref(text: str) -> str:
+    """Убрать префикс ``measure:`` и кавычки ссылки."""
+    value = (text or "").strip()
+    if value.lower().startswith("measure:"):
+        value = value[len("measure:"):].strip()
+    return value.strip("'")
+
+
+def _resolve_field(model: ModelDoc, query_ref: str):
+    """Найти объект модели по queryRef визуала.
+
+    Формат ссылок в Layout неоднозначен: ``Таблица.!Мера``, ``Таблица.Мера``,
+    ``measure: Таблица.Мера``, а в именах бывают точки. Поэтому сначала
+    пробуем известные имена таблиц, затем — разделение по последней точке.
+    """
+    text = _split_ref(query_ref)
+    if not text:
+        return None
+    lowered = text.casefold()
+
+    candidates = []
+    for table in model.tables:
+        prefix = table.name.casefold() + "."
+        if lowered.startswith(prefix):
+            candidates.append((table, text[len(prefix):]))
+    if "." in text:
+        table_name, field = text.rsplit(".", 1)
+        table = model.table(_split_ref(table_name))
+        candidates.append((table, field))
+    candidates.append((None, text))
+
+    for table, field in candidates:
+        name = _split_ref(field)
+        if name.startswith("!"):
+            name = name[1:]
+        if not name:
+            continue
+        folded = name.casefold()
+        if table is not None:
+            for measure in table.measures:
+                if measure.name.casefold() == folded:
+                    return table, measure.name, measure.measure_id, measure.table_id
+            for column in table.columns:
+                if column.name.casefold() == folded:
+                    return table, column.name, column.column_id, column.table_id
+        for measure in model.all_measures:
+            if measure.name.casefold() == folded:
+                owner = model.table(measure.table)
+                return owner, measure.name, measure.measure_id, measure.table_id
+        for column in model.all_columns:
+            if column.name.casefold() == folded and (table is None or column.table == table.name):
+                return model.table(column.table), column.name, column.column_id, column.table_id
+    return None
+
+
+def _enrich_visual_fields(result: AnalysisResult, warnings: List[str]) -> None:
+    """Проставить полям визуалов ID таблиц/мер и столбцов."""
+    model = result.model
+
+    for page in result.report.pages:
+        for visual in page.visuals:
+            for item in visual.fields:
+                resolved = _resolve_field(model, item.query_ref)
+                if resolved is None:
+                    if item.query_ref:
+                        warnings.append(
+                            f"Поле «{item.query_ref}» не найдено в модели "
+                            f"(лист «{page.name}»).")
+                    continue
+                table, name, field_id, table_id = resolved
+                item.table = table.name if table is not None else item.table
+                item.field = name
+                item.display_name = name
+                item.field_id = field_id
+                item.table_id = table_id
+
+
+def analyze(path: str, progress: Optional[ProgressCallback] = None,
+            on_disk: bool = False) -> AnalysisResult:
+    """Разобрать файл Power BI и вернуть готовый результат анализа."""
+    if not path or not os.path.isfile(path):
+        raise AnalysisError(f"Файл не найден: {path}")
+
+    started = time.perf_counter()
+    kind = detect_file_kind(path)
+    warnings: List[str] = []
+
+    if kind == FILE_KIND_PBIT:
+        _notify(progress, "Чтение пакета .pbit…")
+        try:
+            package = read_package(path)
+        except PbitReadError as error:
+            raise AnalysisError(str(error)) from error
+
+        _notify(progress, "Разбор модели данных…")
+        model = pbit_model.parse_model(package.model_schema)
+        if not model.tables:
+            warnings.append("В файле нет таблиц модели — разделы модели будут пустыми.")
+
+        _notify(progress, "Разбор слоя отчёта…")
+        report = pbit_report.parse_report(package.layout)
+        if not package.layout:
+            report.has_report_layer = False
+            report.absent_reason = "В пакете нет части Report/Layout."
+            warnings.append(report.absent_reason)
+    else:
+        _notify(progress, "Чтение модели .pbix (pbixray)…")
+        try:
+            model = read_pbix(path, on_disk=on_disk)
+        except PbixReadError as error:
+            raise AnalysisError(str(error)) from error
+        report = ReportDoc(
+            has_report_layer=False,
+            absent_reason=pbix_absent_report_reason(),
+        )
+        if not model.tables:
+            warnings.append("Модель пуста или не содержит таблиц.")
+
+    result = AnalysisResult(
+        source_path=path,
+        file_kind=kind,
+        model=model,
+        report=report,
+        warnings=warnings,
+    )
+
+    _notify(progress, "Присвоение ID…")
+    assign_ids(model)
+
+    _notify(progress, "Проверка полей визуалов…")
+    _enrich_visual_fields(result, warnings)
+
+    _notify(progress, "Построение lineage…")
+    result.lineage = build_lineage(result)
+
+    elapsed = time.perf_counter() - started
+    _notify(progress, f"Готово за {elapsed:.2f} с")
+    return result
+
+
+def focus_label(result: AnalysisResult, focus: str) -> str:
+    """Подпись фокуса lineage для заголовков документа."""
+    graph = result.lineage
+    if graph is None or not focus:
+        return ""
+    node_id = graph.find_id(focus)
+    return graph.describe(node_id) if node_id else ""

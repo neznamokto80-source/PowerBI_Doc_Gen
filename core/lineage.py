@@ -1,0 +1,385 @@
+"""Граф зависимостей документации: источники, таблицы, столбцы, меры, визуалы.
+
+Граф строится по уже разобранной модели и отчёту, поэтому одинаково работает
+для ``.pbit`` и ``.pbix`` (у последнего просто нет визуалов).
+"""
+from __future__ import annotations
+
+import re
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from core.schema import AnalysisResult, ColumnDoc, MeasureDoc, ModelDoc
+
+TYPE_SOURCE = "Источник"
+TYPE_TABLE = "Таблица"
+TYPE_COLUMN = "Столбец"
+TYPE_MEASURE = "Мера"
+TYPE_VISUAL = "Визуал"
+TYPE_RELATION = "Связь"
+
+# Словарь связей совпадает с принятым в документации: объект влияет на
+# зависимый от него ("Зависит от") либо попадает в визуал ("Используется в").
+RELATION_SUPPLY = "Подача данных"
+RELATION_CONTAINS = "Содержит"
+RELATION_USES = "Зависит от"
+RELATION_SHOWS = "Используется в"
+RELATION_LINK = "Связь"
+RELATION_DERIVES = "Зависит от"
+# Контекст рёбер, которые приходят из DAX вычисляемой таблицы.
+CALCULATED_CONTEXT = "Вычисляемая таблица"
+
+_COLUMN_QUOTED = re.compile(r"'([^']+)'\s*\[([^\]]+)\]")
+_COLUMN_BARE = re.compile(r"(?<![\w\]\['])([A-Za-zА-Яа-я_][\w.]*)\s*\[([^\]]+)\]")
+_MEASURE_REF = re.compile(r"\[([^\]]+)\]")
+_TABLE_QUOTED = re.compile(r"'([^']+)'")
+_TABLE_BARE = re.compile(r"(?<![\w\].])([A-Za-zА-Яа-я_][\w]*)\s*(?=[\[(])")
+
+
+@dataclass
+class LineageNode:
+    """Узел графа."""
+
+    node_id: str
+    node_type: str
+    name: str
+
+
+@dataclass
+class LineageEdge:
+    """Ребро графа: источник → приёмник."""
+
+    source_id: str
+    source_type: str
+    source_name: str
+    target_id: str
+    target_type: str
+    target_name: str
+    relation: str
+    context: str = ""
+
+    def row(self) -> Tuple[str, ...]:
+        return (self.source_type, self.source_id, self.source_name,
+                self.target_type, self.target_id, self.target_name,
+                self.relation, self.context or "—")
+
+
+@dataclass
+class LineageGraph:
+    """Направленный граф зависимостей документации."""
+
+    nodes: Dict[str, LineageNode] = field(default_factory=dict)
+    edges: List[LineageEdge] = field(default_factory=list)
+
+    def add_node(self, node_id: str, node_type: str, name: str) -> str:
+        if node_id and node_id not in self.nodes:
+            self.nodes[node_id] = LineageNode(node_id, node_type, name)
+        return node_id
+
+    def add_edge(self, source_id: str, target_id: str, relation: str,
+                 context: str = "") -> None:
+        source = self.nodes.get(source_id)
+        target = self.nodes.get(target_id)
+        if source is None or target is None or source_id == target_id:
+            return
+        if any(edge.source_id == source_id and edge.target_id == target_id
+               and edge.relation == relation and edge.context == context
+               for edge in self.edges):
+            return
+        self.edges.append(LineageEdge(
+            source_id=source.node_id,
+            source_type=source.node_type,
+            source_name=source.name,
+            target_id=target.node_id,
+            target_type=target.node_type,
+            target_name=target.name,
+            relation=relation,
+            context=context,
+        ))
+
+    # ------------------------------------------------------------------ #
+    #  Обход графа
+    # ------------------------------------------------------------------ #
+
+    def _neighbours(self, node_id: str, forward: bool) -> List[LineageEdge]:
+        if forward:
+            return [edge for edge in self.edges if edge.source_id == node_id]
+        return [edge for edge in self.edges if edge.target_id == node_id]
+
+    def _walk(self, node_id: str, forward: bool) -> List[LineageEdge]:
+        visited: Set[str] = {node_id}
+        collected: List[LineageEdge] = []
+        queue = deque([node_id])
+        while queue:
+            current = queue.popleft()
+            for edge in self._neighbours(current, forward):
+                if edge.relation in (RELATION_CONTAINS, RELATION_SUPPLY) and current != node_id:
+                    continue
+                collected.append(edge)
+                neighbour = edge.target_id if forward else edge.source_id
+                if neighbour not in visited:
+                    visited.add(neighbour)
+                    queue.append(neighbour)
+        return collected
+
+    def upstream(self, node_id: str) -> List[LineageEdge]:
+        """Что влияет на объект."""
+        return self._walk(node_id, forward=False)
+
+    def downstream(self, node_id: str) -> List[LineageEdge]:
+        """На что влияет объект."""
+        return self._walk(node_id, forward=True)
+
+    def rows(self, focus: Optional[str] = None,
+             direction: str = "both") -> List[Tuple[str, ...]]:
+        """Строки для листа «Линейдж» (без фокуса — все рёбра)."""
+        if not focus:
+            return [edge.row() for edge in self.edges]
+        if direction == "up":
+            edges = self.upstream(focus)
+        elif direction == "down":
+            edges = self.downstream(focus)
+        else:
+            edges = self.upstream(focus) + self.downstream(focus)
+        return [self._focus_row(focus, edge) for edge in edges]
+
+    def _focus_row(self, focus: str, edge: LineageEdge) -> Tuple[str, ...]:
+        node = self.nodes.get(focus)
+        node_type = node.node_type if node else ""
+        node_name = node.name if node else focus
+        return (focus, node_type, node_name) + edge.row()
+
+    def focus_options(self) -> List[Tuple[str, str, str]]:
+        """Пункты для «Фокус для lineage»: (id, тип, имя)."""
+        order = {TYPE_TABLE: 0, TYPE_COLUMN: 1, TYPE_MEASURE: 2, TYPE_VISUAL: 3}
+        items = [(node.node_id, node.node_type, node.name)
+                 for node in self.nodes.values()
+                 if node.node_type in order]
+        items.sort(key=lambda item: (order.get(item[1], 9), item[2].casefold()))
+        return items
+
+    def describe(self, node_id: str) -> str:
+        node = self.nodes.get(node_id)
+        if node is None:
+            return ""
+        return f"{node.node_type} | {node.node_id} | {node.name}"
+
+    def find_id(self, text: str) -> Optional[str]:
+        """ID узла по ID или по имени (для фокуса lineage)."""
+        text = (text or "").strip()
+        if not text:
+            return None
+        if text in self.nodes:
+            return text
+        lowered = text.casefold()
+        for node in self.nodes.values():
+            if node.name.casefold() == lowered:
+                return node.node_id
+        return None
+
+
+def dax_references(expression: str, model: ModelDoc,
+                   owner_measure: str = "") -> Tuple[List[str], List[str], List[str]]:
+    """Ссылки DAX: (меры, "таблица[столбец]", таблицы)."""
+    text = expression or ""
+    # Power BI нечувствителен к регистру в именах: '_ПланСчетов'[Код] и столбец
+    # «код» — один и тот же объект, поэтому сравнение — по casefold.
+    measure_names = {measure.name.casefold() for measure in model.all_measures}
+    table_names = {table.name.casefold() for table in model.tables}
+
+    columns: List[str] = []
+    tables: List[str] = []
+    consumed: List[Tuple[int, int]] = []
+
+    for match in _COLUMN_QUOTED.finditer(text):
+        table, column = match.group(1), match.group(2)
+        reference = f"{table}[{column}]"
+        if reference not in columns:
+            columns.append(reference)
+        # Таблица из ссылки 'Т'[К] — тоже зависимость.
+        if table.casefold() in table_names and table not in tables:
+            tables.append(table)
+        consumed.append(match.span())
+
+    for match in _COLUMN_BARE.finditer(text):
+        if any(start <= match.start() < end for start, end in consumed):
+            continue
+        table, column = match.group(1), match.group(2)
+        if table.casefold() not in table_names:
+            continue
+        reference = f"{table}[{column}]"
+        if reference not in columns:
+            columns.append(reference)
+        if table not in tables:
+            tables.append(table)
+        consumed.append(match.span())
+
+    remaining = list(text)
+    for start, end in consumed:
+        for index in range(start, min(end, len(remaining))):
+            remaining[index] = " "
+
+    # Столбцы по имени: нужно для ссылок вида ``[Сумма]``, где таблица не указана.
+    column_by_name: Dict[str, List[ColumnDoc]] = {}
+    for column in model.all_columns:
+        column_by_name.setdefault(column.name.casefold(), []).append(column)
+
+    measures: List[str] = []
+    for match in _MEASURE_REF.finditer("".join(remaining)):
+        name = match.group(1)
+        if (name.casefold() in measure_names
+                and name.casefold() != owner_measure.casefold()
+                and name not in measures):
+            measures.append(name)
+            continue
+        # Не мера — столбец с таким именем, если он однозначен: одноимённые
+        # столбцы нескольких таблиц без квалификатора не дают надёжной связи.
+        candidates = column_by_name.get(name.casefold(), [])
+        if len(candidates) != 1:
+            continue
+        candidate = candidates[0]
+        reference = f"{candidate.table}[{candidate.name}]"
+        if reference not in columns:
+            columns.append(reference)
+
+    for name in _TABLE_QUOTED.findall(text):
+        if name.casefold() in table_names and name not in tables:
+            tables.append(name)
+    for name in _TABLE_BARE.findall("".join(remaining)):
+        if name.casefold() in table_names and name not in tables:
+            tables.append(name)
+    return measures, columns, tables
+
+
+def _column_index(model: ModelDoc) -> Dict[str, ColumnDoc]:
+    return {f"{column.table}[{column.name}]".casefold(): column
+            for column in model.all_columns}
+
+
+def _measure_index(model: ModelDoc) -> Dict[str, MeasureDoc]:
+    return {measure.name.casefold(): measure for measure in model.all_measures}
+
+
+def _table_index(model: ModelDoc) -> Dict[str, Any]:
+    return {table.name.casefold(): table for table in model.tables}
+
+
+def build_lineage(result: AnalysisResult) -> LineageGraph:
+    """Построить граф зависимостей по результату анализа."""
+    graph = LineageGraph()
+    model = result.model
+    columns = _column_index(model)
+    measures = _measure_index(model)
+    tables = _table_index(model)
+
+    # Узлы и структурные рёбра — отдельным проходом: ссылки в DAX могут
+    # указывать на таблицы, объявленные в модели позже.
+    for table in model.tables:
+        table_node = graph.add_node(table.table_id, TYPE_TABLE, table.name)
+        for index, partition in enumerate(table.partitions, start=1):
+            source_id = graph.add_node(
+                f"SRC:{table.table_id}:{index}", TYPE_SOURCE,
+                partition.source_type or "Источник")
+            graph.add_edge(source_id, table_node, RELATION_SUPPLY)
+
+        for column in table.columns:
+            column_node = graph.add_node(column.column_id, TYPE_COLUMN, column.name)
+            graph.add_edge(table_node, column_node, RELATION_CONTAINS)
+
+        for measure in table.measures:
+            measure_node = graph.add_node(measure.measure_id, TYPE_MEASURE, measure.name)
+            graph.add_edge(table_node, measure_node, RELATION_CONTAINS)
+
+    # Зависимости по DAX: вычисляемые таблицы, вычисляемые столбцы и меры.
+    for table in model.tables:
+        for partition in table.partitions:
+            if partition.source_type != "calculated":
+                continue
+            if not partition.expression.strip():
+                continue
+            ref_measures, ref_columns, ref_tables = dax_references(
+                partition.expression, model)
+            for reference in ref_columns:
+                source = columns.get(reference.casefold())
+                if source is not None and source.table != table.name:
+                    graph.add_edge(source.column_id, table.table_id,
+                                   RELATION_DERIVES, CALCULATED_CONTEXT)
+            for name in ref_measures:
+                source = measures.get(name.casefold())
+                if source is not None:
+                    graph.add_edge(source.measure_id, table.table_id,
+                                   RELATION_DERIVES, CALCULATED_CONTEXT)
+            for name in ref_tables:
+                source = tables.get(name.casefold())
+                if source is not None and source.table_id != table.table_id:
+                    graph.add_edge(source.table_id, table.table_id,
+                                   RELATION_DERIVES, CALCULATED_CONTEXT)
+
+        for column in table.columns:
+            if not column.expression:
+                continue
+            ref_measures, ref_columns, ref_tables = dax_references(
+                column.expression, model)
+            for reference in ref_columns:
+                source = columns.get(reference.casefold())
+                if source is not None and source.column_id != column.column_id:
+                    graph.add_edge(source.column_id, column.column_id, RELATION_DERIVES)
+            for name in ref_measures:
+                source = measures.get(name.casefold())
+                if source is not None:
+                    graph.add_edge(source.measure_id, column.column_id, RELATION_DERIVES)
+            for name in ref_tables:
+                source = tables.get(name.casefold())
+                if source is not None and source.table_id != table.table_id:
+                    graph.add_edge(source.table_id, column.column_id, RELATION_DERIVES)
+
+        for measure in table.measures:
+            ref_measures, ref_columns, ref_tables = dax_references(
+                measure.expression, model, owner_measure=measure.name)
+            for reference in ref_columns:
+                source = columns.get(reference.casefold())
+                if source is not None:
+                    graph.add_edge(source.column_id, measure.measure_id, RELATION_USES)
+            for name in ref_measures:
+                source = measures.get(name.casefold())
+                if source is not None:
+                    graph.add_edge(source.measure_id, measure.measure_id,
+                                   RELATION_USES)
+            for name in ref_tables:
+                source = tables.get(name.casefold())
+                if source is not None:
+                    graph.add_edge(source.table_id, measure.measure_id,
+                                   RELATION_USES)
+
+    for relation in model.relationships:
+        source = columns.get(relation.from_ref.casefold())
+        target = columns.get(relation.to_ref.casefold())
+        if source is not None and target is not None:
+            graph.add_edge(source.column_id, target.column_id, RELATION_LINK,
+                           relation.state)
+
+    for page in result.report.pages:
+        for visual in page.visuals:
+            visual_id = graph.add_node(
+                f"VIS:{page.name}:{visual.visual_id}", TYPE_VISUAL,
+                visual.title or visual.visual_type)
+            for item in visual.fields:
+                target_id = ""
+                if item.table and item.field:
+                    reference = f"{item.table}[{item.field}]"
+                    column = columns.get(reference.casefold())
+                    if column is not None:
+                        target_id = column.column_id
+                if not target_id and item.field.casefold() in measures:
+                    target_id = measures[item.field.casefold()].measure_id
+                if target_id:
+                    graph.add_edge(target_id, visual_id, RELATION_SHOWS,
+                                   f"{page.name} · {item.role}")
+    return graph
+
+
+def lineage_section_rows(graph: LineageGraph, focus: Optional[str] = None,
+                         direction: str = "both") -> List[Tuple[str, ...]]:
+    """Строки раздела «Линейдж» с учётом фокуса."""
+    return graph.rows(focus, direction)

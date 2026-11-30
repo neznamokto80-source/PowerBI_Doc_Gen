@@ -1,0 +1,82 @@
+from core.pbit_report import _ast_text, parse_report
+from tests.conftest import layout
+
+
+def test_pages_and_sizes():
+    report = parse_report(layout())
+    assert report.has_report_layer
+    assert len(report.pages) == 1
+    page = report.pages[0]
+    assert page.name == "Основная"
+    assert page.page_id == "ReportSection1"
+    assert page.size == "1280 x 720"
+    assert page.visibility == "Видим"
+    assert len(page.visuals) == 2
+
+
+def test_visual_type_title_and_placement():
+    report = parse_report(layout())
+    chart = report.pages[0].visuals[0]
+    assert chart.visual_type == "columnChart"
+    assert chart.title == "Продажи по датам"
+    assert chart.placement == "x:10 y:10 w:600 h:300"
+
+
+def test_visual_fields_roles():
+    report = parse_report(layout())
+    chart = report.pages[0].visuals[0]
+    assert [item.role for item in chart.fields] == ["Category", "Y"]
+    assert chart.fields[1].field == "Итог"
+    assert chart.fields[0].table == "Календарь"
+
+
+def test_filters_summary():
+    report = parse_report(layout())
+    chart = report.pages[0].visuals[0]
+    assert len(chart.filters) == 1
+    visual_filter = chart.filters[0]
+    assert visual_filter.entity == "Календарь"
+    assert visual_filter.property_name == "Дата"
+    assert visual_filter.expression == "Дата IN (1, 2)"
+
+
+def test_conditional_formatting():
+    report = parse_report(layout())
+    assert len(report.conditional_formats) == 1
+    item = report.conditional_formats[0]
+    assert item.visual_id == "v2"
+    assert item.element == "Значение (фон)"
+    assert item.color == "#e7bdb1"
+    assert "Маржа %" in item.rule
+    assert "<" in item.rule
+
+
+def test_conditional_current_layout_shape():
+    """Актуальный Layout: правило в Condition, цвет в Value."""
+    from core.pbit_report import _condition_cases
+
+    cases = _condition_cases({"Cases": [
+        {"Condition": {"Comparison": {"ComparisonKind": 3,
+                                       "Left": {"Measure": {"Property": "X"}},
+                                       "Right": {"Literal": {"Value": "0"}}}},
+         "Value": {"Literal": {"Value": "'#e7bdb1'"}}},
+        {"Condition": {"Comparison": {"ComparisonKind": 1,
+                                       "Left": {"Measure": {"Property": "X"}},
+                                       "Right": {"Literal": {"Value": "1"}}}},
+         "Value": {"Literal": {"Value": "'#99c5b9'"}}},
+    ]})
+    assert len(cases) == 2
+    assert cases[0] == ("X < 0", "#e7bdb1")
+    assert cases[1] == ("X > 1", "#99c5b9")
+
+
+def test_empty_layout():
+    report = parse_report({})
+    assert not report.has_report_layer
+    assert report.pages == []
+
+
+def test_ast_text_operators():
+    node = {"Comparison": {"ComparisonKind": 5, "Left": {"Column": {"Property": "A"}},
+                           "Right": {"Literal": {"Value": "1"}}}}
+    assert _ast_text(node) == "A <> 1"

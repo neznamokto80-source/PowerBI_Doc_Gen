@@ -1,0 +1,144 @@
+from core.analyzer import assign_ids
+from core.lineage import (
+    CALCULATED_CONTEXT,
+    RELATION_CONTAINS,
+    RELATION_DERIVES,
+    RELATION_USES,
+    TYPE_TABLE,
+    build_lineage,
+)
+from core.schema import (
+    AnalysisResult,
+    ColumnDoc,
+    ModelDoc,
+    PartitionDoc,
+    TableDoc,
+)
+
+
+def test_nodes_and_ids(sample_result):
+    graph = sample_result.lineage
+    assert graph.nodes["s1"].node_type == TYPE_TABLE
+    assert graph.nodes["s1"].name == "Продажи"
+    assert graph.nodes["A101"].name == "Дата"
+    assert graph.nodes["M1"].name == "Итог"
+
+
+def test_source_supply_edges(sample_result):
+    graph = sample_result.lineage
+    assert any(edge.relation == "Подача данных" for edge in graph.edges)
+    assert any(edge.relation == RELATION_CONTAINS and edge.target_id == "A102"
+               for edge in graph.edges)
+
+
+def test_calculated_column_dependency(sample_result):
+    graph = sample_result.lineage
+    upstream = {edge.source_id for edge in graph.upstream("A103")}
+    assert "A102" in upstream
+
+
+def test_measure_dependencies(sample_result):
+    graph = sample_result.lineage
+    upstream = {edge.source_id for edge in graph.upstream("M2")}
+    assert "M1" in upstream
+    assert "A103" in upstream
+    assert any(edge.relation == RELATION_USES for edge in graph.upstream("M2"))
+
+
+def test_visual_edges(sample_result):
+    graph = sample_result.lineage
+    visuals = [node for node in graph.nodes.values() if node.node_type == "Визуал"]
+    assert visuals
+    assert any(edge.relation == "Используется в" and edge.target_type == "Визуал"
+               for edge in graph.edges)
+
+
+def test_measure_uses_table_reference(sample_result):
+    graph = sample_result.lineage
+    upstream = {(edge.source_id, edge.relation) for edge in graph.upstream("M1")}
+    assert ("s1", "Зависит от") in upstream
+
+
+def test_relationship_edge(sample_result):
+    graph = sample_result.lineage
+    assert any(edge.relation == "Связь" and edge.context == "Активна"
+               for edge in graph.edges)
+
+
+def test_focus_rows_and_search(sample_result):
+    graph = sample_result.lineage
+    rows = graph.rows("M1", "up")
+    assert rows and rows[0][0] == "M1"
+    assert rows[0][1] == "Мера"
+    assert graph.find_id("Итог") == "M1"
+    assert graph.find_id("s1") == "s1"
+    assert graph.find_id("нет такого") is None
+
+
+def test_calculated_table_dependency():
+    """calendar зависит от '_РегистрБухгалтерии'[Дата], даже если объявлена первой."""
+    base = TableDoc(name="_РегистрБухгалтерии", columns=[
+        ColumnDoc(name="Дата", table="_РегистрБухгалтерии", data_type="dateTime")])
+    calendar = TableDoc(
+        name="calendar",
+        is_calculated=True,
+        columns=[ColumnDoc(name="Date", table="calendar",
+                           column_type="calculatedTableColumn")],
+        partitions=[PartitionDoc(
+            name="calendar", source_type="calculated",
+            expression=("VAR _dates = CALENDAR(MIN('_РегистрБухгалтерии'[Дата]), "
+                        "MAX('_РегистрБухгалтерии'[Дата]))\n"
+                        "RETURN ADDCOLUMNS(_dates, \"Год\", YEAR([Date]))"))],
+    )
+    model = ModelDoc(tables=[calendar, base])
+    assign_ids(model)
+    result = AnalysisResult(source_path="calendar.pbit", model=model)
+    result.lineage = build_lineage(result)
+
+    edges = [edge for edge in result.lineage.upstream("s1")
+             if edge.relation == RELATION_DERIVES]
+    sources = {(edge.source_id, edge.source_type) for edge in edges}
+    assert ("s2", "Таблица") in sources
+    assert ("A201", "Столбец") in sources
+    assert all(edge.context == CALCULATED_CONTEXT for edge in edges)
+    # Ссылка [Date] без таблицы неоднозначна (calendar и Last Refresh отсутствует)
+    assert not any(edge.source_id == "A101" for edge in edges)
+
+
+def test_column_reference_respects_case():
+    """'_ПланСчетов'[Код] и столбец «код» — один объект (Power BI без регистра)."""
+    base = TableDoc(name="_ПланСчетов", columns=[
+        ColumnDoc(name="код", table="_ПланСчетов")])
+    calc = TableDoc(name="Тип", columns=[
+        ColumnDoc(name="тип", table="Тип",
+                  expression="LEFT('_ПланСчетов'[Код], 1)")])
+    model = ModelDoc(tables=[base, calc])
+    assign_ids(model)
+    result = AnalysisResult(source_path="case.pbit", model=model)
+    result.lineage = build_lineage(result)
+
+    target = model.table("Тип").columns[0].column_id
+    source = model.table("_ПланСчетов").columns[0].column_id
+    edges = [edge for edge in result.lineage.edges
+             if edge.target_id == target and edge.source_type == "Столбец"]
+    assert [edge.source_id for edge in edges] == [source]
+
+
+def test_document_measure_dependencies_are_direct(sample_result):
+    """В ячейке — только прямые зависимости формулы, без транзитивных."""
+    from core.document import build_document, cell_text
+
+    sections = {section.name: section for section in build_document(sample_result)}
+    row = next(item for item in sections["Меры"].rows if item[0] == "M2")
+    text = cell_text(row[-1])
+    assert "A103" in text and "M1" in text
+    assert "A102" not in text
+
+
+def test_focus_options_are_sorted(sample_result):
+    graph = sample_result.lineage
+    options = graph.focus_options()
+    types = [item[1] for item in options]
+    assert types[0] == "Таблица"
+    assert types == sorted(types, key=lambda name: {"Таблица": 0, "Столбец": 1,
+                                                    "Мера": 2, "Визуал": 3}.get(name, 9))

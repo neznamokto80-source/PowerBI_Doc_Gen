@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "powerbi-docgen"
+# Единственный источник версии — gui/version.py
+dynamic = ["version"]
+description = "Документация по отчётам Power BI: разбор .pbit/.pbix, Excel и HTML-макет"
+requires-python = ">=3.10"
+dependencies = [
+    "PyQt5>=5.15",
+    "pbixray>=0.15",
+    "openpyxl>=3.1",
+    "pandas>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[project.scripts]
+pbi-docgen-gui = "run_gui:main"
+
+[tool.setuptools]
+packages = ["core", "gui", "gui.views"]
+
+[tool.setuptools.dynamic]
+version = { attr = "gui.version.APP_VERSION_PEP440" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+exclude = ["docs", "build", "dist"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

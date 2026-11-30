@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.venv*/
+.pytest_cache/
+.ruff_cache/
+.freebuff/
+
+# Результаты выгрузки и артефакты анализа
+out/
+*.xlsx
+!tests/data/*.xlsx
+*.pbix
+*.pbit
+!tests/data/*.pbit
+
+# Временные файлы
+~$*
+*.log

@@ -1,0 +1,532 @@
+"""Страница «Справка»: руководство, README, ChangeLog, техническая документация.
+
+Устроена как справка BO_API: набор вкладок с подробным руководством и
+документами проекта. README, ChangeLog и docs/TECHNICAL.md читаются с диска
+и показываются свёрстанным HTML, поэтому справка всегда совпадает с
+документацией в репозитории.
+"""
+from __future__ import annotations
+
+import html
+import os
+import re
+import sys
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QFont, QTextCursor, QTextOption
+from PyQt5.QtWidgets import (
+    QLabel,
+    QTabWidget,
+    QTextBrowser,
+    QVBoxLayout,
+    QWidget,
+)
+
+from gui.version import APP_DATE, APP_NAME, APP_VERSION
+
+# Оформление HTML-документов справки: цвета из палитры Catppuccin, чтобы
+# таблицы, код и ссылки не выбивались из окна в обеих темах.
+HELP_CSS_DARK = """
+body { color: #cdd6f4; }
+h1 { color: #89b4fa; font-size: 16px; margin: 16px 0 8px 0; }
+h2 { color: #89b4fa; font-size: 14px; margin: 14px 0 6px 0; }
+h3 { color: #b4befe; font-size: 13px; margin: 12px 0 4px 0; }
+p { margin: 6px 0; }
+li { margin: 3px 0; }
+code { background-color: #313244; color: #f5e0dc; }
+pre { background-color: #11111b; padding: 8px; white-space: pre-wrap; }
+th { background-color: #181825; color: #89b4fa; border: 1px solid #313244; padding: 6px; }
+td { border: 1px solid #313244; padding: 6px; }
+a { color: #89b4fa; }
+"""
+
+HELP_CSS_LIGHT = """
+body { color: #4c4f69; }
+h1 { color: #1e66f5; font-size: 16px; margin: 16px 0 8px 0; }
+h2 { color: #1e66f5; font-size: 14px; margin: 14px 0 6px 0; }
+h3 { color: #1e66f5; font-size: 13px; margin: 12px 0 4px 0; }
+p { margin: 6px 0; }
+li { margin: 3px 0; }
+code { background-color: #e6e9ef; color: #d20f39; }
+pre { background-color: #ffffff; padding: 8px; white-space: pre-wrap; }
+th { background-color: #e6e9ef; color: #1e66f5; border: 1px solid #ccd0da; padding: 6px; }
+td { border: 1px solid #ccd0da; padding: 6px; }
+a { color: #1e66f5; }
+"""
+
+README_FILE = "README.md"
+CHANGELOG_FILE = "docs/CHANGELOG.md"
+TECHNICAL_FILE = "docs/TECHNICAL.md"
+
+GUIDE_HTML = """
+<h1>Руководство пользователя</h1>
+<p><b>PowerBI DocGen</b> — настольное приложение для документации отчётов
+Power BI. Оно разбирает файл <code>.pbit</code> (модель и слой отчёта) или
+<code>.pbix</code> (только модель), показывает результат во вкладках и
+выгружает документ в <b>Excel</b> и <b>HTML-фрагмент для Confluence</b>
+с макетом листов.</p>
+
+<h2>1. Установка и запуск</h2>
+<ul>
+  <li>Требуется Python 3.10+ (проверено на 3.14) и Windows.</li>
+  <li>Зависимости: PyQt5, pbixray, openpyxl, pandas.</li>
+</ul>
+<pre>python -m venv .venv
+.venv\\Scripts\\python -m pip install -r requirements.txt
+.venv\\Scripts\\python run_gui.py</pre>
+<p>Командной строки у приложения нет: вся работа идёт через интерфейс.
+Отдельный пункт меню запуска установленной версии —
+<code>pbi-docgen-gui</code> (консольный скрипт пакета).</p>
+
+<h2>2. Какие файлы поддерживаются</h2>
+<table border="1" cellspacing="0" cellpadding="6" width="100%">
+  <tr><th width="110">Формат</th><th>Что внутри и что доступно</th></tr>
+  <tr>
+    <td><b>.pbit</b></td>
+    <td>Шаблон с отчётом. В ZIP лежат <code>DataModelSchema</code> (модель,
+        JSON UTF-16) и <code>Report/Layout</code> (листы и визуалы).
+        Доступно всё: таблицы, столбцы, меры DAX, вычисляемые таблицы,
+        связи, источники Power Query (M), параметры M, RLS/OLS, листы,
+        визуалы, фильтры, условное форматирование, макет.</td>
+  </tr>
+  <tr>
+    <td><b>.pbix</b></td>
+    <td>Семантическая модель, читается через <code>pbixray</code>.
+        Доступны разделы модели; листы, визуалы и макет помечаются как
+        «недоступно в PBIX» — слоя отчёта в файле нет. Файл без встроенной
+        модели (Live Connection) не читается.</td>
+  </tr>
+</table>
+
+<h2>3. Разделы окна</h2>
+<ul>
+  <li><b>Документировать</b> — выбор файла, разбор, сводка, вкладки
+      документации, макет листов, lineage по фокусу и кнопка
+      «Выгрузка →».</li>
+  <li><b>Настройки</b> — тема и все параметры выгрузки.</li>
+  <li><b>Справка</b> — это руководство, README, ChangeLog, техническая
+      документация и сведения о разработчике.</li>
+</ul>
+<p>Внизу окна — общий журнал (время, уровень, сообщение) и строка
+состояния. Разбор идёт в фоновом потоке: интерфейс не замирает, прогресс
+и ошибки пишутся в журнал.</p>
+
+<h2>4. Порядок работы</h2>
+<ol>
+  <li>В разделе «Документировать» нажмите «Выбрать файл…» и укажите
+      <code>.pbit</code> или <code>.pbix</code>.</li>
+  <li>Нажмите «Разобрать». После завершения появится строка сводки
+      (файл, версия, дата, счётчики) и вкладки документа.</li>
+  <li>Просмотрите разделы. Вкладки таблиц поддерживают сортировку,
+      выделение строк и переходы по ссылкам.</li>
+  <li>Откройте «Макет листов» и «Lineage по фокусу», если нужен разрез
+      по визуалам или зависимостям.</li>
+  <li>Нажмите «Выгрузка →», проверьте сводку и сформируйте файлы;
+      кнопки «Открыть папку», «Открыть Excel», «Открыть HTML» откроют
+      результат.</li>
+</ol>
+
+<h2>5. Разделы документа</h2>
+<ul>
+  <li><b>Содержание отчета</b> — файл, версия и совместимость, дата
+      формирования, счётчики объектов.</li>
+  <li><b>Справочник таблиц</b> — ID, имя, описание, тип источника.</li>
+  <li><b>Столбцы</b> — ID, таблица, имя, описание, тип данных и тип
+      значения, формат, сортировка, агрегация, формула вычисляемого
+      столбца, <b>зависимости</b> (прямые, по формуле).</li>
+  <li><b>Меры</b> — ID, таблица, имя, описание, DAX, формат, папка
+      отображения, <b>зависимости</b>.</li>
+  <li><b>Источники</b> — тип источника, способ создания, M-выражение,
+      зависимости.</li>
+  <li><b>Вычисляемые таблицы</b> — DAX-выражение, число столбцов и мер,
+      зависимости (включая ссылки на столбцы других таблиц).</li>
+  <li><b>Параметры M</b> — имя, тип, значение, выражение.</li>
+  <li><b>Связи</b> — откуда/куда, активность, направление фильтра,
+      кардинальность.</li>
+  <li><b>Листы</b> — ID, имя, видимость, число визуалов, размеры.</li>
+  <li><b>Визуальные элементы</b> — лист, ID, тип, роль, порядок, поле,
+      отображаемое имя, ссылки на таблицу и столбец/меру, фильтры.</li>
+  <li><b>Условное форматирование</b> — лист, визуал, поле, элемент,
+      правило, цвет.</li>
+  <li><b>Безопасность (RLS/OLS)</b> — роли, разрешения, фильтры таблиц.</li>
+  <li><b>Линейдж</b> — все рёбра графа зависимостей.</li>
+  <li><b>Статистика</b> — размеры модели и таблиц, число объектов.</li>
+</ul>
+<p>Порядок разделов одинаков в Excel, HTML и интерфейсе; в конце документа
+идут макеты листов.</p>
+
+<h2>6. ID и переходы</h2>
+<table border="1" cellspacing="0" cellpadding="6" width="100%">
+  <tr><th width="130">ID</th><th>Объект</th><th width="180">Пример</th></tr>
+  <tr><td><code>s1</code>, <code>s2</code>…</td><td>таблицы по порядку модели</td><td><code>s12</code></td></tr>
+  <tr><td><code>A101</code></td><td>столбец: номер таблицы + номер столбца</td><td><code>A1202</code> — таблица 12, столбец 2</td></tr>
+  <tr><td><code>M1</code>, <code>M2</code>…</td><td>меры по алфавиту</td><td><code>M22</code></td></tr>
+  <tr><td><code>VIS_ID :…</code></td><td>визуальный элемент листа</td><td><code>VIS_ID :a63d…</code></td></tr>
+</table>
+<p>Ссылки в ячейках («📊 S1», «📋 A101», «📐 M1») ведут к строке нужного
+раздела: в Excel это гиперссылка, в HTML — якорь, в интерфейсе — переход
+на вкладку с выделением строки. Зависимости показывают только прямые
+ссылки формулы, без транзитивных «хвостов»; имена сравниваются без учёта
+регистра, как в Power BI.</p>
+
+<h2>7. Макет листов</h2>
+<ul>
+  <li><b>Расположение</b> — блоки в контейнере листа: позиция и размер
+      пропорциональны <code>x/y/width/height</code>, цвет — семейство
+      визуала (диаграмма, таблица, срез, KPI, текст, фильтр).</li>
+  <li><b>Структура</b> — табличная сетка: полоса листа, блоки визуалов,
+      строки полей и фильтров; читается как оглавление листа.</li>
+</ul>
+<p>В интерфейсе вкладка открывается режимом «Расположение»; клик по блоку
+переключает режим на «Структуру» и выделяет строку этого визуала, клик по
+строке структуры открывает визуал в «Визуальных элементах», клик по
+полю — столбец или меру. В документе макеты идут последними разделами:
+сначала «Расположение», затем «Структура». В Excel макет — отдельный лист
+«Макет &lt;лист&gt;».</p>
+
+<h2>8. Lineage и фокус</h2>
+<p>Линейдж — направленный граф: источники → таблицы → столбцы и меры →
+визуалы, плюс связи между столбцами и зависимости DAX. На вкладке
+«Lineage по фокусу» выберите объект и направление — «вверх» показывает,
+что влияет на объект, «вниз» — на что влияет он. В Excel те же данные
+лежат в листах <code>Lineage_Upstream</code> и
+<code>Lineage_Downstream</code>.</p>
+
+<h2>9. Настройки</h2>
+<ul>
+  <li><b>Тема</b> — Catppuccin Mocha (тёмная) или Latte (светлая),
+      применяется сразу.</li>
+  <li><b>Папка по умолчанию</b> — куда писать файлы; пусто — папка
+      исходного отчёта.</li>
+  <li><b>Заголовок документа</b> — подпись в шапке; пусто — по имени
+      файла.</li>
+  <li><b>Форматы</b> — Excel и (или) HTML; можно оба.</li>
+  <li><b>Макет в HTML</b> — оба макета, только структура, только
+      расположение, без макета.</li>
+  <li><b>Фокус lineage</b> — объект для листов
+      <code>Lineage_Upstream</code>/<code>Lineage_Downstream</code> или
+      «без фокуса».</li>
+</ul>
+<p>Настройки хранятся в профиле пользователя (QSettings) и не попадают
+в репозиторий. Окно «Выгрузка документации» параметры не меняет — только
+показывает и пишет файлы.</p>
+
+<h2>10. Выгрузка</h2>
+<p><b>Excel</b> (<code>.xlsx</code>): «Содержание отчета», все разделы,
+«Линейдж», листы фокуса, «Статистика» и листы макета. Тёмно-синяя шапка,
+зебра, границы, автофильтр, закрепление шапки, ширины по содержимому;
+ячейки-ссылки — гиперссылки.</p>
+<p><b>HTML</b> (<code>.html</code>): фрагмент для Confluence из
+<code>&lt;style&gt;</code> и одного <code>&lt;div class="pbi-wrap"&gt;</code>
+без <code>&lt;html&gt;/&lt;head&gt;/&lt;body&gt;</code> и без JavaScript и
+внешних ресурсов: шапка с градиентом, закреплённое «Содержание» справа,
+таблицы с якорями, блоки макета. Тот же файл открывается локально
+в браузере.</p>
+<p>Имена файлов по умолчанию:
+<code>pbi_report_&lt;имя&gt;_&lt;дата_время&gt;.xlsx</code> и
+<code>.html</code>.</p>
+
+<h2>11. Ограничения</h2>
+<ul>
+  <li>PBIX без встроенной модели (Live Connection) не читается;</li>
+  <li>строки данных VertiPaq не выгружаются — только метаданные;</li>
+  <li>оператор в правилах условного форматирования восстанавливается
+      по AST и может отличаться для экзотических условий;</li>
+  <li>в Excel у ячейки может быть одна гиперссылка: список зависимостей
+      остаётся текстом, а кликабельны все ссылки в HTML;</li>
+  <li>сборка EXE в эту версию не входит.</li>
+</ul>
+
+<h2>12. Проверка</h2>
+<pre>.venv\\Scripts\\python -m pytest -q
+.venv\\Scripts\\python -m ruff check .</pre>
+<p>Проверка на реальном шаблоне включается переменной
+<code>PBI_DOCGEN_SAMPLE</code> и пропускается, если файла нет.</p>
+
+<h2>13. Версия</h2>
+<p>Версия {version} от {date}. История изменений — на вкладке
+«ChangeLog», устройство приложения — в «Технической документации».</p>
+""".format(version=APP_VERSION, date=APP_DATE)
+
+DEVELOPER_MODULES = """Технологии и библиотеки PowerBI DocGen
+
+PyQt5          — интерфейс: единое окно, вкладки, таблицы, макет
+openpyxl       — формирование книги Excel и гиперссылок
+pandas         — чтение модели .pbix
+pbixray        — разбор семантической модели .pbix
+json/zipfile   — чтение пакета .pbit (UTF-16 JSON)
+
+pytest         — автотесты
+ruff           — линтер
+"""
+
+
+def _inline_markdown(text: str) -> str:
+    """Инлайн-разметка Markdown → HTML: жирный, код, ссылки."""
+    text = html.escape(text, quote=False)
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+    text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2">\1</a>', text)
+    return text
+
+
+def _table_html(rows: list[str]) -> str:
+    """Markdown-таблица → HTML-таблица для QTextBrowser."""
+    cells = []
+    for row in rows:
+        if re.fullmatch(r"\|[\s:|-]+\|", row.strip()):
+            continue
+        parts = re.split(r"(?<!\\)\|", row.strip().strip("|"))
+        cells.append([part.strip().replace("\\|", "|") for part in parts])
+    if not cells:
+        return ""
+    parts = ['<table border="1" cellspacing="0" cellpadding="4" width="100%">']
+    head, *body = cells
+    parts.append("<tr>" + "".join(
+        f"<th>{_inline_markdown(cell)}</th>" for cell in head) + "</tr>")
+    for row in body:
+        parts.append("<tr>" + "".join(
+            f"<td>{_inline_markdown(cell)}</td>" for cell in row) + "</tr>")
+    parts.append("</table>")
+    return "".join(parts)
+
+
+def markdown_to_html(text: str) -> str:
+    """Минимальный конвертер Markdown для вкладок справки.
+
+    Поддерживает заголовки, абзацы, списки, таблицы, блоки кода и
+    инлайн-разметку — этого достаточно для README, ChangeLog и
+    docs/TECHNICAL.md.
+    """
+    out: list[str] = []
+    paragraph: list[str] = []
+    table: list[str] = []
+    code: list[str] = []
+    in_code = False
+    in_list = False
+
+    def flush_paragraph() -> None:
+        if paragraph:
+            line = " ".join(item.strip() for item in paragraph)
+            out.append("<p>" + _inline_markdown(line) + "</p>")
+            paragraph.clear()
+
+    def flush_table() -> None:
+        if table:
+            out.append(_table_html(table))
+            table.clear()
+
+    def flush_list() -> None:
+        nonlocal in_list
+        if in_list:
+            out.append("</ul>")
+            in_list = False
+
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            flush_paragraph()
+            flush_table()
+            flush_list()
+            if in_code:
+                out.append('<pre style="white-space: pre-wrap;">'
+                           + html.escape("\n".join(code)) + "</pre>")
+                code.clear()
+            in_code = not in_code
+            continue
+        if in_code:
+            code.append(line)
+            continue
+        if not stripped:
+            flush_paragraph()
+            flush_table()
+            flush_list()
+            continue
+        # Продолжение пункта списка — строки с отступом после «- ...»
+        if in_list and line[:1].isspace() and not stripped.startswith("- "):
+            if out and out[-1].startswith("<li>"):
+                out[-1] = (out[-1][:-len("</li>")] + " "
+                           + _inline_markdown(stripped) + "</li>")
+            continue
+        if stripped.startswith("|") and stripped.endswith("|"):
+            flush_paragraph()
+            flush_list()
+            table.append(stripped)
+            continue
+        flush_table()
+        if stripped.startswith(">"):
+            flush_list()
+            paragraph.append(stripped.lstrip(">").strip())
+            continue
+        if stripped.startswith("#"):
+            flush_paragraph()
+            flush_list()
+            level = min(len(stripped) - len(stripped.lstrip("#")), 3)
+            out.append(f"<h{level}>{_inline_markdown(stripped[level:].strip())}"
+                       f"</h{level}>")
+            continue
+        if stripped.startswith("- "):
+            flush_paragraph()
+            if not in_list:
+                out.append("<ul>")
+                in_list = True
+            out.append(f"<li>{_inline_markdown(stripped[2:])}</li>")
+            continue
+        flush_list()
+        paragraph.append(stripped)
+
+    flush_paragraph()
+    flush_table()
+    flush_list()
+    if in_code:
+        out.append('<pre style="white-space: pre-wrap;">'
+                   + html.escape("\n".join(code)) + "</pre>")
+    return "\n".join(out)
+
+
+class HelpPage(QWidget):
+    """Справка по приложению: руководство и документы проекта."""
+
+    def __init__(self, context=None, log=None, parent=None):
+        super().__init__(parent)
+        self.context = context
+        self.log = log
+        self._theme_name = ""
+        self._project_root = self._find_root()
+        self._build_ui()
+        self.refresh()
+        if context is not None:
+            self.apply_theme(context.theme)
+
+    # ------------------------------------------------------------------ #
+    #  Построение
+    # ------------------------------------------------------------------ #
+
+    @staticmethod
+    def _find_root() -> str:
+        """Корень проекта: рядом с пакетом gui (или _MEIPASS у EXE)."""
+        if getattr(sys, "frozen", False):
+            return sys._MEIPASS
+        return os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))))
+
+    def _build_ui(self) -> None:
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 18, 24, 18)
+        layout.setSpacing(10)
+
+        title = QLabel(f"Справка — {APP_NAME} {APP_VERSION}")
+        title.setObjectName("section_title")
+        layout.addWidget(title)
+
+        note = QLabel(
+            f"Руководство, документы проекта и техническое описание. "
+            f"Версия {APP_VERSION} от {APP_DATE}.")
+        note.setObjectName("subtitle")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+
+        self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+        bar = self.tabs.tabBar()
+        bar.setElideMode(Qt.ElideNone)
+        bar.setUsesScrollButtons(True)
+        bar.setExpanding(True)
+
+        self.guide_text = self._create_browser()
+        self.guide_text.setHtml(GUIDE_HTML)
+        self.tabs.addTab(self.guide_text, "Справка")
+
+        self.readme_text = self._create_browser()
+        self.tabs.addTab(self.readme_text, "README")
+
+        self.changelog_text = self._create_browser()
+        self.tabs.addTab(self.changelog_text, "ChangeLog")
+
+        self.technical_text = self._create_browser()
+        self.tabs.addTab(self.technical_text, "Техническая документация")
+
+        self.tabs.addTab(self._create_developer_tab(), "Разработчик")
+        layout.addWidget(self.tabs, 1)
+
+    def _create_browser(self) -> QTextBrowser:
+        browser = QTextBrowser()
+        browser.setObjectName("help_text")
+        browser.setOpenExternalLinks(True)
+        browser.setLineWrapMode(QTextBrowser.WidgetWidth)
+        browser.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
+        browser.setFont(QFont("Cascadia Code", 11))
+        return browser
+
+    def _create_developer_tab(self) -> QWidget:
+        """Вкладка «Разработчик»: версия, репозиторий, библиотеки."""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(10)
+
+        info = QLabel()
+        info.setObjectName("help_text")
+        info.setTextFormat(Qt.RichText)
+        info.setWordWrap(True)
+        info.setOpenExternalLinks(True)
+        info.setText(
+            f"<h2>{APP_NAME}</h2>"
+            f"<p><b>Версия:</b> {APP_VERSION} ({APP_DATE})<br>"
+            "<b>Назначение:</b> документация отчётов Power BI — .pbit/.pbix, "
+            "Excel и HTML-фрагмент для Confluence с макетом листов.<br>"
+            "<b>Репозиторий:</b> "
+            '<a href="https://github.com/neznamokto80-source/PowerBI_Doc_Gen">'
+            "github.com/neznamokto80-source/PowerBI_Doc_Gen</a></p>")
+        layout.addWidget(info)
+
+        modules = QLabel(DEVELOPER_MODULES)
+        modules.setObjectName("help_text")
+        modules.setFont(QFont("Cascadia Code", 11))
+        modules.setWordWrap(True)
+        modules.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        layout.addWidget(modules, 1)
+        return page
+
+    # ------------------------------------------------------------------ #
+    #  Документы и тема
+    # ------------------------------------------------------------------ #
+
+    def _is_light(self) -> bool:
+        return str(self._theme_name).startswith("Светлая")
+
+    def _apply_doc_style(self) -> None:
+        css = HELP_CSS_LIGHT if self._is_light() else HELP_CSS_DARK
+        for browser in (self.guide_text, self.readme_text,
+                        self.changelog_text, self.technical_text):
+            browser.document().setDefaultStyleSheet(css)
+
+    def apply_theme(self, theme_name: str) -> None:
+        """Перекрасить HTML-документы под выбранную тему."""
+        if not theme_name:
+            return
+        self._theme_name = theme_name
+        self._apply_doc_style()
+        self.refresh()
+
+    def _show_file(self, browser: QTextBrowser, rel_path: str) -> None:
+        """Показать Markdown-файл проекта в браузере вкладки."""
+        path = os.path.normpath(os.path.join(self._project_root, rel_path))
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                content = handle.read()
+        except OSError:
+            browser.setPlainText(f"Файл документации не найден: {rel_path}")
+            return
+        browser.setHtml(markdown_to_html(content))
+        browser.moveCursor(QTextCursor.Start)
+
+    def refresh(self) -> None:
+        """Перечитать README, ChangeLog и техническую документацию."""
+        if not hasattr(self, "readme_text"):
+            return
+        self._apply_doc_style()
+        self._show_file(self.readme_text, README_FILE)
+        self._show_file(self.changelog_text, CHANGELOG_FILE)
+        self._show_file(self.technical_text, TECHNICAL_FILE)
