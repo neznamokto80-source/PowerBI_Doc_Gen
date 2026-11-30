@@ -12,9 +12,17 @@ import os
 import re
 import sys
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QFont, QTextCursor, QTextOption
+from PyQt5.QtCore import QRectF, Qt
+from PyQt5.QtGui import (
+    QFont,
+    QPainter,
+    QPainterPath,
+    QPixmap,
+    QTextCursor,
+    QTextOption,
+)
 from PyQt5.QtWidgets import (
+    QHBoxLayout,
     QLabel,
     QTabWidget,
     QTextBrowser,
@@ -23,6 +31,16 @@ from PyQt5.QtWidgets import (
 )
 
 from gui.version import APP_DATE, APP_NAME, APP_VERSION
+
+# Данные разработчика — те же, что в BO_API.
+DEVELOPER_NAME = "Береговой Д.В."
+DEVELOPER_HANDLE = "@BDV_80"
+DEVELOPER_EMAIL = "beregovoid80@gmail.com"
+DEVELOPMENT_DATE = "ноябрь 2026"
+DEVELOPER_AVATAR = "assets/avatr.jpg"
+REPOSITORY_URL = "https://github.com/neznamokto80-source/PowerBI_Doc_Gen"
+AVATAR_SIZE = 132
+AVATAR_RADIUS = 18
 
 # Оформление HTML-документов справки: цвета из палитры Catppuccin, чтобы
 # таблицы, код и ссылки не выбивались из окна в обеих темах.
@@ -248,13 +266,13 @@ Power BI. Оно разбирает файл <code>.pbit</code> (модель и
 «ChangeLog», устройство приложения — в «Технической документации».</p>
 """.format(version=APP_VERSION, date=APP_DATE)
 
-DEVELOPER_MODULES = """Технологии и библиотеки PowerBI DocGen
+DEVELOPER_MODULES = """Технологии и библиотеки, на которых построен PowerBI DocGen
 
 PyQt5          — интерфейс: единое окно, вкладки, таблицы, макет
-openpyxl       — формирование книги Excel и гиперссылок
-pandas         — чтение модели .pbix
+openpyxl       — книга Excel и гиперссылки между разделами
+pandas         — табличные данные модели .pbix
 pbixray        — разбор семантической модели .pbix
-json/zipfile   — чтение пакета .pbit (UTF-16 JSON)
+json/zipfile   — чтение пакета .pbit (JSON в UTF-16)
 
 pytest         — автотесты
 ruff           — линтер
@@ -459,27 +477,68 @@ class HelpPage(QWidget):
         browser.setFont(QFont("Cascadia Code", 11))
         return browser
 
+    def _rounded_pixmap(self, rel_path: str) -> QPixmap:
+        """Аватар со скруглёнными углами; отсутствующий файл — пустой."""
+        path = os.path.join(self._project_root, rel_path)
+        pixmap = QPixmap(path)
+        if pixmap.isNull():
+            pixmap = QPixmap(AVATAR_SIZE, AVATAR_SIZE)
+            pixmap.fill(Qt.transparent)
+        scaled = pixmap.scaled(AVATAR_SIZE, AVATAR_SIZE,
+                               Qt.KeepAspectRatioByExpanding,
+                               Qt.SmoothTransformation)
+        result = QPixmap(AVATAR_SIZE, AVATAR_SIZE)
+        result.fill(Qt.transparent)
+        painter = QPainter(result)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        clip = QPainterPath()
+        clip.addRoundedRect(QRectF(0, 0, AVATAR_SIZE, AVATAR_SIZE),
+                            AVATAR_RADIUS, AVATAR_RADIUS)
+        painter.setClipPath(clip)
+        painter.drawPixmap(0, 0, scaled)
+        painter.end()
+        return result
+
     def _create_developer_tab(self) -> QWidget:
-        """Вкладка «Разработчик»: версия, репозиторий, библиотеки."""
+        """Вкладка «Разработчик»: автор, репозиторий, версия, библиотеки."""
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(10)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(12)
 
-        info = QLabel()
-        info.setObjectName("help_text")
-        info.setTextFormat(Qt.RichText)
-        info.setWordWrap(True)
-        info.setOpenExternalLinks(True)
-        info.setText(
-            f"<h2>{APP_NAME}</h2>"
-            f"<p><b>Версия:</b> {APP_VERSION} ({APP_DATE})<br>"
-            "<b>Назначение:</b> документация отчётов Power BI — .pbit/.pbix, "
-            "Excel и HTML-фрагмент для Confluence с макетом листов.<br>"
-            "<b>Репозиторий:</b> "
-            '<a href="https://github.com/neznamokto80-source/PowerBI_Doc_Gen">'
-            "github.com/neznamokto80-source/PowerBI_Doc_Gen</a></p>")
-        layout.addWidget(info)
+        card = QHBoxLayout()
+        card.setSpacing(20)
+        avatar = QLabel()
+        avatar.setObjectName("developer_avatar")
+        avatar.setPixmap(self._rounded_pixmap(DEVELOPER_AVATAR))
+        card.addWidget(avatar, 0, Qt.AlignTop)
+
+        info = QVBoxLayout()
+        info.setSpacing(4)
+        name = QLabel(DEVELOPER_NAME)
+        name.setObjectName("section_title")
+        info.addWidget(name)
+        handle = QLabel(DEVELOPER_HANDLE)
+        handle.setObjectName("subtitle")
+        info.addWidget(handle)
+
+        details = QLabel(
+            f"<p><b>Репозиторий:</b> "
+            f'<a href="{REPOSITORY_URL}">{REPOSITORY_URL}</a><br>'
+            f'<b>E-mail:</b> <a href="mailto:{DEVELOPER_EMAIL}">'
+            f"{DEVELOPER_EMAIL}</a><br>"
+            f"<b>Дата разработки:</b> {DEVELOPMENT_DATE}<br>"
+            f"<b>Версия:</b> {APP_NAME} {APP_VERSION} ({APP_DATE})</p>")
+        details.setOpenExternalLinks(True)
+        details.setWordWrap(True)
+        details.setTextFormat(Qt.RichText)
+        info.addWidget(details)
+        card.addLayout(info, 1)
+        layout.addLayout(card)
+
+        title = QLabel("Использованные модули")
+        title.setObjectName("section_title")
+        layout.addWidget(title)
 
         modules = QLabel(DEVELOPER_MODULES)
         modules.setObjectName("help_text")

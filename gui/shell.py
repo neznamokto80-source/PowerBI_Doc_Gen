@@ -126,11 +126,6 @@ class ShellWindow(QMainWindow):
 
         layout.addStretch()
 
-        note = QLabel("Документация по отчётам Power BI:\nмодель, отчёт, макет, выгрузка.")
-        note.setObjectName("subtitle")
-        note.setWordWrap(True)
-        layout.addWidget(note)
-
         separator = QFrame()
         separator.setObjectName("sidebar_separator")
         separator.setFixedHeight(1)
