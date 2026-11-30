@@ -25,15 +25,16 @@
 - `from __future__ import annotations`
 - `import html`
 - `import os`
+- `import re`
 - `from datetime import datetime`
 - `from typing import Any, List, Optional, Sequence, Tuple`
 
 **Модули проекта:**
 
-- from [`core.document`](document.md) import Block, Link, RichText, Section, build_document, cell_text
+- from [`core.document`](document.md) import Block, Link, Muted, RichText, Section, build_document, cell_text
 - from [`core.mockup_grid`](mockup_grid.md) import KIND_HEADER, KIND_NOTE, KIND_ROW, KIND_SECTION, KIND_ZONE, build_grid, grid_columns
 - from [`core.mockup_positional`](mockup_positional.md) import render_html as render_positional
-- from [`core.schema`](schema.md) import AnalysisResult, PageDoc
+- from [`core.schema`](schema.md) import AnalysisResult, PageDoc, translit
 
 ## Константы
 
@@ -42,9 +43,12 @@
 | `CONTENTS_NAME` | `'Содержание отчета'` |
 | `LINEAGE_NAMES` | `{'Линейдж', 'Lineage_Upstream', 'Lineage_Downstream'}` |
 | `_STYLE` | `'\n  .pbi-wrap{font-family:"Segoe UI",Arial,Calibri,sans-serif;color:#1f2937;lin` |
+| `_SCRIPT` | `"\n(function(){\n  var box=document.getElementById('pbi-filter');\n  if(!box){re` |
 | `_LAYOUT_STYLE` | `'display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:26px;align-items:sta` |
 | `_TOC_STYLE` | `'position:sticky;top:14px;background:#fff;border:1px solid #dfe3e8;border-radius` |
 | `CODE_HEADERS` | `{'Формула (DAX)', 'Формула (если вычисляемый)', 'Как создается', 'DAX-выражение'` |
+| `CODE_KEYWORDS` | `{'var', 'return', 'in', 'not', 'and', 'or', 'true', 'false', 'blank', 'evaluate'` |
+| `_CODE_TOKEN` | `re.compile('(?P<comment>//[^\\n]*\|/\\*.*?\\*/)\|(?P<string>\\"(?:[^\\"]\|\\"\\")*\` |
 | `GRID_CLASSES` | `{KIND_ZONE: 'mockup-zone', KIND_SECTION: 'mockup-section', KIND_HEADER: 'mockup-` |
 
 ## `_escape()`
@@ -55,7 +59,7 @@
 def _escape(value: Any) -> str
 ```
 
-Вспомогательная функция «escape». Принимает: `value`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_grid_html`, `_link_html`, `_table_html`. Структура: ветвлений: 1, строк: 2.
+Вспомогательная функция «escape». Принимает: `value`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_grid_html`, `_highlight_code`, `_link_html`. Структура: ветвлений: 1, строк: 2.
 
 ## `_link_html()`
 
@@ -67,6 +71,16 @@ def _link_html(value: Link) -> str
 
 Вспомогательная функция «link html». Принимает: `value`. Возвращает `str`. Вызывает: `_escape`. Вызывается из: `_cell_html`. Структура: строк: 2.
 
+## `_highlight_code()`
+
+*Сигнатура:*
+
+```python
+def _highlight_code(text: str) -> str
+```
+
+Подсветка DAX/M: ключевые слова, функции, строки, числа, комментарии.
+
 ## `_text_html()`
 
 *Сигнатура:*
@@ -75,7 +89,17 @@ def _link_html(value: Link) -> str
 def _text_html(value: Any, code: bool) -> str
 ```
 
-Вспомогательная функция «text html». Принимает: `value`, `code`. Возвращает `str`. Вызывает: `_escape`, `cell_text`. Вызывается из: `_cell_html`. Структура: ветвлений: 1, строк: 3.
+Вспомогательная функция «text html». Принимает: `value`, `code`. Возвращает `str`. Вызывает: `cell_text`, `_highlight_code`, `_escape`. Вызывается из: `_cell_html`. Структура: ветвлений: 1, строк: 5.
+
+## `_muted_html()`
+
+*Сигнатура:*
+
+```python
+def _muted_html(value: Muted) -> str
+```
+
+Вспомогательная функция «muted html». Принимает: `value`. Возвращает `str`. Вызывает: `_escape`, `cell_text`. Вызывается из: `_cell_html`. Структура: строк: 2.
 
 ## `_cell_html()`
 
@@ -125,7 +149,7 @@ def _block_html(section: Section, block: Block) -> str
 def _section_html(section: Section) -> str
 ```
 
-Вспомогательная функция «section html». Принимает: `section`. Возвращает `str`. Вызывает: `_block_html`, `_has_content`. Вызывается из: `build_html`. Структура: строк: 4.
+Вспомогательная функция «section html». Принимает: `section`. Возвращает `str`. Вызывает: `_block_html`, `_has_content`. Вызывается из: `build_diff_html`, `build_html`. Структура: строк: 4.
 
 ## `_contents_section()`
 

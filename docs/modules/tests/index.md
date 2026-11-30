@@ -4,14 +4,15 @@
 
 **Назначение:** Тесты PowerBI DocGen.
 
-## Модули (10)
+## Модули (11)
 
 | Модуль | Назначение | Функций | Строк |
 | --- | --- | --- | --- |
 | [`__init__.py`](__init__.md) | Тесты PowerBI DocGen. | 0 | 1 |
 | [`conftest.py`](conftest.md) | Тестовые фикстуры: синтетический ``.pbit`` по документированной схеме. | 5 | 194 |
 | [`test_analyzer.py`](test_analyzer.md) | Модуль без описания. | 10 | 82 |
-| [`test_exports.py`](test_exports.md) | Модуль без описания. | 19 | 183 |
+| [`test_diff.py`](test_diff.md) | Сравнение версий отчёта: «Что изменилось» и HTML-выгрузка. | 6 | 92 |
+| [`test_exports.py`](test_exports.md) | Модуль без описания. | 28 | 275 |
 | [`test_lineage.py`](test_lineage.md) | Модуль без описания. | 13 | 153 |
 | [`test_mockup.py`](test_mockup.md) | Модуль без описания. | 5 | 48 |
 | [`test_pbit_model.py`](test_pbit_model.md) | Модуль без описания. | 7 | 68 |

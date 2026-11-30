@@ -10,8 +10,9 @@
 
 Единое окно PowerBI DocGen.
 
-Слева — рельс разделов: сверху «Документировать», внизу — «Настройки»
-и «Справка». Внизу окна — общий журнал, в статус-баре — текущее состояние.
+Слева — рельс разделов: сверху «Документировать» и «Сравнение», внизу —
+«Настройки» и «Справка». Внизу окна — общий журнал, в статус-баре — текущее
+состояние.
 
 ## Что использует
 
@@ -29,6 +30,7 @@
 - from [`gui.context`](context.md) import AppContext
 - from [`gui.log_panel`](log_panel.md) import LogPanel
 - from [`gui.version`](version.md) import APP_VERSION, app_title
+- from [`gui.views.diff`](views/diff.md) import DiffPage
 - from [`gui.views.help`](views/help.md) import HelpPage
 - from [`gui.views.settings`](views/settings.md) import SettingsPage
 - from [`gui.views.work`](views/work.md) import WorkPage
@@ -41,8 +43,8 @@
 
 **Атрибуты класса:**
 
-- `SECTIONS = [('work', 'Документировать'), ('settings', 'Настройки'), ('h`
-- `TOP_SECTIONS = ('work',)`
+- `SECTIONS = [('work', 'Документировать'), ('diff', 'Сравнение'), ('setti`
+- `TOP_SECTIONS = ('work', 'diff')`
 - `BOTTOM_SECTIONS = ('settings', 'help')`
 
 ### Методы
@@ -65,7 +67,7 @@ def __init__(self, context: AppContext | None=None, parent=None)
 def _build_pages(self) -> None
 ```
 
-Вспомогательная функция «build pages»: строит. Что делает: создаёт `WorkPage`, `SettingsPage`, `HelpPage`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 8.
+Вспомогательная функция «build pages»: строит. Что делает: создаёт `WorkPage`, `DiffPage`, `SettingsPage`, `HelpPage`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 9.
 
 #### `_build_ui()`
 

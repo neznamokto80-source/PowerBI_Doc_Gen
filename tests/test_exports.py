@@ -156,13 +156,45 @@ def test_html_focus_hides_lineage(sample_result):
     assert "Итог" in content
 
 
+def test_catalog_table_name_links_to_columns(sample_result):
+    """«Справочник таблиц»: название — ссылка на группу столбцов таблицы."""
+    from core.document import Link, build_document
+
+    sections = {section.name: section for section in build_document(sample_result)}
+    row = sections["Справочник таблиц"].rows[0]
+    assert isinstance(row[0], Link)
+    assert row[0].href == "#cols-s1"
+    # Описание живёт в отдельной колонке и в названии не дублируется.
+    assert row[1] == "Факты продаж"
+
+
+def test_excel_catalog_link_resolves(sample_result, tmp_path):
+    """В Excel ссылка из «Справочника таблиц» ведёт на лист «Столбцы»."""
+    path = export_excel(sample_result, str(tmp_path / "doc.xlsx"))
+    workbook = load_workbook(path)
+    cell = workbook["Справочник таблиц"].cell(row=2, column=1)
+    assert cell.value == "Продажи"
+    assert cell.hyperlink is not None
+
+
 def test_html_sections_are_collapsible(sample_result):
     """Группы таблиц и визуалов раскрываются, название не повторяется."""
     content = build_html(sample_result)
     assert '<details class="pbi-group"' in content
-    assert "<summary>Продажи</summary>" in content
-    assert "<summary>Лист: Основная</summary>" in content
-    assert "<summary>Продажи по датам</summary>" in content
+    # Описание таблицы — в скобках и приглушённым цветом.
+    assert ('<summary>Продажи <span class="pbi-group-desc">(Факты продаж)'
+            "</span></summary>") in content
+    assert "<summary>Календарь</summary>" in content
+
+
+def test_table_description_is_muted(sample_result):
+    """Описание таблицы не выглядит как её название."""
+    html = build_html(sample_result)
+    assert '<span class="pbi-muted"> (Факты продаж)</span>' in html
+    assert ".pbi-muted{color:#6b7280}" in html
+    assert ".pbi-group-desc{color:#6b7280;font-weight:400}" in html
+    assert "<summary>Лист: Основная</summary>" in html
+    assert "<summary>Продажи по датам</summary>" in html
 
 
 def test_html_visibility_is_yes_no(sample_result):
@@ -181,3 +213,63 @@ def test_contents_links_to_sections(sample_result):
     assert contents.headers == ["№ раздела", "Имя раздела"]
     title = contents.rows[0][1]
     assert isinstance(title, Link) and title.href.startswith("#sec-")
+
+
+def test_gaps_list_objects_without_description(sample_result):
+    """«Что дополнить»: в списке только объекты без описания."""
+    from core.document import build_document, cell_text
+
+    sections = {section.name: section for section in build_document(sample_result)}
+    texts = " ".join(cell_text(row[0]) for row in sections["Что дополнить"].rows)
+    assert "Календарь" in texts
+    assert "Продажи[Сумма]" in texts
+    assert "Маржа %" in texts
+    assert "Факты продаж" not in texts
+
+
+def test_all_objects_are_used_by_default(sample_result):
+    from core.document import build_document
+
+    sections = {section.name: section for section in build_document(sample_result)}
+    rows = sections["Неиспользуемые объекты"].rows
+    assert rows[0][0] == "Все объекты модели используются"
+
+
+def test_unused_objects_are_listed(sample_result):
+    from copy import deepcopy
+
+    from core.document import build_document, cell_text
+    from core.schema import ColumnDoc
+
+    result = deepcopy(sample_result)
+    result.model.table("Продажи").columns.append(
+        ColumnDoc(name="Скидка", table="Продажи", column_id="A999",
+                  table_id="s1"))
+    sections = {section.name: section for section in build_document(result)}
+    rows = sections["Неиспользуемые объекты"].rows
+    assert any("Скидка" in cell_text(row[0]) for row in rows)
+
+
+def test_section_anchors_are_stable(sample_result):
+    """Якоря разделов — по названию, а не по номеру раздела."""
+    from core.document import build_document
+
+    sections = {section.name: section for section in build_document(sample_result)}
+    assert sections["Столбцы"].anchor == "sec-stolbcy"
+    assert sections["Содержание отчета"].anchor == "sec-soderzhanie-otcheta"
+    html = build_html(sample_result)
+    assert 'id="sec-stolbcy"' in html
+    assert 'href="#sec-stolbcy"' in html
+
+
+def test_html_search_and_print_styles(sample_result):
+    html = build_html(sample_result)
+    assert 'id="pbi-filter"' in html
+    assert 'id="pbi-expand"' in html
+    assert "@media print" in html
+
+
+def test_html_highlights_formulas(sample_result):
+    html = build_html(sample_result)
+    assert 'class="pbi-c-fn">SUM<' in html
+    assert 'class="pbi-c-num">0.2<' in html

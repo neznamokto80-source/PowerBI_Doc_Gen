@@ -181,6 +181,26 @@ def test_html_focus_hides_lineage(sample_result)
 
 Служебные разделы lineage в HTML не выводятся.
 
+## `test_catalog_table_name_links_to_columns()`
+
+*Сигнатура:*
+
+```python
+def test_catalog_table_name_links_to_columns(sample_result)
+```
+
+«Справочник таблиц»: название — ссылка на группу столбцов таблицы.
+
+## `test_excel_catalog_link_resolves()`
+
+*Сигнатура:*
+
+```python
+def test_excel_catalog_link_resolves(sample_result, tmp_path)
+```
+
+В Excel ссылка из «Справочника таблиц» ведёт на лист «Столбцы».
+
 ## `test_html_sections_are_collapsible()`
 
 *Сигнатура:*
@@ -190,6 +210,16 @@ def test_html_sections_are_collapsible(sample_result)
 ```
 
 Группы таблиц и визуалов раскрываются, название не повторяется.
+
+## `test_table_description_is_muted()`
+
+*Сигнатура:*
+
+```python
+def test_table_description_is_muted(sample_result)
+```
+
+Описание таблицы не выглядит как её название.
 
 ## `test_html_visibility_is_yes_no()`
 
@@ -210,6 +240,66 @@ def test_contents_links_to_sections(sample_result)
 ```
 
 «Содержание отчета»: без количества, имя раздела — ссылка.
+
+## `test_gaps_list_objects_without_description()`
+
+*Сигнатура:*
+
+```python
+def test_gaps_list_objects_without_description(sample_result)
+```
+
+«Что дополнить»: в списке только объекты без описания.
+
+## `test_all_objects_are_used_by_default()`
+
+*Сигнатура:*
+
+```python
+def test_all_objects_are_used_by_default(sample_result)
+```
+
+Тест-функция: проверяет сценарий «all objects are used by default». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_document`. Структура: строк: 6.
+
+## `test_unused_objects_are_listed()`
+
+*Сигнатура:*
+
+```python
+def test_unused_objects_are_listed(sample_result)
+```
+
+Тест-функция: проверяет сценарий «unused objects are listed». Что делает: создаёт `ColumnDoc`. Принимает: `sample_result`. Ничего не возвращает. Вызывает: `table`, `build_document`, `cell_text`. Структура: строк: 13.
+
+## `test_section_anchors_are_stable()`
+
+*Сигнатура:*
+
+```python
+def test_section_anchors_are_stable(sample_result)
+```
+
+Якоря разделов — по названию, а не по номеру раздела.
+
+## `test_html_search_and_print_styles()`
+
+*Сигнатура:*
+
+```python
+def test_html_search_and_print_styles(sample_result)
+```
+
+Тест-функция: проверяет сценарий «html search and print styles». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_html`. Структура: строк: 5.
+
+## `test_html_highlights_formulas()`
+
+*Сигнатура:*
+
+```python
+def test_html_highlights_formulas(sample_result)
+```
+
+Тест-функция: проверяет сценарий «html highlights formulas». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_html`. Структура: строк: 4.
 
 ## Кто использует
 

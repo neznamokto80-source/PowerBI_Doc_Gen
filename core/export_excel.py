@@ -102,6 +102,8 @@ def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int,
     """Записать группу строк с её заголовком; вернуть следующую свободную строку."""
     width = max(len(section.headers), 1)
     if block.title:
+        if block.anchor:
+            id_cells.setdefault(block.anchor, (ws.title, row_index))
         fill = PatternFill("solid", fgColor="E2EFDA")
         for column_index in range(1, width + 1):
             cell = ws.cell(row=row_index, column=column_index)
@@ -109,6 +111,11 @@ def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int,
             cell.border = BORDER
         title_cell = ws.cell(row=row_index, column=1, value=block.title)
         title_cell.font = Font(bold=True, color="0B3D66")
+        if block.subtitle and width > 1:
+            # Описание — отдельной ячейкой и серым, чтобы не путать с названием.
+            subtitle_cell = ws.cell(row=row_index, column=2,
+                                    value=f"({block.subtitle})")
+            subtitle_cell.font = Font(italic=True, color="6B7280")
         row_index += 1
     if block.note:
         note_cell = ws.cell(row=row_index, column=1, value=block.note)

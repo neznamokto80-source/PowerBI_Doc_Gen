@@ -498,6 +498,35 @@ def _anchor_slug(value: Any) -> str:
     return text or "x"
 
 
+_TRANSLIT = {
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e",
+    "ё": "e", "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k",
+    "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r",
+    "с": "s", "т": "t", "у": "u", "ф": "f", "х": "h", "ц": "c",
+    "ч": "ch", "ш": "sh", "щ": "sch", "ъ": "", "ы": "y", "ь": "",
+    "э": "e", "ю": "yu", "я": "ya",
+}
+
+
+def translit(value: Any) -> str:
+    """Латиница из русского текста — для стабильных якорей и имён."""
+    out: List[str] = []
+    for char in str(value or "").casefold():
+        if char in _TRANSLIT:
+            out.append(_TRANSLIT[char])
+        elif char.isalnum():
+            out.append(char)
+        else:
+            out.append("-")
+    slug = re.sub(r"-{2,}", "-", "".join(out)).strip("-")
+    return slug or "x"
+
+
+def section_anchor(name: str) -> str:
+    """Стабильный якорь раздела: не зависит от порядка разделов в документе."""
+    return f"sec-{translit(name)}"
+
+
 def page_anchor(page: "PageDoc") -> str:
     """Якорь листа отчёта."""
     return f"page-{_anchor_slug(page.page_id or page.name)}"

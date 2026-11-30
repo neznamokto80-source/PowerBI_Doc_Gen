@@ -1,7 +1,8 @@
 """Единое окно PowerBI DocGen.
 
-Слева — рельс разделов: сверху «Документировать», внизу — «Настройки»
-и «Справка». Внизу окна — общий журнал, в статус-баре — текущее состояние.
+Слева — рельс разделов: сверху «Документировать» и «Сравнение», внизу —
+«Настройки» и «Справка». Внизу окна — общий журнал, в статус-баре — текущее
+состояние.
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from PyQt5.QtWidgets import (
 from gui.context import AppContext
 from gui.log_panel import LogPanel
 from gui.version import APP_VERSION, app_title
+from gui.views.diff import DiffPage
 from gui.views.help import HelpPage
 from gui.views.settings import SettingsPage
 from gui.views.work import WorkPage
@@ -32,13 +34,14 @@ class ShellWindow(QMainWindow):
 
     SECTIONS = [
         ("work", "Документировать"),
+        ("diff", "Сравнение"),
         ("settings", "Настройки"),
         ("help", "Справка"),
     ]
 
     # Верхний блок рельса — работа с отчётом; нижний, после разделителя —
     # «Настройки» и «Справка», как в BO_API.
-    TOP_SECTIONS = ("work",)
+    TOP_SECTIONS = ("work", "diff")
     BOTTOM_SECTIONS = ("settings", "help")
 
     def __init__(self, context: AppContext | None = None, parent=None):
@@ -62,6 +65,7 @@ class ShellWindow(QMainWindow):
     def _build_pages(self) -> None:
         self.pages = {
             "work": WorkPage(self.context, self.log_panel_log),
+            "diff": DiffPage(self.context, self.log_panel_log),
             "settings": SettingsPage(self.context, self.log_panel_log),
             "help": HelpPage(self.context, self.log_panel_log),
         }

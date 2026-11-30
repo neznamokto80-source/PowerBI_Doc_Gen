@@ -159,7 +159,7 @@ def set_export_dir(self, value: str) -> None
 def _flag(self, key: str, default: bool=True) -> bool
 ```
 
-Вспомогательная функция «flag». Принимает: `key`, `default`. Возвращает `bool`. Вызывается из: `export_excel`, `export_html`. Структура: ветвлений: 2, строк: 5.
+Вспомогательная функция «flag». Принимает: `key`, `default`. Возвращает `bool`. Вызывается из: `compare`, `export_excel`, `export_html`. Структура: ветвлений: 2, строк: 5.
 
 #### `export_excel()`
 
@@ -169,7 +169,7 @@ def _flag(self, key: str, default: bool=True) -> bool
 def export_excel(self) -> bool
 ```
 
-Функция «export excel»: выгружает. Возвращает `bool`. Вызывает: `_flag`. Вызывается из: `export_documents`, `test_excel_formula_reference_is_hyperlink`, `test_excel_links_between_sections`, `test_excel_mockup_has_grid_and_positional`, `test_excel_sheets_and_headers`. Структура: строк: 2.
+Функция «export excel»: выгружает. Возвращает `bool`. Вызывает: `_flag`. Вызывается из: `export_documents`, `test_excel_catalog_link_resolves`, `test_excel_formula_reference_is_hyperlink`, `test_excel_links_between_sections`, `test_excel_mockup_has_grid_and_positional`. Структура: строк: 2.
 
 #### `set_export_excel()`
 
@@ -259,7 +259,7 @@ def last_dir(self) -> str
 def set_last_dir(self, value: str) -> None
 ```
 
-Функция «set last dir»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_on_finished`, `browse`. Структура: строк: 2.
+Функция «set last dir»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_browse`, `_on_finished`, `browse`. Структура: строк: 2.
 
 #### `status()`
 
@@ -269,7 +269,7 @@ def set_last_dir(self, value: str) -> None
 def status(self, message: str) -> None
 ```
 
-Функция «status». Принимает: `message`. Возвращает `None`. Вызывается из: `_on_failed`, `_on_finished`, `_open_visual`, `_show_structure`, `export_documents`. Структура: строк: 2.
+Функция «status». Принимает: `message`. Возвращает `None`. Вызывается из: `_on_done`, `_on_failed`, `_on_finished`, `_on_progress`, `_open_visual`. Структура: строк: 2.
 
 ## Кто использует
 

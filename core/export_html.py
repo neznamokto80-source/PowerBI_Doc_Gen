@@ -12,12 +12,14 @@ from __future__ import annotations
 
 import html
 import os
+import re
 from datetime import datetime
 from typing import Any, List, Optional, Sequence, Tuple
 
 from core.document import (
     Block,
     Link,
+    Muted,
     RichText,
     Section,
     build_document,
@@ -33,7 +35,7 @@ from core.mockup_grid import (
     grid_columns,
 )
 from core.mockup_positional import render_html as render_positional
-from core.schema import AnalysisResult, PageDoc
+from core.schema import AnalysisResult, PageDoc, translit
 
 CONTENTS_NAME = "Содержание отчета"
 # Служебные разделы lineage: в документ для Confluence не попадают.
@@ -71,6 +73,12 @@ _STYLE = """
   .pbi-code{margin:0;font-family:Consolas,monospace;font-size:11.5px;
     white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;
     max-width:100%;color:#1f2430}
+  .pbi-inline{font-family:Consolas,monospace;font-size:11.5px;color:#1f2430}
+  .pbi-c-kw{color:#0031a8;font-weight:600}
+  .pbi-c-fn{color:#7b2d8e}
+  .pbi-c-str{color:#a31515}
+  .pbi-c-num{color:#0b6b3a}
+  .pbi-c-com{color:#8a8a8a;font-style:italic}
   .pbi-group{border:1px solid #dfe3e8;border-radius:8px;margin:10px 0;background:#fff}
   .pbi-group>summary{cursor:pointer;padding:8px 12px;font-weight:600;font-size:14px;
     color:#00325f;background:#f3f7fb;border-radius:8px;list-style-position:inside}
@@ -78,6 +86,8 @@ _STYLE = """
   .pbi-group-body{padding:2px 12px 10px}
   .pbi-group .pbi-group{margin:8px 0}
   .pbi-group-note{color:#5b6472;font-size:12.5px;margin:8px 0 0}
+  .pbi-group-desc{color:#6b7280;font-weight:400}
+  .pbi-muted{color:#6b7280}
   .pbi-wrap .mockup-grid{table-layout:fixed;border-collapse:collapse;width:100%;background:#fff}
   .pbi-wrap .mockup-grid td{border:1px solid #c9ced6;padding:4px 6px;
     vertical-align:middle;min-height:20px}
@@ -107,11 +117,68 @@ _STYLE = """
   .pbi-toc a{display:block;padding:6px 9px;border-radius:6px;color:#374151;
     font-size:13px;text-decoration:none;border-left:3px solid transparent}
   .pbi-toc a:hover{background:#e7f1fa;color:#00325f}
+  .pbi-search{display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+    margin:0 0 10px}
+  .pbi-search input{flex:1;min-width:0;padding:6px 9px;border:1px solid #dfe3e8;
+    border-radius:6px;font:inherit;font-size:13px;color:#1f2937;background:#fff}
+  .pbi-search-count{color:#6b7280;font-size:12px;width:100%}
+  .pbi-expand{background:none;border:0;color:#0078d4;font:inherit;font-size:12px;
+    cursor:pointer;padding:0}
+  .pbi-expand:hover{text-decoration:underline}
   .pbi-footer{color:#6b7280;font-size:12.5px;padding:8px 4px 20px}
   @media (max-width:900px){
     .pbi-layout{grid-template-columns:1fr}
     .pbi-toc{order:-1}
   }
+  @media print{
+    .pbi-layout{display:block}
+    .pbi-toc,.pbi-search,.pbi-badge{display:none}
+    .pbi-content{border:0;padding:0}
+    .pbi-group{border:0}
+    .pbi-group>summary{background:none;padding-left:0}
+    .pbi-wrap tr,.pbi-wrap .mockup-canvas{page-break-inside:avoid}
+    .pbi-content a{color:#1f2937;text-decoration:none}
+    .pbi-content section{page-break-inside:auto}
+  }
+""".strip("\n")
+
+_SCRIPT = """
+(function(){
+  var box=document.getElementById('pbi-filter');
+  if(!box){return;}
+  var out=document.getElementById('pbi-filter-count');
+  function apply(){
+    var q=box.value.trim().toLowerCase();
+    var total=0;
+    document.querySelectorAll('.pbi-content section').forEach(function(sec){
+      var hits=0;
+      sec.querySelectorAll('tbody tr').forEach(function(row){
+        var ok=!q||row.textContent.toLowerCase().indexOf(q)>=0;
+        row.style.display=ok?'':'none';
+        if(ok){hits++;}
+      });
+      var any=!q||hits>0||sec.textContent.toLowerCase().indexOf(q)>=0;
+      sec.style.display=any?'':'none';
+      if(q){
+        sec.querySelectorAll('details').forEach(function(d){
+          if(d.textContent.toLowerCase().indexOf(q)>=0){d.open=true;}
+        });
+      }
+      if(any){total++;}
+    });
+    out.textContent=q?('разделов: '+total):'';
+  }
+  box.addEventListener('input',apply);
+  document.getElementById('pbi-expand').addEventListener('click',function(){
+    document.querySelectorAll('.pbi-content details').forEach(function(d){d.open=true;});
+  });
+  document.getElementById('pbi-collapse').addEventListener('click',function(){
+    document.querySelectorAll('.pbi-content details').forEach(function(d){d.open=false;});
+  });
+  window.addEventListener('beforeprint',function(){
+    document.querySelectorAll('.pbi-content details').forEach(function(d){d.open=true;});
+  });
+})();
 """.strip("\n")
 
 _LAYOUT_STYLE = ("display:grid;grid-template-columns:minmax(0,1fr) 285px;"
@@ -123,6 +190,24 @@ CODE_HEADERS = {
     "Формула (DAX)", "Формула (если вычисляемый)", "Как создается",
     "DAX-выражение", "Выражение M", "Правило RLS",
 }
+
+# Ключевые слова DAX и M — подсвечиваются в формулах.
+CODE_KEYWORDS = {
+    "var", "return", "in", "not", "and", "or", "true", "false", "blank",
+    "evaluate", "define", "measure", "column", "table", "function", "order",
+    "by", "asc", "desc", "start", "at", "let", "each", "then", "else",
+    "try", "otherwise", "error", "type", "meta", "null", "as", "is",
+    "optional",
+}
+
+_CODE_TOKEN = re.compile(
+    r"(?P<comment>//[^\n]*|/\*.*?\*/)"
+    r"|(?P<string>\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*')"
+    r"|(?P<number>\d+(?:[.,]\d+)?)"
+    r"|(?P<word>[A-Za-z_А-Яа-яЁё][\w.А-Яа-яЁё]*)"
+    r"|(?P<other>.)",
+    re.S,
+)
 
 GRID_CLASSES = {
     KIND_ZONE: "mockup-zone",
@@ -141,26 +226,66 @@ def _link_html(value: Link) -> str:
     return f'<a href="{_escape(value.href)}">{_escape(value.text)}</a>'
 
 
+def _highlight_code(text: str) -> str:
+    """Подсветка DAX/M: ключевые слова, функции, строки, числа, комментарии."""
+    parts: List[str] = []
+    position = 0
+    for match in _CODE_TOKEN.finditer(text):
+        if match.start() > position:
+            parts.append(_escape(text[position:match.start()]))
+        position = match.end()
+        token = match.group()
+        kind = match.lastgroup
+        if kind == "comment":
+            parts.append(f'<span class="pbi-c-com">{_escape(token)}</span>')
+        elif kind == "string":
+            parts.append(f'<span class="pbi-c-str">{_escape(token)}</span>')
+        elif kind == "number":
+            parts.append(f'<span class="pbi-c-num">{_escape(token)}</span>')
+        elif kind == "word" and token.casefold() in CODE_KEYWORDS:
+            parts.append(f'<span class="pbi-c-kw">{_escape(token)}</span>')
+        elif kind == "word" and text[position:position + 40].lstrip().startswith("("):
+            parts.append(f'<span class="pbi-c-fn">{_escape(token)}</span>')
+        else:
+            parts.append(_escape(token))
+    if position < len(text):
+        parts.append(_escape(text[position:]))
+    return "".join(parts)
+
+
 def _text_html(value: Any, code: bool) -> str:
-    text = _escape(cell_text(value))
-    return text if code else text.replace("\n", "<br>")
+    text = cell_text(value)
+    if code:
+        return _highlight_code(text)
+    return _escape(text).replace("\n", "<br>")
+
+
+def _muted_html(value: Muted) -> str:
+    return f'<span class="pbi-muted">{_escape(cell_text(value))}</span>'
 
 
 def _cell_html(value: Any, code: bool = False) -> str:
     """Ячейка таблицы: текст, ссылка или несколько фрагментов."""
     if isinstance(value, RichText):
         inner = "".join(
-            _link_html(part) if isinstance(part, Link) else _text_html(part, code)
+            _link_html(part) if isinstance(part, Link)
+            else _muted_html(part) if isinstance(part, Muted)
+            else _text_html(part, code)
             for part in value.parts
         )
         return f'<pre class="pbi-code">{inner}</pre>' if code else inner
     if isinstance(value, Link):
         return _link_html(value)
+    if isinstance(value, Muted):
+        return _muted_html(value)
     text = cell_text(value)
     if text == "—":
         return "—"
-    if code and "\n" in text:
-        return f'<pre class="pbi-code">{_escape(text)}</pre>'
+    if code:
+        body = _highlight_code(text)
+        if "\n" in text:
+            return f'<pre class="pbi-code">{body}</pre>'
+        return f'<code class="pbi-inline">{body}</code>'
     return _escape(text).replace("\n", "<br>")
 
 
@@ -195,8 +320,12 @@ def _block_html(section: Section, block: Block) -> str:
     expanded = bool(block.title)
     if expanded:
         anchor = f' id="{_escape(block.anchor)}"' if block.anchor else ""
+        summary = _escape(block.title)
+        if block.subtitle:
+            summary += (' <span class="pbi-group-desc">'
+                        f"({_escape(block.subtitle)})</span>")
         parts.append(f'<details class="pbi-group"{anchor}>')
-        parts.append(f"<summary>{_escape(block.title)}</summary>")
+        parts.append(f"<summary>{summary}</summary>")
         parts.append('<div class="pbi-group-body">')
     if block.note:
         parts.append(f'<p class="pbi-group-note">{_escape(block.note)}</p>')
@@ -286,8 +415,9 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
 
     if mockup != "none" and result.report.has_report_layer:
         # Свой префикс: анкоры разделов заняты, в том числе скрытыми lineage.
-        for number, page in enumerate(result.report.pages, start=1):
-            rendered.append((f"mockup-{number}", f"Макет листа: {page.name}",
+        for page in result.report.pages:
+            rendered.append((f"mockup-{translit(page.name)}",
+                             f"Макет листа: {page.name}",
                              _mockup_html(page, mockup)))
 
     contents = _section_html(_contents_section(rendered))
@@ -327,6 +457,15 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
         + "\n\n".join("      " + part for part in body)
         + "\n\n    </main>\n\n"
         f'    <aside class="pbi-toc" style="{_TOC_STYLE}">\n'
+        '      <div class="pbi-search">\n'
+        '        <input type="search" id="pbi-filter" '
+        'placeholder="Поиск по документу…" aria-label="Поиск по документу">\n'
+        '        <button type="button" class="pbi-expand" id="pbi-expand">'
+        "Раскрыть все</button>\n"
+        '        <button type="button" class="pbi-expand" id="pbi-collapse">'
+        "Свернуть все</button>\n"
+        '        <span class="pbi-search-count" id="pbi-filter-count"></span>\n'
+        "      </div>\n"
         "      <h2>Содержание</h2>\n"
         '      <nav aria-label="Содержание">\n'
         f"        <ol>{''.join(nav)}</ol>\n"
@@ -334,6 +473,7 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
         "    </aside>\n\n"
         "  </div>\n\n"
         f'  <div class="pbi-footer">{_escape(footer)}</div>\n\n'
+        f"  <script>{_SCRIPT}</script>\n\n"
         "</div>\n"
     )
 

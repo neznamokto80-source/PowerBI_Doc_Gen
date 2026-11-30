@@ -14,13 +14,14 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, List, NamedTuple, Sequence
 
-from core.lineage import name_key
+from core.lineage import RELATION_LINK, name_key
 from core.schema import (
     EMPTY,
     AnalysisResult,
     data_type_label,
     field_anchor,
     page_anchor,
+    section_anchor,
     text_or_dash,
     visual_anchor,
 )
@@ -42,6 +43,12 @@ class RichText(NamedTuple):
     parts: Sequence[Any]
 
 
+class Muted(NamedTuple):
+    """Второстепенный текст: пояснение рядом с названием (не само название)."""
+
+    text: Any
+
+
 @dataclass
 class Block:
     """Группа строк раздела: таблица модели, лист отчёта, визуал."""
@@ -49,6 +56,7 @@ class Block:
     title: str = ""
     anchor: str = ""
     note: str = ""
+    subtitle: str = ""
     rows: List[Sequence[Any]] = field(default_factory=list)
     anchors: List[str] = field(default_factory=list)
     blocks: List["Block"] = field(default_factory=list)
@@ -62,8 +70,9 @@ class Block:
         self.anchors.append(anchor)
 
     def add_block(self, title: str = "", anchor: str = "",
-                  note: str = "") -> "Block":
-        block = Block(title=title, anchor=anchor, note=note)
+                  note: str = "", subtitle: str = "") -> "Block":
+        block = Block(title=title, anchor=anchor, note=note,
+                      subtitle=subtitle)
         self.blocks.append(block)
         return block
 
@@ -102,8 +111,9 @@ class Section:
         self.blocks[0].add(row, anchor)
 
     def add_block(self, title: str = "", anchor: str = "",
-                  note: str = "") -> Block:
-        block = Block(title=title, anchor=anchor, note=note)
+                  note: str = "", subtitle: str = "") -> Block:
+        block = Block(title=title, anchor=anchor, note=note,
+                      subtitle=subtitle)
         self.blocks.append(block)
         return block
 
@@ -112,7 +122,7 @@ def cell_text(value: Any) -> str:
     """Плоский текст ячейки — для Excel и для поиска ID."""
     if value is None:
         return EMPTY
-    if isinstance(value, Link):
+    if isinstance(value, (Link, Muted)):
         return cell_text(value.text)
     if isinstance(value, RichText):
         text = "".join(cell_text(part) for part in value.parts)
@@ -208,6 +218,33 @@ def _formula_links(result: AnalysisResult, expression: str,
     return RichText(parts)
 
 
+def _table_description(table: Any) -> str:
+    """Описание таблицы одной строкой (пусто, если описания нет)."""
+    return " ".join((table.description or "").split())
+
+
+def _table_link(table: Any) -> Any:
+    """Название таблицы — ссылка на её группу в «Столбцах» или «Мерах».
+
+    В «Справочнике таблиц» описание уже есть отдельной колонкой, поэтому
+    в скобках оно не повторяется.
+    """
+    if table.columns:
+        return Link(table.name, f"#cols-{table.table_id}")
+    if table.measures:
+        return Link(table.name, f"#measures-{table.table_id}")
+    return table.name
+
+
+def _table_ref(table: Any) -> Any:
+    """Ссылка на строку таблицы в «Справочнике таблиц» с описанием в скобках."""
+    label: Any = Link(table.name, f"#row-{table.table_id}")
+    description = _table_description(table)
+    if not description:
+        return label
+    return RichText([label, Muted(f" ({description})")])
+
+
 def _data_type_text(column: Any) -> str:
     """Тип данных столбца; у вычисляемых — с пометкой «(DAX)»."""
     label = data_type_label(column.data_type)
@@ -259,7 +296,7 @@ def build_sections(result: AnalysisResult) -> List[Section]:
     tables_section = Section("Справочник таблиц", ["Имя таблицы", "Описание"])
     for table in model.tables:
         tables_section.add(
-            [table.name, text_or_dash(table.description)],
+            [_table_link(table), text_or_dash(table.description)],
             anchor=f"row-{table.table_id}",
         )
     sections.append(tables_section)
@@ -274,7 +311,8 @@ def build_sections(result: AnalysisResult) -> List[Section]:
         if not table.columns:
             continue
         block = columns_section.add_block(
-            title=table.name, anchor=f"cols-{table.table_id}",
+            title=table.name, subtitle=_table_description(table),
+            anchor=f"cols-{table.table_id}",
             note=f"Столбцов: {len(table.columns)}")
         for column in table.columns:
             block.add([
@@ -296,7 +334,8 @@ def build_sections(result: AnalysisResult) -> List[Section]:
         if not table.measures:
             continue
         block = measures_section.add_block(
-            title=table.name, anchor=f"measures-{table.table_id}",
+            title=table.name, subtitle=_table_description(table),
+            anchor=f"measures-{table.table_id}",
             note=f"Мер: {len(table.measures)}")
         for measure in table.measures:
             block.add([
@@ -313,7 +352,7 @@ def build_sections(result: AnalysisResult) -> List[Section]:
                              ["Таблица", "Тип источника", "Как создается"])
     for table in model.tables:
         source_section.add([
-            Link(table.name, f"#row-{table.table_id}"),
+            _table_ref(table),
             text_or_dash(_source_label(result, table.name)),
             _formula_links(result, table.source_expression),
         ], anchor=f"row-src-{table.table_id}")
@@ -326,7 +365,7 @@ def build_sections(result: AnalysisResult) -> List[Section]:
         if not table.is_calculated:
             continue
         calculated_section.add([
-            Link(table.name, f"#row-{table.table_id}"),
+            _table_ref(table),
             _formula_links(result, table.source_expression, table.table_id),
             len(table.columns),
             len(table.measures),
@@ -487,7 +526,77 @@ def build_sections(result: AnalysisResult) -> List[Section]:
     for row in result.statistics_rows():
         statistics.add(row)
     sections.append(statistics)
+
+    sections.append(build_gaps_section(result))
+    sections.append(build_unused_section(result))
     return sections
+
+
+def build_gaps_section(result: AnalysisResult) -> Section:
+    """«Что дополнить»: объекты модели без описания."""
+    model = result.model
+    section = Section("Что дополнить", ["Объект", "Что дополнить"])
+    groups = (
+        ("Таблицы", [(table.name, f"#row-{table.table_id}")
+                       for table in model.tables
+                       if not (table.description or "").strip()],
+         "Описание таблицы"),
+        ("Столбцы", [(f"{column.table}[{column.name}]",
+                       f"#row-{column.column_id}")
+                      for table in model.tables for column in table.columns
+                      if not (column.description or "").strip()],
+         "Описание столбца"),
+        ("Меры", [(measure.name, f"#row-{measure.measure_id}")
+                   for table in model.tables for measure in table.measures
+                   if not (measure.description or "").strip()],
+         "Описание меры"),
+    )
+    for title, items, what in groups:
+        if not items:
+            continue
+        block = section.add_block(title=f"{title} · {len(items)}")
+        for label, href in items:
+            block.add([Link(label, href), what])
+    if not section.blocks:
+        section.add(["Все объекты модели описаны", EMPTY])
+    return section
+
+
+def build_unused_section(result: AnalysisResult) -> Section:
+    """«Неиспользуемые объекты»: нет рёбер — значит нигде не участвует."""
+    section = Section("Неиспользуемые объекты",
+                      ["Объект", "Тип", "Почему считается неиспользуемым"])
+    graph = result.lineage
+    if graph is None:
+        section.add(["Граф зависимостей недоступен", EMPTY, EMPTY])
+        return section
+
+    used = set()
+    for edge in graph.edges:
+        used.add(edge.source_id)
+        if edge.relation == RELATION_LINK:
+            used.add(edge.target_id)
+
+    model = result.model
+    columns = [(f"{column.table}[{column.name}]", column.column_id)
+               for table in model.tables for column in table.columns
+               if column.column_id not in used]
+    measures = [(measure.name, measure.measure_id)
+                for table in model.tables for measure in table.measures
+                if measure.measure_id not in used]
+    reason = ("Нет ссылок в формулах и визуалах"
+              if result.report.has_report_layer
+              else "Нет ссылок в формулах (слой отчёта недоступен)")
+    for title, items, kind in (("Столбцы", columns, "Столбец"),
+                               ("Меры", measures, "Мера")):
+        if not items:
+            continue
+        block = section.add_block(title=f"{title} · {len(items)}")
+        for label, node_id in items:
+            block.add([Link(label, f"#row-{node_id}"), kind, reason])
+    if not section.blocks:
+        section.add(["Все объекты модели используются", EMPTY, EMPTY])
+    return section
 
 
 def build_focus_sections(result: AnalysisResult, focus: str) -> List[Section]:
@@ -536,9 +645,10 @@ def build_document(result: AnalysisResult,
         by_name = {section.name: section for section in base}
         by_name["Lineage_Upstream"] = focus_sections[0]
         by_name["Lineage_Downstream"] = focus_sections[1]
-    # Якоря разделов: «Содержание отчета» — первый, остальные — по порядку.
-    for index, section in enumerate(base, start=2):
-        section.anchor = f"sec-{index}"
+    # Якоря разделов — по названию, а не по порядку: вставка раздела
+    # в середину не ломает внешние ссылки на документ.
+    for section in base:
+        section.anchor = section_anchor(section.name)
     contents = build_contents(base)
-    contents.anchor = "sec-1"
+    contents.anchor = section_anchor(contents.name)
     return [contents] + base

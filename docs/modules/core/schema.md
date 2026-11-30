@@ -33,6 +33,7 @@
 | `EMPTY` | `'—'` |
 | `DATA_TYPE_LABELS` | `{'int64': 'Целое число', 'int32': 'Целое число', 'double': 'Десятичное число', '` |
 | `COLUMN_TYPE_LABELS` | `{'calculated': 'Вычисляемый столбец', 'calculatedTableColumn': 'Столбец вычисляе` |
+| `_TRANSLIT` | `{'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'e', 'ж': 'zh'` |
 | `_FIELD_ID` | `re.compile('^[AM]\\d+$')` |
 
 ## `data_type_label()`
@@ -266,7 +267,7 @@ def column(self, table: str, name: str) -> Optional[ColumnDoc]
 def measure(self, name: str) -> Optional[MeasureDoc]
 ```
 
-Функция «measure». Принимает: `name`. Возвращает `Optional[MeasureDoc]`. Вызывается из: `test_ids_are_assigned`, `test_measures_sorted_and_formatted`. Структура: ветвлений: 1, циклов: 2, строк: 6.
+Функция «measure». Принимает: `name`. Возвращает `Optional[MeasureDoc]`. Вызывается из: `test_diff_html_export`, `test_ids_are_assigned`, `test_measure_and_description_changes`, `test_measures_sorted_and_formatted`. Структура: ветвлений: 1, циклов: 2, строк: 6.
 
 #### `all_columns()`
 
@@ -528,6 +529,26 @@ def _anchor_slug(value: Any) -> str
 
 Безопасная часть якоря: буквы, цифры, «-» и «_».
 
+## `translit()`
+
+*Сигнатура:*
+
+```python
+def translit(value: Any) -> str
+```
+
+Латиница из русского текста — для стабильных якорей и имён.
+
+## `section_anchor()`
+
+*Сигнатура:*
+
+```python
+def section_anchor(name: str) -> str
+```
+
+Стабильный якорь раздела: не зависит от порядка разделов в документе.
+
 ## `page_anchor()`
 
 *Сигнатура:*
@@ -577,6 +598,7 @@ def field_anchor(field_id: Any) -> str
 ## Кто использует
 
 - [`core.analyzer`](analyzer.md)
+- [`core.diff`](diff.md)
 - [`core.document`](document.md)
 - [`core.export_excel`](export_excel.md)
 - [`core.export_html`](export_html.md)
@@ -587,4 +609,5 @@ def field_anchor(field_id: Any) -> str
 - [`core.pbit_report`](pbit_report.md)
 - [`core.pbix_reader`](pbix_reader.md)
 - [`gui.context`](../gui/context.md)
+- [`tests.test_diff`](../tests/test_diff.md)
 - [`tests.test_lineage`](../tests/test_lineage.md)

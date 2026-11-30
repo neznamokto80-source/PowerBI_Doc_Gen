@@ -73,5 +73,6 @@ def fill_table(table: QTableWidget, section: Section, max_rows: int=3000) -> Non
 
 ## Кто использует
 
+- [`gui.views.diff`](diff.md)
 - [`gui.views.docs`](docs.md)
 - [`gui.views.settings`](settings.md)

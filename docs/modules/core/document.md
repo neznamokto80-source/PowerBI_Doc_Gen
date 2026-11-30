@@ -29,8 +29,8 @@ Excel и в HTML-фрагмент: расхождений между форма�
 
 **Модули проекта:**
 
-- from [`core.lineage`](lineage.md) import name_key
-- from [`core.schema`](schema.md) import EMPTY, AnalysisResult, data_type_label, field_anchor, page_anchor, text_or_dash, visual_anchor
+- from [`core.lineage`](lineage.md) import RELATION_LINK, name_key
+- from [`core.schema`](schema.md) import EMPTY, AnalysisResult, data_type_label, field_anchor, page_anchor, section_anchor, text_or_dash, visual_anchor
 
 ## Константы
 
@@ -52,6 +52,12 @@ Excel и в HTML-фрагмент: расхождений между форма�
 *Базовые классы:* `NamedTuple`
 
 Ячейка из нескольких фрагментов: текст и ссылки.
+
+## Класс `Muted`
+
+*Базовые классы:* `NamedTuple`
+
+Второстепенный текст: пояснение рядом с названием (не само название).
 
 ## Класс `Block`
 
@@ -79,17 +85,17 @@ def count(self) -> int
 def add(self, row: Sequence[Any], anchor: str='') -> None
 ```
 
-Функция «add»: добавляет. Принимает: `row`, `anchor`. Возвращает `None`. Вызывается из: `_collect_callers`, `_contents_section`, `_rows_block`, `_walk`, `build_contents`. Структура: строк: 3.
+Функция «add»: добавляет. Принимает: `row`, `anchor`. Возвращает `None`. Вызывается из: `_collect_callers`, `_compare_block`, `_contents_section`, `_rows_block`, `_walk`. Структура: строк: 3.
 
 #### `add_block()`
 
 *Сигнатура:*
 
 ```python
-def add_block(self, title: str='', anchor: str='', note: str='') -> 'Block'
+def add_block(self, title: str='', anchor: str='', note: str='', subtitle: str='') -> 'Block'
 ```
 
-Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`. Возвращает `'Block'`. Вызывается из: `_contents_section`, `build_contents`, `build_sections`. Структура: строк: 5.
+Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`, `subtitle`. Возвращает `'Block'`. Вызывается из: `_compare_block`, `_contents_section`, `build_contents`, `build_gaps_section`, `build_sections`. Структура: строк: 6.
 
 ## Класс `Section`
 
@@ -134,10 +140,10 @@ def add(self, row: Sequence[Any], anchor: str='') -> None
 *Сигнатура:*
 
 ```python
-def add_block(self, title: str='', anchor: str='', note: str='') -> Block
+def add_block(self, title: str='', anchor: str='', note: str='', subtitle: str='') -> Block
 ```
 
-Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`. Возвращает `Block`. Вызывается из: `_contents_section`, `build_contents`, `build_sections`. Структура: строк: 5.
+Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`, `subtitle`. Возвращает `Block`. Вызывается из: `_compare_block`, `_contents_section`, `build_contents`, `build_gaps_section`, `build_sections`. Структура: строк: 6.
 
 #### Вложенные функции
 
@@ -185,6 +191,39 @@ def _formula_links(result: AnalysisResult, expression: str, owner_id: str='') ->
 
 Ссылки в DAX ведут к строкам разделов «Столбцы»/«Меры»; в Excel остаётся
 текст (одна ячейка — одна гиперссылка), а в HTML — все переходы.
+
+## `_table_description()`
+
+*Сигнатура:*
+
+```python
+def _table_description(table: Any) -> str
+```
+
+Описание таблицы одной строкой (пусто, если описания нет).
+
+## `_table_link()`
+
+*Сигнатура:*
+
+```python
+def _table_link(table: Any) -> Any
+```
+
+Название таблицы — ссылка на её группу в «Столбцах» или «Мерах».
+
+В «Справочнике таблиц» описание уже есть отдельной колонкой, поэтому
+в скобках оно не повторяется.
+
+## `_table_ref()`
+
+*Сигнатура:*
+
+```python
+def _table_ref(table: Any) -> Any
+```
+
+Ссылка на строку таблицы в «Справочнике таблиц» с описанием в скобках.
 
 ## `_data_type_text()`
 
@@ -236,6 +275,26 @@ def build_sections(result: AnalysisResult) -> List[Section]
 
 Полный набор разделов документа.
 
+## `build_gaps_section()`
+
+*Сигнатура:*
+
+```python
+def build_gaps_section(result: AnalysisResult) -> Section
+```
+
+«Что дополнить»: объекты модели без описания.
+
+## `build_unused_section()`
+
+*Сигнатура:*
+
+```python
+def build_unused_section(result: AnalysisResult) -> Section
+```
+
+«Неиспользуемые объекты»: нет рёбер — значит нигде не участвует.
+
 ## `build_focus_sections()`
 
 *Сигнатура:*
@@ -278,8 +337,10 @@ def build_document(result: AnalysisResult, focus: str='') -> List[Section]
 
 ## Кто использует
 
+- [`core.diff`](diff.md)
 - [`core.export_excel`](export_excel.md)
 - [`core.export_html`](export_html.md)
 - [`gui.views.base`](../gui/views/base.md)
 - [`gui.views.docs`](../gui/views/docs.md)
+- [`tests.test_diff`](../tests/test_diff.md)
 - [`tests.test_sample_integration`](../tests/test_sample_integration.md)

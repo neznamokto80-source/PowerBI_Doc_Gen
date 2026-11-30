@@ -123,7 +123,7 @@ HTML-контейнер позиционного макета листа.
 def _escape(text: str) -> str
 ```
 
-Вспомогательная функция «escape». Принимает: `text`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_grid_html`, `_link_html`, `_table_html`. Структура: строк: 4.
+Вспомогательная функция «escape». Принимает: `text`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_grid_html`, `_highlight_code`, `_link_html`. Структура: строк: 4.
 
 ## `render_excel_blocks()`
 
