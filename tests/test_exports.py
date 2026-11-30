@@ -262,10 +262,12 @@ def test_section_anchors_are_stable(sample_result):
     assert 'href="#sec-stolbcy"' in html
 
 
-def test_html_search_and_print_styles(sample_result):
+def test_html_has_no_search_controls(sample_result):
     html = build_html(sample_result)
-    assert 'id="pbi-filter"' in html
-    assert 'id="pbi-expand"' in html
+    assert 'id="pbi-filter"' not in html
+    assert 'id="pbi-expand"' not in html
+    assert 'id="pbi-collapse"' not in html
+    assert "Раскрыть все" not in html and "Свернуть все" not in html
     assert "@media print" in html
 
 

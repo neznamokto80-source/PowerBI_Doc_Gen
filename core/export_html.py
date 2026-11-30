@@ -121,14 +121,6 @@ _STYLE = """
   .pbi-toc a{display:block;padding:6px 9px;border-radius:6px;color:#374151;
     font-size:13px;text-decoration:none;border-left:3px solid transparent}
   .pbi-toc a:hover{background:#e7f1fa;color:#00325f}
-  .pbi-search{display:flex;flex-wrap:wrap;gap:6px;align-items:center;
-    margin:0 0 10px}
-  .pbi-search input{flex:1;min-width:0;padding:6px 9px;border:1px solid #dfe3e8;
-    border-radius:6px;font:inherit;font-size:13px;color:#1f2937;background:#fff}
-  .pbi-search-count{color:#6b7280;font-size:12px;width:100%}
-  .pbi-expand{background:none;border:0;color:#0078d4;font:inherit;font-size:12px;
-    cursor:pointer;padding:0}
-  .pbi-expand:hover{text-decoration:underline}
   .pbi-footer{color:#6b7280;font-size:12.5px;padding:8px 4px 20px}
   @media (max-width:900px){
     .pbi-layout{grid-template-columns:1fr}
@@ -136,7 +128,7 @@ _STYLE = """
   }
   @media print{
     .pbi-layout{display:block}
-    .pbi-toc,.pbi-search,.pbi-badge{display:none}
+    .pbi-toc,.pbi-badge{display:none}
     .pbi-content{border:0;padding:0}
     .pbi-group{border:0}
     .pbi-group>summary{background:none;padding-left:0}
@@ -148,37 +140,6 @@ _STYLE = """
 
 _SCRIPT = """
 (function(){
-  var box=document.getElementById('pbi-filter');
-  if(!box){return;}
-  var out=document.getElementById('pbi-filter-count');
-  function apply(){
-    var q=box.value.trim().toLowerCase();
-    var total=0;
-    document.querySelectorAll('.pbi-content section').forEach(function(sec){
-      var hits=0;
-      sec.querySelectorAll('tbody tr').forEach(function(row){
-        var ok=!q||row.textContent.toLowerCase().indexOf(q)>=0;
-        row.style.display=ok?'':'none';
-        if(ok){hits++;}
-      });
-      var any=!q||hits>0||sec.textContent.toLowerCase().indexOf(q)>=0;
-      sec.style.display=any?'':'none';
-      if(q){
-        sec.querySelectorAll('details').forEach(function(d){
-          if(d.textContent.toLowerCase().indexOf(q)>=0){d.open=true;}
-        });
-      }
-      if(any){total++;}
-    });
-    out.textContent=q?('разделов: '+total):'';
-  }
-  box.addEventListener('input',apply);
-  document.getElementById('pbi-expand').addEventListener('click',function(){
-    document.querySelectorAll('.pbi-content details').forEach(function(d){d.open=true;});
-  });
-  document.getElementById('pbi-collapse').addEventListener('click',function(){
-    document.querySelectorAll('.pbi-content details').forEach(function(d){d.open=false;});
-  });
   function idFrom(hash){
     try{return decodeURIComponent((hash||'').replace(/^#/,'')||'');}catch(e){return '';}
   }
@@ -437,21 +398,6 @@ def _mockup_html(page: PageDoc, mode: str) -> str:
     return "".join(parts)
 
 
-def _search_html() -> str:
-    """Поле поиска и кнопки раскрытия — общие для документа и сравнения."""
-    return (
-        '      <div class="pbi-search">\n'
-        '        <input type="search" id="pbi-filter" '
-        'placeholder="Поиск по документу…" aria-label="Поиск по документу">\n'
-        '        <button type="button" class="pbi-expand" id="pbi-expand">'
-        "Раскрыть все</button>\n"
-        '        <button type="button" class="pbi-expand" id="pbi-collapse">'
-        "Свернуть все</button>\n"
-        '        <span class="pbi-search-count" id="pbi-filter-count"></span>\n'
-        "      </div>\n"
-    )
-
-
 def document_entries(result: AnalysisResult, focus: str = "",
                      mockup: str = "both",
                      sections: Optional[Sequence[Section]] = None
@@ -524,7 +470,6 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
         + "\n\n".join("      " + part for part in body)
         + "\n\n    </main>\n\n"
         f'    <aside class="pbi-toc" style="{_TOC_STYLE}">\n'
-        + _search_html() +
         "      <h2>Содержание</h2>\n"
         '      <nav aria-label="Содержание">\n'
         f"        <ol>{''.join(nav)}</ol>\n"

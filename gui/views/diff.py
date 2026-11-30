@@ -25,8 +25,8 @@ from PyQt5.QtWidgets import (
 
 from core.schema import AnalysisResult
 from core.snapshot import default_snapshot_name, save_snapshot
-from gui.views.base import (EmptyState, PageHeader, apply_path_width,
-                            fill_table)
+from gui.views.base import (PATH_LABEL_WIDTH, EmptyState, PageHeader,
+                            apply_path_width, fill_table)
 from gui.views.docs import DocsPanel
 from gui.views.export import ExportDialog
 from gui.worker import CompareWorker
@@ -129,9 +129,11 @@ class DiffPage(QWidget):
         browse = QPushButton("Выбрать…")
         browse.setObjectName("secondary")
         browse.clicked.connect(lambda: self._browse(edit))
+        caption = QLabel(label)
+        caption.setFixedWidth(PATH_LABEL_WIDTH)
         row = QHBoxLayout()
         row.setSpacing(8)
-        row.addWidget(QLabel(label))
+        row.addWidget(caption)
         row.addWidget(edit)
         row.addWidget(browse)
         if trailing is not None:

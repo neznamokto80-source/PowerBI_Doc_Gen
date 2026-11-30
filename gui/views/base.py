@@ -22,6 +22,8 @@ from core.document import Section, cell_text
 # Поле пути занимает четверть ширины окна.
 PATH_WIDTH_DIVISOR = 4
 MIN_PATH_WIDTH = 160
+# Общая ширина подписей «Было:»/«Стало:» — поля начинаются в одной колонке.
+PATH_LABEL_WIDTH = 64
 
 
 def path_field_width(widget) -> int:

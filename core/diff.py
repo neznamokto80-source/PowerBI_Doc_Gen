@@ -532,8 +532,7 @@ def build_diff_html(diff: DiffResult, title: str = "",
     новой версии: разделы модели, отчёта и макеты листов.
     """
     from core.export_html import (_LAYOUT_STYLE, _SCRIPT, _STYLE, _TOC_STYLE,
-                                  _escape, _search_html, _section_html,
-                                  document_entries)
+                                  _escape, _section_html, document_entries)
 
     changes = [(f"changes-{section.anchor or section_anchor(section.name)}",
                 section.name, _section_html(section))
@@ -590,7 +589,6 @@ def build_diff_html(diff: DiffResult, title: str = "",
         + "\n\n".join("      " + part for part in body)
         + "\n\n    </main>\n\n"
         f'    <aside class="pbi-toc" style="{_TOC_STYLE}">\n'
-        + _search_html() +
         "      <h2>Содержание</h2>\n"
         '      <nav aria-label="Содержание">\n'
         + "".join(nav) +

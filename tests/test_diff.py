@@ -138,7 +138,7 @@ def test_diff_html_export(sample_result, tmp_path):
     assert 'id="changes-sec-svodka-izmeneniy"' in html
     assert 'id="changes-sec-mery"' in html
     assert "Сводка изменений" in html
-    assert 'id="pbi-filter"' in html
+    assert 'id="pbi-filter"' not in html
     assert "hashchange" in html
     # В выгрузке есть и полная документация версии «стало».
     assert 'id="sec-mery"' in html

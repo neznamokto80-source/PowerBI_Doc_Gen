@@ -34,6 +34,7 @@
 | --- | --- |
 | `PATH_WIDTH_DIVISOR` | `4` |
 | `MIN_PATH_WIDTH` | `160` |
+| `PATH_LABEL_WIDTH` | `64` |
 
 ## `path_field_width()`
 

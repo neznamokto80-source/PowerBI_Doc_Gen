@@ -29,7 +29,7 @@
 
 - from [`core.schema`](../../core/schema.md) import AnalysisResult
 - from [`core.snapshot`](../../core/snapshot.md) import default_snapshot_name, save_snapshot
-- from [`gui.views.base`](base.md) import EmptyState, PageHeader, apply_path_width, fill_table
+- from [`gui.views.base`](base.md) import PATH_LABEL_WIDTH, EmptyState, PageHeader, apply_path_width, fill_table
 - from [`gui.views.docs`](docs.md) import DocsPanel
 - from [`gui.views.export`](export.md) import ExportDialog
 - from [`gui.worker`](../worker.md) import CompareWorker
@@ -76,7 +76,7 @@ def _build_ui(self) -> None
 def _file_row(self, layout: QVBoxLayout, label: str, trailing: QWidget | None=None) -> QLineEdit
 ```
 
-Вспомогательная функция «file row». Что делает: создаёт `QLineEdit`, `QPushButton`, `QHBoxLayout`, `QLabel`. Принимает: `layout`, `label`, `trailing`. Возвращает `QLineEdit`. Вызывается из: `_build_ui`. Структура: ветвлений: 1, строк: 17.
+Вспомогательная функция «file row». Что делает: создаёт `QLineEdit`, `QPushButton`, `QLabel`, `QHBoxLayout`. Принимает: `layout`, `label`, `trailing`. Возвращает `QLineEdit`. Вызывается из: `_build_ui`. Структура: ветвлений: 1, строк: 19.
 
 #### `resizeEvent()`
 

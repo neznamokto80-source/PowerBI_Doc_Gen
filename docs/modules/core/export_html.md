@@ -44,7 +44,7 @@
 | `CONTENTS_NAME` | `'Содержание отчета'` |
 | `LINEAGE_NAMES` | `{'Линейдж', 'Lineage_Upstream', 'Lineage_Downstream'}` |
 | `_STYLE` | `'\n  .pbi-wrap{font-family:"Segoe UI",Arial,Calibri,sans-serif;color:#1f2937;lin` |
-| `_SCRIPT` | `'\n(function(){\n  var box=document.getElementById(\'pbi-filter\');\n  if(!box){` |
+| `_SCRIPT` | `'\n(function(){\n  function idFrom(hash){\n    try{return decodeURIComponent((ha` |
 | `_LAYOUT_STYLE` | `'display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:26px;align-items:sta` |
 | `_TOC_STYLE` | `'position:sticky;top:14px;background:#fff;border:1px solid #dfe3e8;border-radius` |
 | `CODE_HEADERS` | `{'Формула (DAX)', 'Формула (если вычисляемый)', 'Как создается', 'DAX-выражение'` |
@@ -182,16 +182,6 @@ def _mockup_html(page: PageDoc, mode: str) -> str
 ```
 
 Блоки макета: сначала расположение, затем структура.
-
-## `_search_html()`
-
-*Сигнатура:*
-
-```python
-def _search_html() -> str
-```
-
-Поле поиска и кнопки раскрытия — общие для документа и сравнения.
 
 ## `document_entries()`
 

@@ -281,15 +281,15 @@ def test_section_anchors_are_stable(sample_result)
 
 Якоря разделов — по названию, а не по номеру раздела.
 
-## `test_html_search_and_print_styles()`
+## `test_html_has_no_search_controls()`
 
 *Сигнатура:*
 
 ```python
-def test_html_search_and_print_styles(sample_result)
+def test_html_has_no_search_controls(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «html search and print styles». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_html`. Структура: строк: 5.
+Тест-функция: проверяет сценарий «html has no search controls». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_html`. Структура: строк: 7.
 
 ## `test_html_opens_group_and_highlights_title()`
 
