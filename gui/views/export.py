@@ -38,7 +38,6 @@ class ExportDialog(QDialog):
         self.context = context
         self.log = log
         self.on_settings = on_settings
-        self._last_files: List[str] = []
         self.setWindowTitle("Выгрузка документации")
         self.setModal(True)
         self.setMinimumSize(640, 420)
@@ -84,24 +83,6 @@ class ExportDialog(QDialog):
         self.result_label.setObjectName("subtitle")
         self.result_label.setWordWrap(True)
         layout.addWidget(self.result_label)
-
-        actions = QHBoxLayout()
-        actions.setSpacing(8)
-        self.open_folder_button = QPushButton("Открыть папку")
-        self.open_folder_button.setObjectName("secondary")
-        self.open_folder_button.clicked.connect(self.open_folder)
-        self.open_excel_button = QPushButton("Открыть Excel")
-        self.open_excel_button.setObjectName("secondary")
-        self.open_excel_button.clicked.connect(lambda: self.open_file(".xlsx"))
-        self.open_html_button = QPushButton("Открыть HTML")
-        self.open_html_button.setObjectName("secondary")
-        self.open_html_button.clicked.connect(lambda: self.open_file(".html"))
-        for button in (self.open_folder_button, self.open_excel_button,
-                       self.open_html_button):
-            button.setEnabled(False)
-            actions.addWidget(button)
-        actions.addStretch()
-        layout.addLayout(actions)
         layout.addStretch()
 
         close_button = QPushButton("Закрыть")
@@ -187,25 +168,34 @@ class ExportDialog(QDialog):
             QMessageBox.critical(self, "Не удалось записать файл", str(error))
             return
 
-        self._last_files = files
         self.result_label.setText("Готово:\n" + "\n".join(files))
-        self.open_folder_button.setEnabled(True)
-        self.open_excel_button.setEnabled(any(path.endswith(".xlsx") for path in files))
-        self.open_html_button.setEnabled(any(path.endswith(".html") for path in files))
         self.context.status(f"Документы сформированы: {len(files)}")
-        QMessageBox.information(self, "Готово",
-                                "Сформированы файлы:\n" + "\n".join(files))
+        self._offer_open(files)
 
-    def open_folder(self) -> None:
-        folder = self.context.export_dir
-        if folder:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
+    def _offer_open(self, files: List[str]) -> None:
+        """Спросить, что открыть: единственный файл или папку с файлами.
 
-    def open_file(self, extension: str) -> None:
-        for path in self._last_files:
-            if path.endswith(extension) and os.path.isfile(path):
-                QDesktopServices.openUrl(QUrl.fromLocalFile(path))
-                return
+        Один файл — открываем его самого; несколько форматов — папку, чтобы
+        не выбирать между Excel и HTML.
+        """
+        if not files:
+            return
+        if len(files) == 1:
+            answer = QMessageBox.question(
+                self, "Готово",
+                f"Файл сформирован:\n{files[0]}\n\nОткрыть его?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+            if answer == QMessageBox.Yes:
+                QDesktopServices.openUrl(QUrl.fromLocalFile(files[0]))
+            return
+        answer = QMessageBox.question(
+            self, "Готово",
+            "Сформированы файлы:\n" + "\n".join(files)
+            + "\n\nОткрыть папку с ними?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        if answer == QMessageBox.Yes:
+            QDesktopServices.openUrl(
+                QUrl.fromLocalFile(os.path.dirname(files[0])))
 
     # ------------------------------------------------------------------ #
     #  Обновление
