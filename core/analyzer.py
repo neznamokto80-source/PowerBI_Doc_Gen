@@ -12,7 +12,7 @@ import zipfile
 from typing import Callable, List, Optional
 
 from core import pbit_model, pbit_report
-from core.lineage import build_lineage
+from core.lineage import build_lineage, name_key
 from core.pbit_reader import MODEL_PART, PbitReadError, normalize_name, read_package
 from core.pbix_reader import PbixReadError, pbix_absent_report_reason, read_pbix
 from core.schema import (
@@ -115,8 +115,9 @@ def _resolve_field(model: ModelDoc, query_ref: str):
             for column in table.columns:
                 if column.name.casefold() == folded:
                     return table, column.name, column.column_id, column.table_id
+        key = name_key(name)
         for measure in model.all_measures:
-            if measure.name.casefold() == folded:
+            if name_key(measure.name) == key:
                 owner = model.table(measure.table)
                 return owner, measure.name, measure.measure_id, measure.table_id
         for column in model.all_columns:

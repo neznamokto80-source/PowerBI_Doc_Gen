@@ -49,6 +49,18 @@ def _truthy(value: Any) -> bool:
     return str(value).strip().lower() in {"true", "1", "yes"}
 
 
+def _clean_name(value: Any) -> str:
+    """Имя без обрамляющих одинарных кавычек.
+
+    В DataModelSchema встречается имя меры ``'!7.0 Чистая прибыль'``:
+    в интерфейсе и в queryRef оно без кавычек.
+    """
+    text = str(value or "").strip()
+    if len(text) >= 2 and text.startswith("'") and text.endswith("'"):
+        text = text[1:-1].strip()
+    return text
+
+
 def _format_from_measure(measure: Dict[str, Any]) -> str:
     """Строка формата меры: поле, определение или аннотация ``Format``."""
     direct = str(measure.get("formatString") or "").strip()
@@ -138,7 +150,7 @@ def _parse_measures(table: Dict[str, Any], table_name: str) -> List[MeasureDoc]:
         if not isinstance(measure, dict):
             continue
         measures.append(MeasureDoc(
-            name=str(measure.get("name") or ""),
+            name=_clean_name(measure.get("name")),
             table=table_name,
             expression=as_multiline(measure.get("expression")),
             format_string=_format_from_measure(measure),

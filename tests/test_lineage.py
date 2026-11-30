@@ -105,6 +105,14 @@ def test_calculated_table_dependency():
     assert not any(edge.source_id == "A101" for edge in edges)
 
 
+def test_name_key_strips_quotes_and_bang():
+    """'!7.0 …', !7.0 … и 7.0 … — одно и то же имя."""
+    from core.lineage import name_key
+
+    assert name_key("'!7.0 Чистая прибыль'") == name_key("!7.0 Чистая прибыль")
+    assert name_key("!7.0 Чистая прибыль") == name_key("7.0 Чистая прибыль")
+
+
 def test_column_reference_respects_case():
     """'_ПланСчетов'[Код] и столбец «код» — один объект (Power BI без регистра)."""
     base = TableDoc(name="_ПланСчетов", columns=[

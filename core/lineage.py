@@ -30,6 +30,20 @@ RELATION_DERIVES = "Зависит от"
 # Контекст рёбер, которые приходят из DAX вычисляемой таблицы.
 CALCULATED_CONTEXT = "Вычисляемая таблица"
 
+def name_key(name: str) -> str:
+    """Ключ имени Power BI: без обрамляющих кавычек и ведущего «!».
+
+    В модели встречаются имена вида ``'!7.0 Чистая прибыль'``, а в queryRef —
+    ``!7.0 Чистая прибыль``; для сравнения они должны совпадать.
+    """
+    text = (name or "").strip()
+    if len(text) >= 2 and text.startswith("'") and text.endswith("'"):
+        text = text[1:-1].strip()
+    if text.startswith("!"):
+        text = text[1:].strip()
+    return text.casefold()
+
+
 _COLUMN_QUOTED = re.compile(r"'([^']+)'\s*\[([^\]]+)\]")
 _COLUMN_BARE = re.compile(r"(?<![\w\]\['])([A-Za-zА-Яа-я_][\w.]*)\s*\[([^\]]+)\]")
 _MEASURE_REF = re.compile(r"\[([^\]]+)\]")
@@ -185,7 +199,7 @@ def dax_references(expression: str, model: ModelDoc,
     text = expression or ""
     # Power BI нечувствителен к регистру в именах: '_ПланСчетов'[Код] и столбец
     # «код» — один и тот же объект, поэтому сравнение — по casefold.
-    measure_names = {measure.name.casefold() for measure in model.all_measures}
+    measure_names = {name_key(measure.name) for measure in model.all_measures}
     table_names = {table.name.casefold() for table in model.tables}
 
     columns: List[str] = []
@@ -228,8 +242,8 @@ def dax_references(expression: str, model: ModelDoc,
     measures: List[str] = []
     for match in _MEASURE_REF.finditer("".join(remaining)):
         name = match.group(1)
-        if (name.casefold() in measure_names
-                and name.casefold() != owner_measure.casefold()
+        if (name_key(name) in measure_names
+                and name_key(name) != name_key(owner_measure)
                 and name not in measures):
             measures.append(name)
             continue
@@ -258,7 +272,7 @@ def _column_index(model: ModelDoc) -> Dict[str, ColumnDoc]:
 
 
 def _measure_index(model: ModelDoc) -> Dict[str, MeasureDoc]:
-    return {measure.name.casefold(): measure for measure in model.all_measures}
+    return {name_key(measure.name): measure for measure in model.all_measures}
 
 
 def _table_index(model: ModelDoc) -> Dict[str, Any]:
@@ -306,7 +320,7 @@ def build_lineage(result: AnalysisResult) -> LineageGraph:
                     graph.add_edge(source.column_id, table.table_id,
                                    RELATION_DERIVES, CALCULATED_CONTEXT)
             for name in ref_measures:
-                source = measures.get(name.casefold())
+                source = measures.get(name_key(name))
                 if source is not None:
                     graph.add_edge(source.measure_id, table.table_id,
                                    RELATION_DERIVES, CALCULATED_CONTEXT)
@@ -326,7 +340,7 @@ def build_lineage(result: AnalysisResult) -> LineageGraph:
                 if source is not None and source.column_id != column.column_id:
                     graph.add_edge(source.column_id, column.column_id, RELATION_DERIVES)
             for name in ref_measures:
-                source = measures.get(name.casefold())
+                source = measures.get(name_key(name))
                 if source is not None:
                     graph.add_edge(source.measure_id, column.column_id, RELATION_DERIVES)
             for name in ref_tables:
@@ -342,7 +356,7 @@ def build_lineage(result: AnalysisResult) -> LineageGraph:
                 if source is not None:
                     graph.add_edge(source.column_id, measure.measure_id, RELATION_USES)
             for name in ref_measures:
-                source = measures.get(name.casefold())
+                source = measures.get(name_key(name))
                 if source is not None:
                     graph.add_edge(source.measure_id, measure.measure_id,
                                    RELATION_USES)

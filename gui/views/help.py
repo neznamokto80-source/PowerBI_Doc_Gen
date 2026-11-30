@@ -26,6 +26,7 @@ from PyQt5.QtWidgets import (
     QLabel,
     QTabWidget,
     QTextBrowser,
+    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -499,12 +500,37 @@ class HelpPage(QWidget):
         painter.end()
         return result
 
+    def _developer_info_html(self) -> str:
+        """Подписи и значения одной таблицей — как в BO_API."""
+        link = "#1e66f5" if self._is_light() else "#89b4fa"
+        caption = "#7c7f93" if self._is_light() else "#9399b2"
+        rows = [
+            ("Репозиторий:",
+             f'<a href="{REPOSITORY_URL}" style="color:{link};">'
+             f"{REPOSITORY_URL}</a>"),
+            ("E-mail:",
+             f'<a href="mailto:{DEVELOPER_EMAIL}" style="color:{link};">'
+             f"{DEVELOPER_EMAIL}</a>"),
+            ("Дата разработки:", DEVELOPMENT_DATE),
+            ("Версия:", f"{APP_NAME} {APP_VERSION} ({APP_DATE})"),
+        ]
+        cells = "".join(
+            f'<tr><td align="right" style="color:{caption};">{label}</td>'
+            f'<td style="padding-left:10px;">{value}</td></tr>'
+            for label, value in rows)
+        return f'<table cellspacing="0" cellpadding="2">{cells}</table>'
+
     def _create_developer_tab(self) -> QWidget:
-        """Вкладка «Разработчик»: автор, репозиторий, версия, библиотеки."""
+        """Вкладка «Разработчик»: автор, репозиторий, версия, библиотеки.
+
+        Вёрстка и цвета повторяют BO_API: карточка с аватаром, имя,
+        handle и таблица подписей; ниже — блок модулей моноширинным
+        текстом в рамке.
+        """
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(20, 18, 20, 18)
-        layout.setSpacing(12)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(16)
 
         card = QHBoxLayout()
         card.setSpacing(20)
@@ -514,7 +540,7 @@ class HelpPage(QWidget):
         card.addWidget(avatar, 0, Qt.AlignTop)
 
         info = QVBoxLayout()
-        info.setSpacing(4)
+        info.setSpacing(6)
         name = QLabel(DEVELOPER_NAME)
         name.setObjectName("section_title")
         info.addWidget(name)
@@ -522,17 +548,16 @@ class HelpPage(QWidget):
         handle.setObjectName("subtitle")
         info.addWidget(handle)
 
-        details = QLabel(
-            f"<p><b>Репозиторий:</b> "
-            f'<a href="{REPOSITORY_URL}">{REPOSITORY_URL}</a><br>'
-            f'<b>E-mail:</b> <a href="mailto:{DEVELOPER_EMAIL}">'
-            f"{DEVELOPER_EMAIL}</a><br>"
-            f"<b>Дата разработки:</b> {DEVELOPMENT_DATE}<br>"
-            f"<b>Версия:</b> {APP_NAME} {APP_VERSION} ({APP_DATE})</p>")
-        details.setOpenExternalLinks(True)
-        details.setWordWrap(True)
-        details.setTextFormat(Qt.RichText)
-        info.addWidget(details)
+        self.developer_info_text = QLabel()
+        self.developer_info_text.setObjectName("subtitle")
+        self.developer_info_text.setTextFormat(Qt.RichText)
+        self.developer_info_text.setOpenExternalLinks(True)
+        self.developer_info_text.setTextInteractionFlags(
+            Qt.TextBrowserInteraction)
+        self.developer_info_text.setWordWrap(True)
+        self.developer_info_text.setText(self._developer_info_html())
+        info.addWidget(self.developer_info_text)
+
         card.addLayout(info, 1)
         layout.addLayout(card)
 
@@ -540,12 +565,13 @@ class HelpPage(QWidget):
         title.setObjectName("section_title")
         layout.addWidget(title)
 
-        modules = QLabel(DEVELOPER_MODULES)
-        modules.setObjectName("help_text")
-        modules.setFont(QFont("Cascadia Code", 11))
-        modules.setWordWrap(True)
-        modules.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        layout.addWidget(modules, 1)
+        self.developer_modules_text = QTextEdit()
+        self.developer_modules_text.setObjectName("help_text")
+        self.developer_modules_text.setReadOnly(True)
+        self.developer_modules_text.setFont(QFont("Cascadia Code", 11))
+        self.developer_modules_text.setLineWrapMode(QTextEdit.WidgetWidth)
+        self.developer_modules_text.setPlainText(DEVELOPER_MODULES)
+        layout.addWidget(self.developer_modules_text, 1)
         return page
 
     # ------------------------------------------------------------------ #
@@ -567,6 +593,8 @@ class HelpPage(QWidget):
             return
         self._theme_name = theme_name
         self._apply_doc_style()
+        if getattr(self, "developer_info_text", None) is not None:
+            self.developer_info_text.setText(self._developer_info_html())
         self.refresh()
 
     def _show_file(self, browser: QTextBrowser, rel_path: str) -> None:

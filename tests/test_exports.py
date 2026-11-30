@@ -40,6 +40,27 @@ def test_excel_links_between_sections(sample_result, tmp_path):
     assert sheet.cell(row=2, column=3).hyperlink is not None
 
 
+def test_column_formula_has_links(sample_result):
+    """В формуле вычисляемого столбца — ссылка на используемое поле."""
+    from core.document import RichText, build_document
+
+    sections = {section.name: section for section in build_document(sample_result)}
+    row = next(item for item in sections["Столбцы"].rows if item[0] == "A103")
+    formula = row[10]
+    assert isinstance(formula, RichText)
+    links = [part for part in formula.parts if hasattr(part, "href")]
+    assert [(part.text, part.href) for part in links] == [("[Сумма]", "#row-A102")]
+
+
+def test_dependencies_skip_relationships(sample_result):
+    """Связь модели не попадает в «Зависимости» столбца."""
+    from core.document import build_document, cell_text
+
+    sections = {section.name: section for section in build_document(sample_result)}
+    row = next(item for item in sections["Столбцы"].rows if item[0] == "A201")
+    assert "A101" not in cell_text(row[-1])
+
+
 def test_dependency_links_are_stacked(sample_result, tmp_path):
     """Зависимости в ячейке идут друг под другом, а не в одну строку."""
     import re

@@ -38,7 +38,7 @@ _STYLE = """
   .pbi-layout{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:26px;align-items:start}
   .pbi-content{background:#fff;border:1px solid #dfe3e8;border-radius:10px;
     padding:26px 28px;min-width:0}
-  .pbi-content section{margin-bottom:38px;overflow-x:auto}
+  .pbi-content section{margin-bottom:38px;min-width:0}
   .pbi-content h2{font-size:21px;color:#00325f;border-bottom:2px solid #0078d4;
     padding-bottom:8px;margin:0 0 14px}
   .pbi-content h3{font-size:15px;color:#0b3d66;margin:18px 0 8px}
@@ -46,14 +46,15 @@ _STYLE = """
   .pbi-empty{border-left:4px solid #0078d4;background:#e7f1fa;padding:9px 13px;
     border-radius:0 6px 6px 0;margin:13px 0;font-size:13.5px}
   .pbi-wrap table{border-collapse:collapse;width:100%;font-size:13.5px;margin:12px 0}
-  .pbi-wrap th,.pbi-wrap td{border:1px solid #dfe3e8;padding:7px 9px;
-    text-align:left;vertical-align:top}
+  .pbi-wrap th,  .pbi-wrap td{border:1px solid #dfe3e8;padding:7px 9px;
+    text-align:left;vertical-align:top;overflow-wrap:anywhere}
   .pbi-wrap th{background:#e7f1fa;color:#00325f}
   .pbi-wrap tr:nth-child(even) td{background:#fafbfc}
   .pbi-content tr:target td{background:#fff3c4}
   .pbi-content :target{scroll-margin-top:14px}
   .pbi-code{margin:0;font-family:Consolas,monospace;font-size:11.5px;
-    white-space:pre-wrap;color:#1f2430}
+    white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
+    max-width:100%;color:#1f2430}
   .pbi-wrap .mockup-grid{table-layout:fixed;border-collapse:collapse;width:100%;background:#fff}
   .pbi-wrap .mockup-grid td{border:1px solid #c9ced6;padding:4px 6px;
     vertical-align:middle;min-height:20px}

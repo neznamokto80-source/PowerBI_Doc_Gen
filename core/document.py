@@ -11,11 +11,13 @@ from typing import Any, List, NamedTuple, Optional, Sequence
 
 from core.lineage import (
     RELATION_CONTAINS,
+    RELATION_LINK,
     RELATION_SUPPLY,
     TYPE_COLUMN,
     TYPE_MEASURE,
     TYPE_TABLE,
     LineageGraph,
+    name_key,
 )
 from core.schema import (
     EMPTY,
@@ -105,6 +107,76 @@ def node_link(node_id: str, node_type: str, name: str) -> Link:
     return Link(text, f"#row-{node_id.replace(':', '-')}")
 
 
+_COLUMN_QUOTED_REF = re.compile(r"'([^']+)'\s*\[([^\]]+)\]")
+_COLUMN_BARE_REF = re.compile(r"(?<![\w\]])([A-Za-zА-Яа-я_][\w.]*)\s*\[([^\]]+)\]")
+_BRACKET_REF = re.compile(r"\[([^\]]+)\]")
+
+
+def _formula_links(result: AnalysisResult, expression: str,
+                   owner_id: str = "") -> Any:
+    """Формула с ссылками на используемые поля, меры и таблицы.
+
+    Ссылки в DAX ведут к строкам разделов «Столбцы»/«Меры»; в Excel остаётся
+    текст (одна ячейка — одна гиперссылка), а в HTML — все переходы.
+    """
+    text = (expression or "").strip()
+    if not text:
+        return EMPTY
+    model = result.model
+    columns = {f"{column.table}[{column.name}]".casefold(): column
+               for column in model.all_columns}
+    tables = {table.name.casefold(): table for table in model.tables}
+    measures = {name_key(measure.name): measure for measure in model.all_measures}
+    by_name: dict = {}
+    for column in model.all_columns:
+        by_name.setdefault(name_key(column.name), []).append(column)
+
+    matches = []
+    consumed = []
+    for match in _COLUMN_QUOTED_REF.finditer(text):
+        column = columns.get(f"{match.group(1)}[{match.group(2)}]".casefold())
+        if column is not None:
+            matches.append((match.start(), match.end(), column.column_id))
+            consumed.append(match.span())
+    for match in _COLUMN_BARE_REF.finditer(text):
+        if any(start <= match.start() < end for start, end in consumed):
+            continue
+        table = tables.get(match.group(1).casefold())
+        if table is None:
+            continue
+        column = columns.get(f"{table.name}[{match.group(2)}]".casefold())
+        if column is not None:
+            matches.append((match.start(), match.end(), column.column_id))
+            consumed.append(match.span())
+    for match in _BRACKET_REF.finditer(text):
+        if any(start <= match.start() < end for start, end in consumed):
+            continue
+        name = match.group(1)
+        measure = measures.get(name_key(name))
+        if measure is not None:
+            matches.append((match.start(), match.end(), measure.measure_id))
+            continue
+        candidates = by_name.get(name_key(name), [])
+        if len(candidates) == 1:
+            matches.append((match.start(), match.end(), candidates[0].column_id))
+
+    matches = [item for item in matches if item[2] != owner_id]
+    if not matches:
+        return text
+    parts: List[Any] = []
+    position = 0
+    for start, end, node_id in sorted(matches):
+        if start < position:
+            continue
+        if start > position:
+            parts.append(text[position:start])
+        parts.append(Link(text[start:end], f"#row-{node_id}"))
+        position = end
+    if position < len(text):
+        parts.append(text[position:])
+    return RichText(parts)
+
+
 def _dependency_links(result: AnalysisResult, node_id: str) -> RichText:
     """Прямые зависимости узла по графу lineage (что на него влияет)."""
     graph: Optional[LineageGraph] = result.lineage
@@ -117,7 +189,9 @@ def _dependency_links(result: AnalysisResult, node_id: str) -> RichText:
     for edge in graph.edges:
         if edge.target_id != node_id:
             continue
-        if edge.relation in (RELATION_CONTAINS, RELATION_SUPPLY):
+        # Связи модели — не зависимости формулы: они живут в разделе «Связи»
+        # и в Lineage, а здесь показываем только то, что влияет на значение.
+        if edge.relation in (RELATION_CONTAINS, RELATION_SUPPLY, RELATION_LINK):
             continue
         key = edge.source_id
         if key in seen or key == node_id:
@@ -184,7 +258,7 @@ def build_sections(result: AnalysisResult) -> List[Section]:
                 text_or_dash(column.format_string),
                 text_or_dash(column.sort_by),
                 text_or_dash(column.summarize_by),
-                text_or_dash(column.expression),
+                _formula_links(result, column.expression, column.column_id),
                 _dependency_links(result, column.column_id),
             ])
     sections.append(Section(
