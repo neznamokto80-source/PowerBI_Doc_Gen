@@ -5,7 +5,7 @@
 Подробное описание архитектуры — в
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Модулей: **54**, функций и методов: **645**, из них без докстринга в коде (описание строится по коду): **389**.
+Модулей: **55**, функций и методов: **654**, из них без докстринга в коде (описание строится по коду): **395**.
 
 ## Как обновлять
 
@@ -31,7 +31,7 @@ python tools/gen_module_docs.py
 
 ## Оглавление по пакетам
 
-- [`(корень)`](modules/index.md) — 1
+- [`(корень)`](modules/index.md) — 2
 - [`core/`](modules/core/index.md) — 21
 - [`gui/`](modules/gui/index.md) — 7
   - [`gui/views/`](modules/gui/views/index.md) — 9
@@ -58,7 +58,7 @@ python tools/gen_module_docs.py
 
 | Пакет | Файлов | Назначение |
 | --- | --- | --- |
-| `(корень)` | 1 | Точка входа интерфейса: `run_gui.py`. |
+| `(корень)` | 2 | Точка входа интерфейса: `run_gui.py`. |
 | `core` | 21 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
 | `gui` | 16 | Интерфейс PowerBI DocGen (PyQt5). |
 | `tests` | 15 | Тесты PowerBI DocGen. |
@@ -85,6 +85,7 @@ python tools/gen_module_docs.py
 
 | Модуль | Назначение |
 | --- | --- |
+| [`build_exe.py`](modules/build_exe.md) | Скрипт сборки EXE-файла приложения через PyInstaller. |
 | [`core/__init__.py`](modules/core/__init__.md) | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
 | [`core/analyzer.py`](modules/core/analyzer.md) | Фасад анализа: определить формат файла, разобрать его и присвоить ID. |
 | [`core/diff.py`](modules/core/diff.md) | Сравнение двух версий отчёта: раздел «Что изменилось». |

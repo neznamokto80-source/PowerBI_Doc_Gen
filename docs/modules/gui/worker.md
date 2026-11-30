@@ -60,7 +60,7 @@ def __init__(self, path: str, on_disk: bool=False, parent=None)
 def run(self) -> None
 ```
 
-Функция «run»: выполняет. Возвращает `None`. Вызывает: `analyze`. Структура: строк: 10.
+Функция «run»: выполняет. Возвращает `None`. Вызывает: `analyze`. Вызывается из: `_build_gui`. Структура: строк: 10.
 
 ## Класс `CompareWorker`
 
@@ -94,7 +94,7 @@ def __init__(self, old, new_path: str, parent=None)
 def run(self) -> None
 ```
 
-Функция «run»: выполняет. Возвращает `None`. Вызывает: `compare_sources`, `_load`, `compare`. Структура: ветвлений: 2, строк: 29.
+Функция «run»: выполняет. Возвращает `None`. Вызывает: `compare_sources`, `_load`, `compare`. Вызывается из: `_build_gui`. Структура: ветвлений: 2, строк: 29.
 
 #### `_load()`
 

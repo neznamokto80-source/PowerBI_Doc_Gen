@@ -1,6 +1,6 @@
 # PowerBI DocGen
 
-Версия **1.02.02** от 30.11.2026.
+Версия **1.03.01** от 30.11.2026.
 
 Документация по отчётам Power BI: разбор `.pbit` и `.pbix`, просмотр в GUI,
 выгрузка в **Excel** и **HTML-фрагмент для Confluence** — с макетом листов.
@@ -204,10 +204,23 @@ python tools/gen_module_docs.py
 PBI_DOCGEN_SAMPLE=D:\path\to\report.pbit .venv\Scripts\python -m pytest -q
 ```
 
+## Сборка EXE
+
+Скрипт ``build_exe.py`` собирает один файл GUI через PyInstaller
+(аналогично BO_API, но только GUI). Зависит от ``PyInstaller`` и pbixray.
+В ``pyproject.toml`` нужные зависимости уже в ``dev``.
+
+    python -m pip install -e ".[dev]" pyinstaller pbixray
+    python build_exe.py            # dist/PowerBI_DocGen_GUI_v1.03.01.exe
+    python build_exe.py --dir      # папка в dist/ вместо одного файла
+    python build_exe.py --clean    # только очистка
+
+Результаты попадают в ``dist/``. Справка при запуске EXE работает,
+ведь README, ChangeLog и docs/ копируются внутрь.
+
 ## Ограничения
 
 - `.pbix` без встроенной модели (Live Connection) не читается;
 - строки данных VertiPaq не выгружаются — только метаданные;
 - оператор в правилах условного форматирования восстанавливается по AST и
-  может отличаться для экзотических условий;
-- сборка EXE не входит в текущую версию.
+  может отличаться для экзотических условий.

@@ -55,8 +55,8 @@ QComboBox::drop-down { border: none; width: 30px; }
 QComboBox QAbstractItemView { background-color: #313244; color: #cdd6f4; border: 1px solid #45475a; selection-background-color: #45475a; }
 QTableWidget { background-color: #1e1e2e; color: #cdd6f4; border: 1px solid #313244; border-radius: 8px; gridline-color: #313244; font-size: 12px; alternate-background-color: #2a2a3d; }
 QTableWidget::item { padding: 4px; }
-QTableWidget::item:alternate { background-color: #2a2a3d; color: #cdd6f4; }
-QTableWidget::item:selected { background-color: #45475a; color: #cdd6f4; }
+QTableWidget::item:alternate { padding: 4px; background-color: #2a2a3d; color: #cdd6f4; }
+QTableWidget::item:selected { padding: 4px; background-color: #45475a; color: #cdd6f4; }
 QHeaderView { background-color: #181825; }
 QHeaderView::section { background-color: #181825; color: #89b4fa; border: none; border-bottom: 1px solid #313244; padding: 8px; font-weight: 600; font-size: 12px; }
 QHeaderView::section:last { border-right: none; }
@@ -124,8 +124,8 @@ QComboBox::drop-down { border: none; width: 30px; }
 QComboBox QAbstractItemView { background-color: #ffffff; color: #4c4f69; border: 1px solid #ccd0da; selection-background-color: #e6e9ef; }
 QTableWidget { background-color: #ffffff; color: #4c4f69; border: 1px solid #ccd0da; border-radius: 8px; gridline-color: #ccd0da; font-size: 12px; alternate-background-color: #f2f4f7; }
 QTableWidget::item { padding: 4px; }
-QTableWidget::item:alternate { background-color: #f2f4f7; color: #4c4f69; }
-QTableWidget::item:selected { background-color: #dce0e8; color: #4c4f69; }
+QTableWidget::item:alternate { padding: 4px; background-color: #f2f4f7; color: #4c4f69; }
+QTableWidget::item:selected { padding: 4px; background-color: #dce0e8; color: #4c4f69; }
 QHeaderView { background-color: #e6e9ef; }
 QHeaderView::section { background-color: #e6e9ef; color: #1e66f5; border: none; border-bottom: 1px solid #ccd0da; padding: 8px; font-weight: 600; font-size: 12px; }
 QHeaderView::section:last { border-right: none; }

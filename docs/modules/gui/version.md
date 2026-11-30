@@ -19,8 +19,8 @@
 | Имя | Значение |
 | --- | --- |
 | `APP_NAME` | `'PowerBI DocGen'` |
-| `APP_VERSION` | `'1.02.02'` |
-| `APP_VERSION_PEP440` | `'1.02.02'` |
+| `APP_VERSION` | `'1.03.01'` |
+| `APP_VERSION_PEP440` | `'1.03.01'` |
 | `APP_DATE` | `'30.11.2026'` |
 
 ## `app_title()`
@@ -31,9 +31,10 @@
 def app_title(suffix: str='') -> str
 ```
 
-Заголовок окна: «PowerBI DocGen 1.02.02 — Раздел».
+Заголовок окна: «PowerBI DocGen 1.03.01 — Раздел».
 
 ## Кто использует
 
+- [`build_exe`](../build_exe.md)
 - [`gui.shell`](shell.md)
 - [`gui.views.help`](views/help.md)

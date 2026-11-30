@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6"]
+dev = ["pytest>=8.0", "ruff>=0.6", "pyinstaller>=6.0"]
 
 [project.scripts]
 pbi-docgen-gui = "run_gui:main"
