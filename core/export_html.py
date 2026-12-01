@@ -75,8 +75,8 @@ _STYLE = """
     border-radius:0 6px 6px 0;margin:13px 0;font-size:13.5px}
   .pbi-wrap table{border-collapse:collapse;width:100%;font-size:13.5px;margin:12px 0}
   .pbi-wrap th,  .pbi-wrap td{border:1px solid #dfe3e8;padding:7px 9px;
-    text-align:left;vertical-align:top;overflow-wrap:normal;word-break:normal;
-    hyphens:auto}
+    text-align:left;vertical-align:top;overflow-wrap:anywhere;
+    word-break:break-word;hyphens:auto}
   .pbi-wrap th{background:#e7f1fa;color:#00325f}
   .pbi-wrap tr:nth-child(even) td{background:#fafbfc}
   .pbi-content tr:target td{background:#fff3c4}
@@ -109,7 +109,8 @@ _STYLE = """
     padding:4px 6px;text-align:left;font-size:11.5px}
   .pbi-wrap .mockup-grid tbody tr:nth-child(even) td.mockup-cell{background:#fafbfc}
   .pbi-wrap .mockup-grid td{border:1px solid #c9ced6;padding:4px 6px;
-    vertical-align:middle;min-height:20px}
+    vertical-align:top;min-height:20px;overflow-wrap:anywhere;
+    word-break:break-word}
   .role-chip{display:inline-block;background:#e7f1fa;color:#0b3d66;
     border-radius:10px;padding:0 7px;font-size:11px;margin:1px 3px 1px 0;
     white-space:nowrap}
@@ -126,10 +127,12 @@ _STYLE = """
   .pbi-section-actions{margin:10px 0 0;text-align:right;font-size:12px}
   .pbi-section-actions a{text-decoration:none}
   .pbi-diagram{margin:12px 0;border:1px solid #dfe3e8;border-radius:8px;
-    background:#fbfcfe;padding:8px;overflow:auto}
-  .pbi-diagram svg{display:block;min-width:640px}
+    background:#fbfcfe;padding:8px;overflow:auto;max-width:100%}
+  .pbi-diagram svg{display:block;max-width:none;height:auto}
   .pbi-diagram-node text{dominant-baseline:middle}
   .pbi-diagram a:hover rect{stroke:#0078d4;stroke-width:2}
+  .pbi-diagram-link line{transition:stroke .12s}
+  .pbi-diagram-link:hover line{stroke:#0078d4}
   .pbi-wrap .mockup-zone{background:#e2efda;color:#0b3d66;font-weight:600}
   .pbi-wrap .mockup-section{background:#f2f2f2;color:#1f2430;font-weight:600}
   .pbi-wrap .mockup-h{background:#bdd7ee;color:#0b3d66;font-weight:600}
@@ -149,7 +152,8 @@ _STYLE = """
     overflow:hidden;text-overflow:ellipsis}
   .mockup-box-type{display:block;color:#5b6472;font-size:8px;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis}
-  .pbi-toc{background:#fff;border:1px solid #dfe3e8;border-radius:10px;padding:16px 14px}
+  .pbi-toc{background:#fff;border:1px solid #dfe3e8;border-radius:10px;padding:16px 14px;
+    position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
   .pbi-toc h2{margin:0 0 10px;font-size:14px;color:#00325f;text-transform:uppercase;
     letter-spacing:.4px}
   .pbi-toc h3{margin:14px 0 6px;font-size:12px;color:#5b6472;text-transform:uppercase;
@@ -165,8 +169,10 @@ _STYLE = """
     box-shadow:0 0 0 3px rgba(0,120,212,.45);z-index:99}
   .pbi-footer{color:#6b7280;font-size:12.5px;padding:8px 4px 20px}
   @media (max-width:900px){
-    .pbi-layout{grid-template-columns:1fr}
-    .pbi-toc{order:-1}
+    /* Содержание остаётся справа и на узкой странице: уехав наверх, оно
+       теряется при прокрутке длинного документа. */
+    .pbi-layout{grid-template-columns:minmax(0,1fr) 240px;gap:16px}
+    .pbi-content{padding:18px 16px}
   }
   @media print{
     .pbi-layout{display:block}
@@ -264,7 +270,8 @@ MOCKUP_LEGEND = (("Диаграмма", "#cfe2f3"), ("Таблица", "#fbe5d6"
 _LAYOUT_STYLE = ("display:grid;grid-template-columns:minmax(0,1fr) 285px;"
                  "gap:26px;align-items:start;")
 _TOC_STYLE = ("position:sticky;top:14px;background:#fff;border:1px solid #dfe3e8;"
-              "border-radius:10px;padding:16px 14px;")
+              "border-radius:10px;padding:16px 14px;"
+              "max-height:calc(100vh - 28px);overflow:auto;")
 
 CODE_HEADERS = {
     "Формула (DAX)", "Формула (если вычисляемый)", "Как создается",
@@ -288,6 +295,9 @@ _CODE_TOKEN = re.compile(
     r"|(?P<other>.)",
     re.S,
 )
+
+# Ширина колонок структуры: поле и примечание шире, служебные — уже.
+GRID_WIDTHS = ("4%", "11%", "25%", "13%", "9%", "5%", "11%", "22%")
 
 GRID_CLASSES = {
     KIND_ZONE: "mockup-zone",
@@ -456,6 +466,12 @@ def _grid_html(page: PageDoc, positional: bool = True) -> str:
     columns = grid_columns(rows)
     header = next((item for item in rows if item.kind == KIND_HEADER), None)
     parts: List[str] = ['<table class="mockup-grid">']
+    if header is not None and len(header.cells) == len(GRID_WIDTHS):
+        # Фиксированные ширины: иначе равные доли на восемь колонок узки
+        # для поля и примечания, и текст налезает на соседние ячейки.
+        parts.append("<colgroup>" + "".join(
+            f'<col style="width:{width}">' for width in GRID_WIDTHS) +
+            "</colgroup>")
     if header is not None:
         # Шапка закреплена при прокрутке длинной структуры.
         parts.append("<thead><tr>" + "".join(

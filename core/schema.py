@@ -197,11 +197,18 @@ class RelationshipDoc:
 
     @property
     def type_label(self) -> str:
-        """Тип связи по кардинальностям: «1 : 1», «1 ко многим» и т. п."""
-        left = str(self.from_cardinality or "").strip().casefold()
-        right = str(self.to_cardinality or "").strip().casefold()
+        """Тип связи по кардинальностям: «1 к 1», «многие к 1» и т. п.
+
+        Power BI для связи «многие к 1» не пишет кардинальности в файл: они
+        действуют по умолчанию, а явно сохраняются только отличные от
+        ``many``/``one``. Поэтому отсутствующая сторона читается как сторона
+        по умолчанию, иначе у обычной связи звезды тип всегда был бы «Не
+        указан».
+        """
+        left = str(self.from_cardinality or "").strip().casefold() or "many"
+        right = str(self.to_cardinality or "").strip().casefold() or "one"
         if left == "one" and right == "one":
-            return "1 : 1"
+            return "1 к 1"
         if left == "one" and right == "many":
             return "1 ко многим"
         if left == "many" and right == "one":
@@ -375,6 +382,8 @@ class VisualFieldDoc:
     level: str = ""
     # Неявная агрегация из запроса визуала: Sum, Average, Count…
     aggregation: str = ""
+    # Поле-параметр роли: что на самом деле занимает место поля.
+    parameter: str = ""
 
     @property
     def is_level(self) -> bool:

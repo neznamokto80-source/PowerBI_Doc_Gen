@@ -46,7 +46,12 @@ def test_relationship_type_and_direction_are_filled(sample_result):
 
 
 def test_relationship_labels_default_when_missing():
-    assert RelationshipDoc().type_label == "Не указан"
+    # Power BI не пишет кардинальности связи «многие к 1»: они по умолчанию.
+    assert RelationshipDoc().type_label == "многие к 1"
+    assert RelationshipDoc(from_cardinality="one",
+                           to_cardinality="one").type_label == "1 к 1"
+    assert RelationshipDoc(to_cardinality="many").type_label \
+        == "многие ко многим"
     assert RelationshipDoc().direction_label == "Односторонняя"
     assert RelationshipDoc(cross_filter="bothDirections").direction_label \
         == "Двунаправленная"

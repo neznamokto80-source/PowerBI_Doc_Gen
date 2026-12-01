@@ -99,6 +99,17 @@ def layout_metrics(diagram: DiagramDoc) -> Tuple[float, float]:
     return width, height
 
 
+def layout_bounds(diagram: DiagramDoc) -> Tuple[float, float, float, float]:
+    """Границы блоков без пустых полей слева и сверху."""
+    if not diagram.nodes:
+        return 0.0, 0.0, 0.0, 0.0
+    left = min(node.x for node in diagram.nodes)
+    top = min(node.y for node in diagram.nodes)
+    right = max(node.x + node.width for node in diagram.nodes)
+    bottom = max(node.y + node.height for node in diagram.nodes)
+    return left, top, right, bottom
+
+
 def _escape(text: Any) -> str:
     return html.escape("" if text is None else str(text), quote=True)
 
@@ -108,12 +119,23 @@ def _node_order(diagram: DiagramDoc) -> List[DiagramNodeDoc]:
                                                    node.table))
 
 
+def _link_tip(relation: RelationshipDoc) -> str:
+    """Подсказка связи: что с чем, состояние, тип и направление."""
+    return (f"{relation.from_ref} → {relation.to_ref} · {relation.state} · "
+            f"{relation.type_label} · {relation.direction_label}")
+
+
 def _links(diagram: DiagramDoc, model: ModelDoc,
-           anchors: Dict[str, str]) -> str:
-    """Линии связей между блоками; неактивные — штриховой линией."""
+           inner: Sequence[RelationshipDoc]) -> str:
+    """Линии связей между блоками; неактивные — штриховой линией.
+
+    У каждой линии есть подсказка с парой полей, состоянием, типом связи и
+    направлением фильтра: по рисунку это не прочитать, а связи на схеме
+    терялись.
+    """
     boxes = {node.table.casefold(): node for node in diagram.nodes}
     parts: List[str] = []
-    for relation in model.relationships:
+    for relation in inner:
         source = boxes.get((relation.from_table or "").casefold())
         target = boxes.get((relation.to_table or "").casefold())
         if source is None or target is None:
@@ -124,9 +146,16 @@ def _links(diagram: DiagramDoc, model: ModelDoc,
         y2 = target.y + target.height / 2
         color = LINE if relation.is_active else INACTIVE_LINE
         dash = "" if relation.is_active else ' stroke-dasharray="6 4"'
+        parts.append(f'<g class="pbi-diagram-link"><title>'
+                     f"{_escape(_link_tip(relation))}</title>")
+        # Широкая прозрачная линия — чтобы подсказка ловилась курсором.
+        parts.append(f'<line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2:.0f}" '
+                     f'y2="{y2:.0f}" stroke="transparent" stroke-width="10" '
+                     'pointer-events="stroke"/>')
         parts.append(
             f'<line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2:.0f}" y2="{y2:.0f}" '
             f'stroke="{color}" stroke-width="1.6"{dash}/>')
+        parts.append("</g>")
     return "".join(parts)
 
 
@@ -140,17 +169,26 @@ def render_html(diagram: DiagramDoc, model: ModelDoc,
     if not diagram.nodes:
         return '<p class="pbi-empty">В файле нет диаграммы модели.</p>'
     anchors = anchors or {}
-    width, height = layout_metrics(diagram)
-    width = max(width, 1.0)
-    height = max(height, 1.0)
+    left, top, right, bottom = layout_bounds(diagram)
+    width = max(right - left, 1.0)
+    height = max(bottom - top, 1.0)
+    # Схема рисуется в натуральных координатах: блоки сохраняют размер
+    # диаграммы Power BI, а не растягиваются на всю ширину документа.
+    shifted = [DiagramNodeDoc(table=node.table, x=node.x - left, y=node.y - top,
+                              width=node.width, height=node.height, z=node.z)
+               for node in diagram.nodes]
+    canvas = DiagramDoc(nodes=shifted, name=diagram.name,
+                        selected=diagram.selected, zoom=diagram.zoom,
+                        tables_locked=diagram.tables_locked)
     facts = {table.name.casefold() for table in model.tables
              if table.columns and not table.measures}
     parts: List[str] = [
         f'<div class="pbi-diagram"><svg viewBox="0 0 {width:.0f} {height:.0f}" '
-        f'width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">',
-        _links(diagram, model, anchors),
+        f'width="{width:.0f}" height="{height:.0f}" '
+        'xmlns="http://www.w3.org/2000/svg">',
+        _links(canvas, model, model.relationships),
     ]
-    for node in _node_order(diagram):
+    for node in _node_order(canvas):
         fill = FACT_FILL if node.table.casefold() in facts else DIM_FILL
         label = _escape(node.table)
         href = anchors.get(node.table.casefold(), "")
@@ -170,7 +208,9 @@ def render_html(diagram: DiagramDoc, model: ModelDoc,
     parts.append(
         '<p class="mockup-note">Таблицы расположены как на диаграмме модели '
         f'Power BI{"" if not diagram.name else f" («{_escape(diagram.name)}»)"}. '
-        'Связи — линии между блоками, неактивные — штриховой линией.</p>')
+        'Связи — линии между блоками, неактивные — штриховой линией; '
+        "наведите курсор на линию: пара полей, состояние, тип и "
+        "направление фильтра.</p>")
     return "".join(parts)
 
 

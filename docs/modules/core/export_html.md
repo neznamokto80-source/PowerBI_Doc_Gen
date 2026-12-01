@@ -58,6 +58,7 @@
 | `CODE_HEADERS` | `{'Формула (DAX)', 'Формула (если вычисляемый)', 'Как создается', 'DAX-выражение'` |
 | `CODE_KEYWORDS` | `{'var', 'return', 'in', 'not', 'and', 'or', 'true', 'false', 'blank', 'evaluate'` |
 | `_CODE_TOKEN` | `re.compile('(?P<comment>//[^\\n]*\|/\\*.*?\\*/)\|(?P<string>\\"(?:[^\\"]\|\\"\\")*\` |
+| `GRID_WIDTHS` | `('4%', '11%', '25%', '13%', '9%', '5%', '11%', '22%')` |
 | `GRID_CLASSES` | `{KIND_ZONE: 'mockup-zone', KIND_SECTION: 'mockup-section', KIND_HEADER: 'mockup-` |
 | `DIFF_ROW_TINTS` | `{'Добавлено': '#eef7e9', 'Удалено': '#fdecea', 'Изменено': '#fff8e1', 'Переимено` |
 
@@ -179,7 +180,7 @@ def _contents_section(entries: Sequence[Tuple[str, str, Optional[str]]]) -> Sect
 def _grid_html(page: PageDoc, positional: bool=True) -> str
 ```
 
-Вспомогательная функция «grid html». Принимает: `page`, `positional`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`. Вызывается из: `_mockup_html`. Структура: ветвлений: 10, циклов: 2, строк: 55.
+Вспомогательная функция «grid html». Принимает: `page`, `positional`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`. Вызывается из: `_mockup_html`. Структура: ветвлений: 11, циклов: 2, строк: 61.
 
 ## `_diagram_html()`
 

@@ -413,6 +413,24 @@ def _parse_field_parameters(single: Dict[str, Any]) -> Dict[str, str]:
     return result
 
 
+def _attach_parameters(fields: List[VisualFieldDoc],
+                       parameters: Dict[str, str]) -> None:
+    """Пометить поля ролей, которые занимает поле-параметр.
+
+    В проекции стоит конкретное поле (мера, выбранная в параметре), а
+    ``queryFieldParametersByRole`` показывает сам параметр. Без пометки в
+    структуре была видна только мера, и роль выглядела обычной.
+    """
+    if not parameters:
+        return
+    by_role = {(role or "").casefold(): reference
+               for role, reference in parameters.items()}
+    for item in fields:
+        reference = by_role.get((item.role or "").casefold())
+        if reference and not item.parameter:
+            item.parameter = reference
+
+
 def _parse_expansion(single: Dict[str, Any]) -> List[str]:
     """Раскрытые и свёрнутые уровни матрицы (``expansionStates``)."""
     result: List[str] = []
@@ -1216,11 +1234,14 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
                                       visual_type, title, f"{x:g}", f"{y:g}")
             parent_group_id = _string(config.get("parentGroupName"))
             fields: List[VisualFieldDoc] = []
+            field_parameters = (_parse_field_parameters(single)
+                                if isinstance(single, dict) else {})
             if not is_group:
                 fields = _merge_fields(
                     _parse_fields(config, container.get("query")),
                     _dynamic_fields(config),
                 )
+                _attach_parameters(fields, field_parameters)
             sort_by, sort_desc = _parse_sort(config, single)
             visual = VisualDoc(
                 visual_id=visual_id,
@@ -1246,8 +1267,7 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
                     _query_filters(container.get("query"), "Визуал"),
                     _transform_filters(container, "Визуал"),
                 ),
-                field_parameters=(_parse_field_parameters(single)
-                                  if isinstance(single, dict) else {}),
+                field_parameters=field_parameters,
                 expanded_levels=(_parse_expansion(single)
                                  if isinstance(single, dict) else []),
                 active_items=_transform_selection(container)[1],

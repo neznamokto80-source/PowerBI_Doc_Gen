@@ -52,9 +52,17 @@ def field_text(item: Any) -> str:
 
 
 def field_cell(item: Any) -> str:
-    """Текст ячейки структуры: поле и его вид."""
+    """Текст ячейки структуры: поле и его вид.
+
+    Если роль занимает поле-параметр, параметр стоит первым: без него в
+    строке оставалась только мера, случайно выбранная в параметре, и по
+    структуре нельзя было понять, что поле подменяется.
+    """
     text = field_text(item)
     kind = field_kind(item)
+    parameter = str(getattr(item, "parameter", "") or "").strip()
+    if parameter and text:
+        return f"{parameter} → {text} · {kind}"
     return f"{text} · {kind}" if text else kind
 
 
@@ -62,6 +70,12 @@ def visual_extras(visual: Any) -> List[str]:
     """Пометки визуала: поле-параметры, раскрытие уровней, выбор среза."""
     parts: List[str] = []
     parameters = getattr(visual, "field_parameters", None) or {}
+    # Параметр роли уже стоит в строке её поля — второй раз не повторяем.
+    shown = {(getattr(item, "role", "") or "").casefold()
+             for item in getattr(visual, "fields", None) or []
+             if getattr(item, "parameter", "")}
+    parameters = {role: reference for role, reference in parameters.items()
+                  if (role or "").casefold() not in shown}
     if parameters:
         parts.append("Поле-параметр: " + "; ".join(
             f"{role} → {reference}"

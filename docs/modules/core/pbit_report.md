@@ -220,6 +220,20 @@ def _parse_field_parameters(single: Dict[str, Any]) -> Dict[str, str]
 ``queryFieldParametersByRole`` показывает, что на самом деле роль
 занимает параметр («Y → Параметр[Параметр]»).
 
+## `_attach_parameters()`
+
+*Сигнатура:*
+
+```python
+def _attach_parameters(fields: List[VisualFieldDoc], parameters: Dict[str, str]) -> None
+```
+
+Пометить поля ролей, которые занимает поле-параметр.
+
+В проекции стоит конкретное поле (мера, выбранная в параметре), а
+``queryFieldParametersByRole`` показывает сам параметр. Без пометки в
+структуре была видна только мера, и роль выглядела обычной.
+
 ## `_parse_expansion()`
 
 *Сигнатура:*

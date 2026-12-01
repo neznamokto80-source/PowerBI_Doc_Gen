@@ -79,6 +79,16 @@ def layout_metrics(diagram: DiagramDoc) -> Tuple[float, float]
 
 Ширина и высота диаграммы по крайним блокам.
 
+## `layout_bounds()`
+
+*Сигнатура:*
+
+```python
+def layout_bounds(diagram: DiagramDoc) -> Tuple[float, float, float, float]
+```
+
+Границы блоков без пустых полей слева и сверху.
+
 ## `_escape()`
 
 *Сигнатура:*
@@ -99,15 +109,29 @@ def _node_order(diagram: DiagramDoc) -> List[DiagramNodeDoc]
 
 Вспомогательная функция «node order». Принимает: `diagram`. Возвращает `List[DiagramNodeDoc]`. Вызывается из: `render_html`, `rows`. Структура: строк: 3.
 
+## `_link_tip()`
+
+*Сигнатура:*
+
+```python
+def _link_tip(relation: RelationshipDoc) -> str
+```
+
+Подсказка связи: что с чем, состояние, тип и направление.
+
 ## `_links()`
 
 *Сигнатура:*
 
 ```python
-def _links(diagram: DiagramDoc, model: ModelDoc, anchors: Dict[str, str]) -> str
+def _links(diagram: DiagramDoc, model: ModelDoc, inner: Sequence[RelationshipDoc]) -> str
 ```
 
 Линии связей между блоками; неактивные — штриховой линией.
+
+У каждой линии есть подсказка с парой полей, состоянием, типом связи и
+направлением фильтра: по рисунку это не прочитать, а связи на схеме
+терялись.
 
 ## `render_html()`
 
