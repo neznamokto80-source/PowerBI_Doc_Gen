@@ -32,6 +32,8 @@ Layout содержит листы (``sections``), визуальные конт
 | --- | --- |
 | `COMPARISON_SYMBOLS` | `{0: '=', 1: '>', 2: '>=', 3: '<', 4: '<=', 5: '<>'}` |
 | `PROPERTY_LABELS` | `{'backColor': 'Значение (фон)', 'fontColor': 'Значение (шрифт)', 'fill': 'Значен` |
+| `OBJECT_ROLES` | `{'text': 'Текст', 'fill': 'Заливка', 'outline': 'Контур', 'shape': 'Фигура', 'ro` |
+| `FORMAT_SKIP_KEYS` | `('filter', 'selfFilter', 'Where', 'From', 'Conditional', 'selector')` |
 | `SPECIFIC_PROPERTIES` | `{'backColor', 'fontColor', 'dataBars', 'icon'}` |
 
 ## `_json_obj()`
@@ -72,7 +74,7 @@ def _number(value: Any, default: float=0.0) -> float
 def _string(value: Any) -> str
 ```
 
-Вспомогательная функция «string». Принимает: `value`. Возвращает `str`. Вызывается из: `_ast_text`, `_expr_fields`, `_find_column_refs`, `_literal_text`, `_page_hidden`. Структура: ветвлений: 1, строк: 2.
+Вспомогательная функция «string». Принимает: `value`. Возвращает `str`. Вызывается из: `_ast_text`, `_dynamic_fields`, `_expr_fields`, `_find_column_refs`, `_literal_text`. Структура: ветвлений: 1, строк: 2.
 
 ## `_unquote()`
 
@@ -164,13 +166,17 @@ def _parse_fields(config: Dict[str, Any], query: Any=None) -> List[VisualFieldDo
 *Сигнатура:*
 
 ```python
-def _expr_fields(node: Any, role: str, out: List[VisualFieldDoc], depth: int=0) -> None
+def _expr_fields(node: Any, role: str, out: List[VisualFieldDoc], depth: int=0, skip: Tuple[str, ...]=()) -> None
 ```
 
 Ссылки на меры и столбцы внутри выражения оформления.
 
-Динамический заголовок, подзаголовок и текст — тоже использование поля:
-без этих ссылок меры вида «! Update» попадали в «Неиспользуемые».
+Динамический заголовок, подзаголовок, текст и подписи фигуры — тоже
+использование поля: без этих ссылок меры вида «! Update» или мера в
+тексте фигуры (``objects.text``) попадали в «Неиспользуемые».
+
+``skip`` — ветки, которые разбираются отдельно (фильтры и условное
+форматирование).
 
 ## `_dynamic_fields()`
 
@@ -180,7 +186,11 @@ def _expr_fields(node: Any, role: str, out: List[VisualFieldDoc], depth: int=0) 
 def _dynamic_fields(config: Dict[str, Any]) -> List[VisualFieldDoc]
 ```
 
-Поля из динамических заголовков, подзаголовков и текста визуала.
+Поля из оформления визуала: заголовки, текст, заливка и подписи.
+
+Обходятся все объекты ``vcObjects`` и ``objects``: только так находятся
+меры, задающие текст и заливку фигуры (``objects.text``,
+``objects.fill``) — без этого они попадали в «Неиспользуемые».
 
 ## `_merge_fields()`
 

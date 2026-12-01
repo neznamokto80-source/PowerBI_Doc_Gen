@@ -75,6 +75,63 @@ def test_query_metadata_restores_real_field_name():
     assert fields[0].display_name == "700.1 точка безубыточности"
 
 
+def test_shape_measure_text_and_fill_are_fields():
+    """Текст и заливка фигуры задаются мерами — это использование поля."""
+    from core.pbit_report import _dynamic_fields
+
+    measure = {"Expression": {"SourceRef": {"Entity": "Measure"}}}
+    config = {"singleVisual": {"visualType": "shape", "objects": {
+        "text": [{"properties": {"text": {"expr": {
+            "Measure": {**measure, "Property": "! Заголовок"}}}}},
+                  {"properties": {"fontSize": {"expr": {
+                      "Literal": {"Value": "30D"}}}}}],
+        "fill": [{"properties": {"fillColor": {"solid": {"color": {"expr": {
+            "Measure": {**measure, "Property": "Цвет заливки"}}}}}}}],
+    }}}
+    found = {(item.role, item.field) for item in _dynamic_fields(config)}
+    assert ("Текст", "! Заголовок") in found
+    assert ("Заливка", "Цвет заливки") in found
+
+
+def test_shape_with_measures_keeps_fields_in_report():
+    """Поля фигуры доходят до ``VisualDoc.fields`` при разборе листа."""
+    shape = {"visualContainers": [{
+        "x": 1, "y": 2, "width": 3, "height": 4,
+        "config": json.dumps({
+            "name": "shape1",
+            "singleVisual": {"visualType": "shape", "objects": {
+                "text": [{"properties": {"text": {"expr": {
+                    "Measure": {"Property": "Подпись фигуры"}}}}}],
+            }},
+        }, ensure_ascii=False),
+    }]}
+    report = parse_report({"sections": [{
+        "name": "ReportSection1", "displayName": "Лист",
+        **shape,
+    }]})
+    visual = report.pages[0].visuals[0]
+    assert visual.visual_type == "shape"
+    assert [(item.role, item.field) for item in visual.fields] == [
+        ("Текст", "Подпись фигуры")]
+
+
+def test_format_filters_and_conditional_do_not_add_fields():
+    """Фильтры срезов и УФ разбираются отдельно и полей не добавляют."""
+    from core.pbit_report import _dynamic_fields
+
+    config = {"singleVisual": {"visualType": "slicer", "objects": {
+        "general": [{"properties": {"selfFilter": {"filter": {"Where": [
+            {"Condition": {"In": {"Expressions": [{"Column": {
+                "Expression": {"SourceRef": {"Source": "c"}},
+                "Property": "Дата"}}]}}}], "From": [
+            {"Name": "c", "Entity": "calendar"}]}}}}],
+        "values": [{"properties": {"backColor": {"solid": {"color": {
+            "expr": {"Conditional": {"Cases": [{"Condition": {
+                "Measure": {"Property": "Маржа"}}}]}}}}}}}],
+    }}}
+    assert _dynamic_fields(config) == []
+
+
 def test_visual_fields_roles():
     report = parse_report(layout())
     chart = report.pages[0].visuals[0]

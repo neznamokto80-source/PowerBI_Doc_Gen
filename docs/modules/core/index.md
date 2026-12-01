@@ -27,7 +27,7 @@
 | [`mockup_positional.py`](mockup_positional.md) | Позиционный макет листа: блоки пропорционально координатам Layout. | 12 | 229 |
 | [`pbit_model.py`](pbit_model.md) | Разбор слоя модели ``.pbit`` — ``DataModelSchema``. | 14 | 302 |
 | [`pbit_reader.py`](pbit_reader.md) | Чтение пакета ``.pbit``. | 10 | 161 |
-| [`pbit_report.py`](pbit_report.md) | Разбор слоя отчёта ``.pbit`` — часть ``Report/Layout``. | 31 | 777 |
+| [`pbit_report.py`](pbit_report.md) | Разбор слоя отчёта ``.pbit`` — часть ``Report/Layout``. | 31 | 802 |
 | [`pbix_reader.py`](pbix_reader.md) | Адаптер ``.pbix`` → :class:`ModelDoc` на основе ``pbixray``. | 13 | 282 |
 | [`rename_map.py`](rename_map.md) | Постоянная карта подтверждённых переименований. | 7 | 129 |
 | [`schema.py`](schema.md) | Единый контракт результата анализа Power BI. | 50 | 655 |

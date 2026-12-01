@@ -61,6 +61,36 @@ def test_query_metadata_restores_real_field_name()
 
 Имя из queryMetadata важнее queryRef: «700.1 …», а не «1 …».
 
+## `test_shape_measure_text_and_fill_are_fields()`
+
+*Сигнатура:*
+
+```python
+def test_shape_measure_text_and_fill_are_fields()
+```
+
+Текст и заливка фигуры задаются мерами — это использование поля.
+
+## `test_shape_with_measures_keeps_fields_in_report()`
+
+*Сигнатура:*
+
+```python
+def test_shape_with_measures_keeps_fields_in_report()
+```
+
+Поля фигуры доходят до ``VisualDoc.fields`` при разборе листа.
+
+## `test_format_filters_and_conditional_do_not_add_fields()`
+
+*Сигнатура:*
+
+```python
+def test_format_filters_and_conditional_do_not_add_fields()
+```
+
+Фильтры срезов и УФ разбираются отдельно и полей не добавляют.
+
 ## `test_visual_fields_roles()`
 
 *Сигнатура:*

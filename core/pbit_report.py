@@ -32,6 +32,31 @@ PROPERTY_LABELS = {
     "dataBars": "Значение (гистограмма)",
 }
 
+# Подписи объектов оформления (``objects``/``vcObjects``). Поле внутри них —
+# тоже использование поля модели: текст и заливка фигуры задаются мерами.
+OBJECT_ROLES = {
+    "text": "Текст",
+    "fill": "Заливка",
+    "outline": "Контур",
+    "shape": "Фигура",
+    "rotation": "Поворот",
+    "image": "Изображение",
+    "values": "Значения",
+    "dataLabels": "Подписи данных",
+    "cardTitle": "Заголовок карточки",
+    "dataPoint": "Точка данных",
+    "title": "Заголовок",
+    "subTitle": "Подзаголовок",
+    # ``general`` раньше давал роль «Текст» (тело текстового поля) — подпись
+    # сохранена, чтобы документ не менял названия ролей.
+    "general": "Текст",
+}
+
+# Ветки оформления, которые разбираются отдельно и полей визуала не дают:
+# фильтры срезов и условное форматирование.
+FORMAT_SKIP_KEYS = ("filter", "selfFilter", "Where", "From",
+                    "Conditional", "selector")
+
 
 def _json_obj(value: Any) -> Dict[str, Any]:
     """JSON-строка (или уже объект) в словарь."""
@@ -264,11 +289,15 @@ def _parse_fields(config: Dict[str, Any], query: Any = None) -> List[VisualField
 
 
 def _expr_fields(node: Any, role: str, out: List[VisualFieldDoc],
-                 depth: int = 0) -> None:
+                 depth: int = 0, skip: Tuple[str, ...] = ()) -> None:
     """Ссылки на меры и столбцы внутри выражения оформления.
 
-    Динамический заголовок, подзаголовок и текст — тоже использование поля:
-    без этих ссылок меры вида «! Update» попадали в «Неиспользуемые».
+    Динамический заголовок, подзаголовок, текст и подписи фигуры — тоже
+    использование поля: без этих ссылок меры вида «! Update» или мера в
+    тексте фигуры (``objects.text``) попадали в «Неиспользуемые».
+
+    ``skip`` — ветки, которые разбираются отдельно (фильтры и условное
+    форматирование).
     """
     if depth > 10:
         return
@@ -296,15 +325,22 @@ def _expr_fields(node: Any, role: str, out: List[VisualFieldDoc],
                 field=name,
                 field_id=kind,
             ))
-        for value in node.values():
-            _expr_fields(value, role, out, depth + 1)
+        for key, value in node.items():
+            if key in skip:
+                continue
+            _expr_fields(value, role, out, depth + 1, skip)
     elif isinstance(node, list):
         for item in node:
-            _expr_fields(item, role, out, depth + 1)
+            _expr_fields(item, role, out, depth + 1, skip)
 
 
 def _dynamic_fields(config: Dict[str, Any]) -> List[VisualFieldDoc]:
-    """Поля из динамических заголовков, подзаголовков и текста визуала."""
+    """Поля из оформления визуала: заголовки, текст, заливка и подписи.
+
+    Обходятся все объекты ``vcObjects`` и ``objects``: только так находятся
+    меры, задающие текст и заливку фигуры (``objects.text``,
+    ``objects.fill``) — без этого они попадали в «Неиспользуемые».
+    """
     found: List[VisualFieldDoc] = []
     containers: List[Dict[str, Any]] = []
     single = config.get("singleVisual")
@@ -313,26 +349,15 @@ def _dynamic_fields(config: Dict[str, Any]) -> List[VisualFieldDoc]:
     containers.append(config)
 
     for container in containers:
-        objects = container.get("vcObjects")
-        if isinstance(objects, dict):
-            for role, key in (("Заголовок", "title"),
-                              ("Подзаголовок", "subTitle")):
-                items = objects.get(key)
-                if not isinstance(items, list):
-                    continue
-                for item in items:
-                    properties = item.get("properties") if isinstance(item, dict) else None
-                    if isinstance(properties, dict) and "text" in properties:
-                        _expr_fields(properties["text"], role, found)
-        block = container.get("objects")
-        if not isinstance(block, dict):
-            continue
-        general = block.get("general")
-        if isinstance(general, list):
-            for item in general:
-                properties = item.get("properties") if isinstance(item, dict) else None
-                if isinstance(properties, dict) and "paragraphs" in properties:
-                    _expr_fields(properties["paragraphs"], "Текст", found)
+        for block_name in ("vcObjects", "objects"):
+            block = container.get(block_name)
+            if not isinstance(block, dict):
+                continue
+            for object_name, items in block.items():
+                name = _string(object_name)
+                # Неизвестный объект сохраняет своё имя как роль.
+                role = OBJECT_ROLES.get(name) or name
+                _expr_fields(items, role, found, skip=FORMAT_SKIP_KEYS)
     return found
 
 
