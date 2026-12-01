@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E222B"/>
+      <stop offset="100%" stop-color="#11141A"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F6C828"/>
+      <stop offset="100%" stop-color="#D99B06"/>
+    </linearGradient>
+    <linearGradient id="arrowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F2C811"/>
+      <stop offset="100%" stop-color="#FFE066"/>
+    </linearGradient>
+    <linearGradient id="barLight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE066"/>
+      <stop offset="100%" stop-color="#F2C811"/>
+    </linearGradient>
+    <linearGradient id="barDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E5A900"/>
+      <stop offset="100%" stop-color="#B88200"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="125%" height="125%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Фон иконки со скругленными углами -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+  <rect x="2" y="2" width="508" height="508" rx="110" fill="none" stroke="#2D3340" stroke-width="3"/>
+
+  <!-- Декоративные линии связей данных (как на исходнике) -->
+  <g stroke="#F2C811" stroke-width="3.5" opacity="0.45" fill="none">
+    <polyline points="205,135 205,78"/>
+    <circle cx="205" cy="78" r="5" fill="#F2C811"/>
+    <polyline points="180,275 95,275"/>
+    <circle cx="95" cy="275" r="5" fill="#F2C811"/>
+    <polyline points="180,200 135,200 135,150"/>
+    <circle cx="135" cy="150" r="4" fill="#F2C811"/>
+  </g>
+
+  <!-- Задний блок (источник модели данных Power BI) -->
+  <rect x="176" y="132" width="168" height="272" rx="18" fill="url(#goldGrad)" filter="url(#shadow)"/>
+  <!-- Полоски данных на заднем блоке -->
+  <rect x="196" y="168" width="32" height="8" rx="4" fill="#7A5600" opacity="0.5"/>
+  <rect x="196" y="188" width="24" height="8" rx="4" fill="#7A5600" opacity="0.5"/>
+  <rect x="196" y="208" width="32" height="8" rx="4" fill="#7A5600" opacity="0.5"/>
+
+  <!-- Передний лист документации -->
+  <path d="M 244,92 L 368,92 L 408,132 L 408,376 C 408,386 400,394 390,394 L 244,394 C 234,394 226,386 226,376 L 226,110 C 226,100 234,92 244,92 Z" fill="#F8FAFC" filter="url(#shadow)"/>
+  
+  <!-- Загнутый уголок документа -->
+  <path d="M 368,92 L 368,124 C 368,128.4 371.6,132 376,132 L 408,132 Z" fill="#CBD5E1"/>
+
+  <!-- Заголовок и текстовые строки на документе -->
+  <rect x="256" y="128" width="76" height="10" rx="5" fill="#E5A900"/>
+  <rect x="256" y="156" width="120" height="8" rx="4" fill="#94A3B8"/>
+  <rect x="256" y="176" width="96" height="8" rx="4" fill="#CBD5E1"/>
+  <rect x="256" y="196" width="110" height="8" rx="4" fill="#CBD5E1"/>
+
+  <!-- Столбчатая диаграмма в стиле логотипа Power BI -->
+  <rect x="256" y="294" width="22" height="44" rx="5" fill="#64748B"/>
+  <rect x="288" y="268" width="22" height="70" rx="5" fill="url(#barDark)"/>
+  <rect x="320" y="280" width="22" height="58" rx="5" fill="#94A3B8"/>
+  <rect x="352" y="244" width="22" height="94" rx="5" fill="url(#barLight)"/>
+
+  <!-- Изогнутая стрелка генерации документа снизу -->
+  <path d="M 200,348 C 200,432 315,442 365,392" fill="none" stroke="url(#arrowGrad)" stroke-width="11" stroke-linecap="round"/>
+  <polygon points="376,380 352,386 369,404" fill="#FFE066"/>
+</svg>

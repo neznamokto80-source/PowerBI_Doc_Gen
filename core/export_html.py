@@ -129,10 +129,15 @@ _STYLE = """
   .pbi-diagram{margin:12px 0;border:1px solid #dfe3e8;border-radius:8px;
     background:#fbfcfe;padding:8px;overflow:auto;max-width:100%}
   .pbi-diagram svg{display:block;max-width:none;height:auto}
-  .pbi-diagram-node text{dominant-baseline:middle}
-  .pbi-diagram a:hover rect{stroke:#0078d4;stroke-width:2}
-  .pbi-diagram-link line{transition:stroke .12s}
-  .pbi-diagram-link:hover line{stroke:#0078d4}
+  .pbi-diagram text{pointer-events:none}
+  .pbi-diagram a:hover .pbi-node-body{stroke:#0078d4;stroke-width:2}
+  .pbi-diagram-link .pbi-link-line{transition:stroke .12s,stroke-width .12s}
+  .pbi-diagram-link.is-active .pbi-link-line{stroke:#0078d4;stroke-width:2.4}
+  .pbi-diagram-link.is-active .pbi-link-arrow{fill:#0078d4}
+  .pbi-rel-label.is-active{fill:#00325f}
+  .pbi-rel-field .pbi-field-bg{fill:transparent}
+  .pbi-rel-field.is-active .pbi-field-bg{fill:#dbeafe}
+  .pbi-rel-field.is-active text{fill:#00325f;font-weight:600}
   .pbi-wrap .mockup-zone{background:#e2efda;color:#0b3d66;font-weight:600}
   .pbi-wrap .mockup-section{background:#f2f2f2;color:#1f2430;font-weight:600}
   .pbi-wrap .mockup-h{background:#bdd7ee;color:#0b3d66;font-weight:600}
@@ -260,6 +265,28 @@ _TOOLS_SCRIPT = """
   if(close){close.addEventListener('click',function(){
     all().forEach(function(detail){detail.open=false;});
   });}
+})();
+""".strip("\n")
+
+# Подсветка связи схемы модели: линия и оба поля связи в блоках таблиц.
+_DIAGRAM_SCRIPT = """
+(function(){
+  function toggle(rel,on){
+    if(!rel){return;}
+    document.querySelectorAll('[data-rel~="'+rel+'"]').forEach(function(el){
+      el.classList.toggle('is-active',on);
+    });
+  }
+  document.querySelectorAll('.pbi-diagram-link[data-rel], .pbi-rel-field[data-rel]')
+    .forEach(function(el){
+      var rels=(el.getAttribute('data-rel')||'').split(/\\s+/).filter(Boolean);
+      el.addEventListener('mouseenter',function(){
+        rels.forEach(function(rel){toggle(rel,true);});
+      });
+      el.addEventListener('mouseleave',function(){
+        rels.forEach(function(rel){toggle(rel,false);});
+      });
+    });
 })();
 """.strip("\n")
 
@@ -662,7 +689,8 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
         "  </div>\n\n"
         f'  <div class="pbi-footer">{_escape(footer)}</div>\n\n'
         f"  <script>{_SCRIPT}</script>\n"
-        f"  <script>{_TOOLS_SCRIPT}</script>\n\n"
+        f"  <script>{_TOOLS_SCRIPT}</script>\n"
+        f"  <script>{_DIAGRAM_SCRIPT}</script>\n\n"
         "</div>\n"
     )
 

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 550" width="1200" height="550">
+  <defs>
+    <linearGradient id="bannerBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1D212A"/>
+      <stop offset="100%" stop-color="#111319"/>
+    </linearGradient>
+    <linearGradient id="goldBlock" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F6C828"/>
+      <stop offset="100%" stop-color="#D99B06"/>
+    </linearGradient>
+    <linearGradient id="textGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F2C811"/>
+      <stop offset="100%" stop-color="#FFE066"/>
+    </linearGradient>
+    <linearGradient id="barLight2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE066"/>
+      <stop offset="100%" stop-color="#F2C811"/>
+    </linearGradient>
+    <linearGradient id="barDark2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E5A900"/>
+      <stop offset="100%" stop-color="#B88200"/>
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="125%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+
+  <!-- Фон баннера -->
+  <rect x="0" y="0" width="1200" height="550" rx="28" fill="url(#bannerBg)"/>
+  <rect x="2" y="2" width="1196" height="546" rx="26" fill="none" stroke="#2C323E" stroke-width="2"/>
+
+  <!-- Левая часть: Иконка документа -->
+  <g transform="translate(45, 22)">
+    <!-- Линии связей -->
+    <g stroke="#F2C811" stroke-width="3.5" opacity="0.45" fill="none">
+      <polyline points="175,130 175,68"/>
+      <circle cx="175" cy="68" r="5" fill="#F2C811"/>
+      <polyline points="145,275 55,275"/>
+      <circle cx="55" cy="275" r="5" fill="#F2C811"/>
+      <polyline points="145,195 100,195 100,145"/>
+      <circle cx="100" cy="145" r="4" fill="#F2C811"/>
+    </g>
+
+    <!-- Задний золотой блок -->
+    <rect x="142" y="130" width="168" height="275" rx="18" fill="url(#goldBlock)" filter="url(#dropShadow)"/>
+    <rect x="162" y="166" width="32" height="8" rx="4" fill="#7A5600" opacity="0.5"/>
+    <rect x="162" y="186" width="24" height="8" rx="4" fill="#7A5600" opacity="0.5"/>
+    <rect x="162" y="206" width="32" height="8" rx="4" fill="#7A5600" opacity="0.5"/>
+
+    <!-- Передний белый документ -->
+    <path d="M 210,88 L 336,88 L 376,128 L 376,378 C 376,388 368,396 358,396 L 210,396 C 200,396 192,388 192,378 L 192,106 C 192,96 200,88 210,88 Z" fill="#F8FAFC" filter="url(#dropShadow)"/>
+    <path d="M 336,88 L 336,120 C 336,124.4 339.6,128 344,128 L 376,128 Z" fill="#CBD5E1"/>
+
+    <!-- Строки текста -->
+    <rect x="222" y="124" width="76" height="10" rx="5" fill="#E5A900"/>
+    <rect x="222" y="152" width="122" height="8" rx="4" fill="#94A3B8"/>
+    <rect x="222" y="172" width="96" height="8" rx="4" fill="#CBD5E1"/>
+    <rect x="222" y="192" width="112" height="8" rx="4" fill="#CBD5E1"/>
+
+    <!-- График Power BI -->
+    <rect x="222" y="294" width="22" height="44" rx="5" fill="#64748B"/>
+    <rect x="254" y="268" width="22" height="70" rx="5" fill="url(#barDark2)"/>
+    <rect x="286" y="280" width="22" height="58" rx="5" fill="#94A3B8"/>
+    <rect x="318" y="244" width="22" height="94" rx="5" fill="url(#barLight2)"/>
+
+    <!-- Стрелка генерации -->
+    <path d="M 166,350 C 166,435 282,445 332,394" fill="none" stroke="url(#textGold)" stroke-width="11" stroke-linecap="round"/>
+    <polygon points="344,382 320,388 337,406" fill="#FFE066"/>
+  </g>
+
+  <!-- Правая часть: Текст PowerBI_Doc_Gen -->
+  <g transform="translate(475, 265)">
+    <text x="0" y="0" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-weight="800" font-size="74" letter-spacing="-1">
+      <tspan fill="#FFFFFF">PowerBI</tspan><tspan fill="#64748B">_</tspan><tspan fill="url(#textGold)">Doc_Gen</tspan>
+    </text>
+    <text x="4" y="54" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-weight="500" font-size="22" fill="#94A3B8" letter-spacing="5.5">
+      AUTOMATED DOCUMENTATION SYSTEM
+    </text>
+  </g>
+</svg>
