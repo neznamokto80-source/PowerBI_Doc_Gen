@@ -139,7 +139,7 @@ def test_default_names_use_report_title(sample_result)
 def test_html_fragment_structure(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «html fragment structure». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_html`. Структура: строк: 11.
+Тест-функция: проверяет сценарий «html fragment structure». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_html`. Структура: строк: 13.
 
 ## `test_html_mockup_last_and_links()`
 

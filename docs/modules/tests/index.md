@@ -13,7 +13,7 @@
 | [`test_advanced_diff.py`](test_advanced_diff.md) | Новые возможности сравнения: снапшоты, семантика, переименования, | 9 | 142 |
 | [`test_analyzer.py`](test_analyzer.md) | Модуль без описания. | 11 | 105 |
 | [`test_diff.py`](test_diff.md) | Сравнение версий отчёта: «Что изменилось» и HTML-выгрузка. | 10 | 180 |
-| [`test_exports.py`](test_exports.md) | Модуль без описания. | 31 | 313 |
+| [`test_exports.py`](test_exports.md) | Модуль без описания. | 31 | 315 |
 | [`test_help_links.py`](test_help_links.md) | Ссылки в «Технической документации»: относительные пути и папки. | 4 | 36 |
 | [`test_html_diff.py`](test_html_diff.md) | Сравнение двух HTML-выгрузок документации (без .pbit). | 6 | 78 |
 | [`test_lineage.py`](test_lineage.md) | Модуль без описания. | 13 | 166 |

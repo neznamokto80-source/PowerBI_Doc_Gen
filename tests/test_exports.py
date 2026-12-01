@@ -115,7 +115,9 @@ def test_default_names_use_report_title(sample_result):
 
 def test_html_fragment_structure(sample_result):
     content = build_html(sample_result)
-    assert content.startswith("<style>")
+    # Кодировка объявлена первой строкой: иначе браузер с русской локалью
+    # читает UTF-8 как cp1251 и показывает «кракозябры».
+    assert content.startswith('<meta charset="utf-8">\n<style>')
     assert '<div class="pbi-wrap"' in content
     assert "<html" not in content and "<body" not in content
     assert "<h3>Структура · визуальных элементов: 2</h3>" in content

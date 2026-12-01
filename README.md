@@ -1,6 +1,6 @@
 # PowerBI DocGen
 
-Версия **1.03.03** от 01.12.2026.
+Версия **1.03.04** от 01.12.2026.
 
 Документация по отчётам Power BI: разбор `.pbit` и `.pbix`, просмотр в GUI,
 выгрузка в **Excel** и **HTML-фрагмент для Confluence** — с макетом листов.
@@ -124,8 +124,10 @@ DAX-запросы», «Источники», «Вычисляемые табл�
 Заголовки оформлены именованными стилями, автофильтр включён у каждого
 блока; в книге сравнения есть диаграмма изменений по разделам.
 
-**HTML** (`.html`): фрагмент для Confluence — `<style>` и один
-`<div class="pbi-wrap">` без `<html>/<head>/<body>`: шапка с градиентом,
+**HTML** (`.html`): фрагмент для Confluence — `<meta charset="utf-8">`,
+`<style>` и один `<div class="pbi-wrap">` без `<html>/<head>/<body>`:
+meta-тег объявляет кодировку, поэтому файл читается без «кракозябр» и в
+браузере на машине с русской локалью, и после вставки в Confluence: шапка с градиентом,
 закреплённое «Содержание» справа, раскрывающиеся таблицы (группа — таблица
 модели или лист отчёта) и блоки макета. Служебные разделы lineage в HTML
 не попадают — они остаются в Excel. «Статистика», «Что дополнить»,
@@ -263,7 +265,7 @@ PBI_DOCGEN_SAMPLE=D:\path\to\report.pbit .venv\Scripts\python -m pytest -q
 В ``pyproject.toml`` нужные зависимости уже в ``dev``.
 
     python -m pip install -e ".[dev]" pyinstaller pbixray
-    python build_exe.py            # dist/PowerBI_DocGen_GUI_v1.03.03.exe
+    python build_exe.py            # dist/PowerBI_DocGen_GUI_v1.03.04.exe
     python build_exe.py --dir      # папка в dist/ вместо одного файла
     python build_exe.py --clean    # только очистка
 

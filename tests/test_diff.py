@@ -154,7 +154,7 @@ def test_diff_html_export(sample_result, tmp_path):
 
     path = export_diff_html(diff, str(tmp_path / "diff.html"))
     content = Path(path).read_text(encoding="utf-8")
-    assert content.startswith("<style>")
+    assert content.startswith('<meta charset="utf-8">\n<style>')
     assert "Сравнение версий отчёта" in content
     assert default_diff_name(diff).startswith("FSD_sample_")
 

@@ -1,8 +1,11 @@
 """Выгрузка документации в HTML-фрагмент для Confluence.
 
-Формат фрагмента: ``<style>`` плюс один ``<div class="pbi-wrap">`` без
-``<html>/<head>/<body>`` — Confluence сохраняет макрос как текст, поэтому
-разметка и стили самодостаточны. Тот же файл открывается локально в браузере.
+Формат фрагмента: ``<meta charset>``, ``<style>`` плюс один
+``<div class="pbi-wrap">`` без ``<html>/<head>/<body>`` — Confluence
+сохраняет макрос как текст, поэтому разметка и стили самодостаточны.
+Мета-тег кодировки обязателен: без него браузер на машине с русской
+локалью читает UTF-8 как cp1251 и показывает «кракозябры». Тот же файл
+открывается локально в браузере.
 
 Таблицы разделов раскрываются: группировка идёт по таблицам модели и листам
 отчёта, поэтому название таблицы стоит один раз в заголовке группы, а ниже —
@@ -38,6 +41,9 @@ from core.mockup_grid import (
 from core.mockup_positional import page_visual_count
 from core.mockup_positional import render_html as render_positional
 from core.schema import AnalysisResult, PageDoc, translit
+
+# Первая строка фрагмента: кодировка видна и Confluence, и браузеру.
+CHARSET_META = '<meta charset="utf-8">'
 
 CONTENTS_NAME = "Содержание отчета"
 # Служебные разделы lineage: в документ для Confluence не попадают.
@@ -496,6 +502,7 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
         footer += f" {result.report.absent_reason}"
 
     return (
+        CHARSET_META + "\n"
         "<style>" + _STYLE + "</style>\n\n"
         '<div class="pbi-wrap" lang="ru">\n\n'
         '  <div class="pbi-header">\n'

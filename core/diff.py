@@ -630,8 +630,9 @@ def build_diff_html(diff: DiffResult, title: str = "",
     не совпасть с одноимёнными разделами документа), затем — весь документ
     новой версии: разделы модели, отчёта и макеты листов.
     """
-    from core.export_html import (_LAYOUT_STYLE, _SCRIPT, _STYLE, _TOC_STYLE,
-                                  _escape, _section_html, document_entries)
+    from core.export_html import (CHARSET_META, _LAYOUT_STYLE, _SCRIPT, _STYLE,
+                                  _TOC_STYLE, _escape, _section_html,
+                                  document_entries)
 
     changes = [(f"changes-{section.anchor or section_anchor(section.name)}",
                 section.name, _section_html(section))
@@ -685,6 +686,7 @@ def build_diff_html(diff: DiffResult, title: str = "",
         f'<span class="pbi-badge">{_escape(value)}</span>' for value in badges)
 
     return (
+        CHARSET_META + "\n"
         "<style>" + _STYLE + "</style>\n\n"
         '<div class="pbi-wrap" lang="ru">\n\n'
         '  <div class="pbi-header">\n'
