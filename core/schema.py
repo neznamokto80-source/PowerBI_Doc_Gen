@@ -95,6 +95,11 @@ class ColumnDoc:
     is_hidden: bool = False
     column_id: str = ""
     table_id: str = ""
+    # Стабильный идентификатор из файла: не меняется при переименовании.
+    lineage_tag: str = ""
+    source_column: str = ""
+    # Аннотации Layout: тип даты, признак ручного итога и т. п.
+    annotations: Dict[str, str] = field(default_factory=dict)
 
     @property
     def qualified(self) -> str:
@@ -122,6 +127,7 @@ class MeasureDoc:
     is_hidden: bool = False
     measure_id: str = ""
     table_id: str = ""
+    lineage_tag: str = ""
 
     @property
     def dax(self) -> str:
@@ -144,6 +150,9 @@ class TableDoc:
     measures: List[MeasureDoc] = field(default_factory=list)
     partitions: List[PartitionDoc] = field(default_factory=list)
     table_id: str = ""
+    lineage_tag: str = ""
+    # Шаг навигации Power Query (``PBI_NavigationStepName``).
+    navigation_step: str = ""
 
     @property
     def source_type(self) -> str:
@@ -264,6 +273,30 @@ class HierarchyDoc:
     name: str
     table: str = ""
     levels: List[str] = field(default_factory=list)
+    hierarchy_id: str = ""
+
+
+@dataclass
+class DiagramNodeDoc:
+    """Таблица на диаграмме модели (``DiagramLayout``)."""
+
+    table: str = ""
+    x: float = 0.0
+    y: float = 0.0
+    width: float = 0.0
+    height: float = 0.0
+    z: int = 0
+
+
+@dataclass
+class DiagramDoc:
+    """Диаграмма модели: расположение таблиц и настройки вида."""
+
+    nodes: List[DiagramNodeDoc] = field(default_factory=list)
+    name: str = ""
+    selected: str = ""
+    zoom: float = 100.0
+    tables_locked: bool = False
 
 
 @dataclass
@@ -279,6 +312,8 @@ class ModelDoc:
     roles: List[RoleDoc] = field(default_factory=list)
     hierarchies: List[HierarchyDoc] = field(default_factory=list)
     storage: List[StorageStatDoc] = field(default_factory=list)
+    # Порядок таблиц в Power BI (``PBI_QueryOrder``), если он записан.
+    query_order: List[str] = field(default_factory=list)
 
     # ------------------------------------------------------------------ #
     #  Поиск объектов
@@ -335,6 +370,15 @@ class VisualFieldDoc:
     field: str = ""
     table_id: str = ""
     field_id: str = ""
+    # Уровень иерархии: имя иерархии и уровень ("Год", "Квартал"…).
+    hierarchy: str = ""
+    level: str = ""
+    # Неявная агрегация из запроса визуала: Sum, Average, Count…
+    aggregation: str = ""
+
+    @property
+    def is_level(self) -> bool:
+        return bool(self.hierarchy and self.level)
 
 
 @dataclass
@@ -383,6 +427,14 @@ class VisualDoc:
     sort_desc: bool = False
     fields: List[VisualFieldDoc] = field(default_factory=list)
     filters: List[VisualFilterDoc] = field(default_factory=list)
+    # Поле-параметры роли: "Y" → "Параметр[Параметр]".
+    field_parameters: Dict[str, str] = field(default_factory=dict)
+    # Раскрытые/свёрнутые уровни матрицы из ``expansionStates``.
+    expanded_levels: List[str] = field(default_factory=list)
+    # Активные элементы среза (``projectionActiveItems``): что выбрано в роли.
+    active_items: List[str] = field(default_factory=list)
+    # Режим выбора среза: ``Basic``, ``Between`` и т. п.
+    selection_mode: str = ""
 
     @property
     def placement(self) -> str:
@@ -486,6 +538,11 @@ class ReportDoc:
     dax_queries: List[Tuple[str, str]] = field(default_factory=list)
     has_report_layer: bool = True
     absent_reason: str = ""
+    # Оформление и настройки отчёта из ``Layout.config``.
+    theme: str = ""
+    layout_version: str = ""
+    settings: Dict[str, str] = field(default_factory=dict)
+    resources: List[str] = field(default_factory=list)
 
     @property
     def visuals(self) -> List[VisualDoc]:
@@ -511,6 +568,9 @@ class AnalysisResult:
     warnings: List[str] = field(default_factory=list)
     # Риски публикации после ручной правки в GUI (``None`` — считать заново).
     risks: Any = None
+    # Схема модели из ``DiagramLayout`` и паспорт пакета (Metadata/Settings).
+    diagram: DiagramDoc = field(default_factory=DiagramDoc)
+    package_info: Dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.generated_at:
@@ -565,12 +625,29 @@ class AnalysisResult:
             ("Параметров M", counters["parameters"]),
             ("Ролей безопасности", counters["roles"]),
         ]
+        hidden_tables = sum(1 for table in self.model.tables if table.is_hidden)
+        hidden_columns = sum(1 for table in self.model.tables
+                             for column in table.columns if column.is_hidden)
+        if hidden_tables:
+            rows.append(("Скрытых таблиц", hidden_tables))
+        if hidden_columns:
+            rows.append(("Скрытых столбцов", hidden_columns))
+        for key, value in self.package_info.items():
+            rows.append((key, text_or_dash(value)))
+        if self.diagram.nodes:
+            rows.append(("Таблиц на схеме модели", len(self.diagram.nodes)))
         if self.report.has_report_layer:
             rows.extend([
                 ("Всего листов", counters["pages"]),
                 ("Всего визуалов", counters["visuals"]),
                 ("Правил условного форматирования", counters["conditional_formats"]),
             ])
+            if self.report.theme:
+                rows.append(("Тема отчёта", self.report.theme))
+            if self.report.layout_version:
+                rows.append(("Версия Layout", self.report.layout_version))
+            if self.report.resources:
+                rows.append(("Ресурсы отчёта", ", ".join(self.report.resources)))
         else:
             rows.append(("Слой отчёта", "Недоступен в PBIX: только модель данных"))
         return rows

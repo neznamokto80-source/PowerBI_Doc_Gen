@@ -252,6 +252,191 @@ def _query_metadata(single: Dict[str, Any], query: Any = None) -> Dict[str, str]
     return result
 
 
+AGGREGATION_NAMES = {0: "Sum", 1: "Average", 2: "Count", 3: "Min",
+                     4: "Max", 5: "CountNonNull", 6: "Median",
+                     7: "StandardDeviation", 8: "Variance"}
+
+
+def _semantic_query(query: Any) -> Dict[str, Any]:
+    """Внутренний ``Query`` команды ``SemanticQueryDataShapeCommand``."""
+    data = _json_obj(query)
+    commands = data.get("Commands")
+    if isinstance(commands, list):
+        for command in commands:
+            if not isinstance(command, dict):
+                continue
+            shape = command.get("SemanticQueryDataShapeCommand")
+            if isinstance(shape, dict) and isinstance(shape.get("Query"), dict):
+                return shape["Query"]
+    return data if isinstance(data.get("From"), list) else {}
+
+
+def _query_aliases(query: Any) -> Dict[str, str]:
+    """Алиасы ``From`` запроса: ``"c"`` → ``"calendar"``."""
+    inner = _semantic_query(query)
+    aliases: Dict[str, str] = {}
+    for item in inner.get("From") or []:
+        if not isinstance(item, dict):
+            continue
+        name = _string(item.get("Name"))
+        entity = _string(item.get("Entity"))
+        if name and entity:
+            aliases[name] = entity
+    return aliases
+
+
+def _source_entity(node: Any, aliases: Dict[str, str]) -> str:
+    """Имя таблицы из первого ``SourceRef`` внутри узла AST."""
+    if isinstance(node, dict):
+        source = node.get("SourceRef")
+        if isinstance(source, dict):
+            entity = _string(source.get("Entity"))
+            if entity:
+                return entity
+            alias = _string(source.get("Source"))
+            if alias:
+                return aliases.get(alias, "")
+        for value in node.values():
+            found = _source_entity(value, aliases)
+            if found:
+                return found
+    elif isinstance(node, list):
+        for item in node:
+            found = _source_entity(item, aliases)
+            if found:
+                return found
+    return ""
+
+
+def _select_details(query: Any) -> Dict[str, Dict[str, str]]:
+    """Разбор ``Select`` запроса: queryRef → таблица, поле, уровень, агрегат.
+
+    Именно из ``Select`` видно, что поле — уровень иерархии
+    (``calendar.Date.…Год`` → ``calendar``, «Иерархия дат», «Год»), а не
+    столбец таблицы с длинным GUID-именем.
+    """
+    inner = _semantic_query(query)
+    select = inner.get("Select")
+    if not isinstance(select, list):
+        return {}
+    aliases = _query_aliases(inner)
+    details: Dict[str, Dict[str, str]] = {}
+    for item in select:
+        if not isinstance(item, dict):
+            continue
+        name = _string(item.get("Name"))
+        if not name:
+            continue
+        info = {"kind": "", "table": "", "field": "", "hierarchy": "",
+                "level": "", "aggregation": ""}
+        column = item.get("Column")
+        if isinstance(column, dict):
+            info["kind"] = "column"
+            info["table"] = _source_entity(column, aliases)
+            info["field"] = _string(column.get("Property"))
+        measure = item.get("Measure")
+        if isinstance(measure, dict):
+            info["kind"] = "measure"
+            info["table"] = _source_entity(measure, aliases)
+            info["field"] = _string(measure.get("Property"))
+        aggregation = item.get("Aggregation")
+        if isinstance(aggregation, dict):
+            info["kind"] = "aggregation"
+            inner_expr = aggregation.get("Expression")
+            column = (inner_expr.get("Column")
+                      if isinstance(inner_expr, dict) else None)
+            if isinstance(column, dict):
+                info["table"] = _source_entity(column, aliases)
+                info["field"] = _string(column.get("Property"))
+            function = aggregation.get("Function")
+            info["aggregation"] = AGGREGATION_NAMES.get(
+                int(function) if isinstance(function, (int, float)) else -1,
+                "Агрегат")
+        level = item.get("HierarchyLevel")
+        if isinstance(level, dict):
+            info["kind"] = "level"
+            info["level"] = _string(level.get("Level"))
+            expression = level.get("Expression")
+            hierarchy = (expression.get("Hierarchy")
+                         if isinstance(expression, dict) else None)
+            if isinstance(hierarchy, dict):
+                info["hierarchy"] = _string(hierarchy.get("Hierarchy"))
+                info["table"] = _source_entity(hierarchy, aliases)
+            if info["table"].casefold() == "measure":
+                info["table"] = ""
+        details[name.casefold()] = info
+    return details
+
+
+def _parse_display_names(single: Dict[str, Any]) -> Dict[str, str]:
+    """Подписи полей в визуале: ``columnProperties[].displayName``."""
+    result: Dict[str, str] = {}
+    properties = single.get("columnProperties")
+    if isinstance(properties, dict):
+        for reference, value in properties.items():
+            if not isinstance(value, dict):
+                continue
+            name = _string(value.get("displayName"))
+            if name:
+                result[_string(reference).casefold()] = name
+    return result
+
+
+def _parse_field_parameters(single: Dict[str, Any]) -> Dict[str, str]:
+    """Поле-параметры роли: какая именно роль подменяется параметром.
+
+    В визуале с полем-параметром в проекции стоит конкретное поле, а
+    ``queryFieldParametersByRole`` показывает, что на самом деле роль
+    занимает параметр («Y → Параметр[Параметр]»).
+    """
+    result: Dict[str, str] = {}
+    raw = single.get("queryFieldParametersByRole")
+    if not isinstance(raw, dict):
+        return result
+    for role, items in raw.items():
+        references: List[str] = []
+        for item in items if isinstance(items, list) else []:
+            if not isinstance(item, dict):
+                continue
+            expr = item.get("expr")
+            holder = expr.get("Column") if isinstance(expr, dict) else None
+            if not isinstance(holder, dict):
+                holder = expr.get("Measure") if isinstance(expr, dict) else None
+            if not isinstance(holder, dict):
+                continue
+            table = _source_entity(holder, {})
+            field = _string(holder.get("Property"))
+            if field:
+                references.append(f"{table}[{field}]" if table else field)
+        if references:
+            result[_string(role)] = ", ".join(references)
+    return result
+
+
+def _parse_expansion(single: Dict[str, Any]) -> List[str]:
+    """Раскрытые и свёрнутые уровни матрицы (``expansionStates``)."""
+    result: List[str] = []
+    states = single.get("expansionStates")
+    if not isinstance(states, list):
+        return result
+    for state in states:
+        if not isinstance(state, dict):
+            continue
+        roles = ", ".join(_string(role) for role in state.get("roles") or [])
+        for level in state.get("levels") or []:
+            if not isinstance(level, dict):
+                continue
+            references = [_string(item)
+                          for item in level.get("queryRefs") or [] if item]
+            name = ", ".join(references)
+            if not name:
+                continue
+            state_text = "свёрнут" if level.get("isCollapsed") else "раскрыт"
+            result.append(f"{name} ({state_text})" +
+                          (f" · {roles}" if roles else ""))
+    return result
+
+
 def _parse_fields(config: Dict[str, Any], query: Any = None) -> List[VisualFieldDoc]:
     single = config.get("singleVisual")
     if not isinstance(single, dict):
@@ -261,6 +446,8 @@ def _parse_fields(config: Dict[str, Any], query: Any = None) -> List[VisualField
         return []
 
     metadata = _query_metadata(single, query)
+    details = _select_details(query)
+    display = _parse_display_names(single)
     fields: List[VisualFieldDoc] = []
     for role, items in projections.items():
         if not isinstance(items, list):
@@ -271,19 +458,41 @@ def _parse_fields(config: Dict[str, Any], query: Any = None) -> List[VisualField
             query_ref = _string(item.get("queryRef"))
             kind, table, field = _split_query_ref(query_ref)
             real = metadata.get(query_ref.casefold())
-            if real:
+            info = details.get(query_ref.casefold(), {})
+            hierarchy = info.get("hierarchy", "")
+            level = info.get("level", "")
+            aggregation = info.get("aggregation", "")
+            if info:
+                table = info.get("table") or table
+                field = info.get("field") or field
+                if level:
+                    field = level
+                if aggregation:
+                    field = info.get("field") or field
+                if not (level or aggregation) and field:
+                    # Точное имя важнее искажённого queryRef.
+                    query_ref = field
+            elif real:
                 # Точное имя важнее эвристики: по нему analyzer найдёт меру
                 # или столбец без разбора неоднозначных точек.
                 field = real
                 query_ref = real
+            display_name = (display.get(query_ref.casefold())
+                            or display.get(query_ref.casefold() + ".")
+                            or real
+                            or (f"{hierarchy} → {level}" if level else "")
+                            or field or query_ref)
             fields.append(VisualFieldDoc(
                 role=_string(role),
                 order=order,
                 query_ref=query_ref,
-                display_name=field or query_ref,
+                display_name=display_name,
                 table=table,
                 field=field,
                 field_id=kind,
+                hierarchy=hierarchy,
+                level=level,
+                aggregation=aggregation,
             ))
     return fields
 
@@ -375,8 +584,13 @@ def _merge_fields(fields: List[VisualFieldDoc],
     return fields
 
 
-def _find_column_refs(node: Any, out: List[Tuple[str, str]]) -> None:
-    """Собрать ссылки ``(сущность, свойство)`` из AST фильтра."""
+def _find_column_refs(node: Any, out: List[Tuple[str, str]],
+                      aliases: Dict[str, str] = None) -> None:
+    """Собрать ссылки ``(сущность, свойство)`` из AST фильтра.
+
+    В ``query.Where`` таблица указана алиасом (``"c"``), поэтому им переводится
+    в имя по ``From`` запроса (``"calendar"``).
+    """
     if isinstance(node, dict):
         column = node.get("Column")
         if isinstance(column, dict) and column.get("Property"):
@@ -386,12 +600,14 @@ def _find_column_refs(node: Any, out: List[Tuple[str, str]]) -> None:
                 source = expression.get("SourceRef")
                 if isinstance(source, dict):
                     entity = _string(source.get("Entity"))
+                    if not entity and aliases:
+                        entity = aliases.get(_string(source.get("Source")), "")
             out.append((entity, _string(column.get("Property"))))
         for value in node.values():
-            _find_column_refs(value, out)
+            _find_column_refs(value, out, aliases)
     elif isinstance(node, list):
         for item in node:
-            _find_column_refs(item, out)
+            _find_column_refs(item, out, aliases)
 
 
 def _find_literals(node: Any, out: List[str]) -> None:
@@ -501,8 +717,9 @@ def _parse_filters(raw: Any, scope: str = "") -> List[VisualFilterDoc]:
         _find_literals(where, values)
         unique: List[str] = []
         for value in values:
-            if value not in unique:
-                unique.append(value)
+            value_text = _literal_text(value)
+            if value_text not in unique:
+                unique.append(value_text)
         for entity, prop in refs:
             if any(found_item.property_name == prop
                    and found_item.entity == entity for found_item in found):
@@ -519,6 +736,139 @@ def _parse_filters(raw: Any, scope: str = "") -> List[VisualFilterDoc]:
     return found
 
 
+def _filters_from_where(where: Any, aliases: Dict[str, str],
+                        scope: str = "Визуал") -> List[VisualFilterDoc]:
+    """Фильтры из семантического запроса (``Query.Where``).
+
+    В большинстве файлов выбор среза хранится не в ``filters`` контейнера,
+    а в запросе визуала: без этого раздел «Фильтры» показывал ноль, хотя
+    срезы ограничивают данные.
+    """
+    found: List[VisualFilterDoc] = []
+    conditions = where if isinstance(where, list) else ([where] if where else [])
+    for condition in conditions:
+        refs: List[Tuple[str, str]] = []
+        _find_column_refs(condition, refs, aliases)
+        if not refs:
+            continue
+        text = _ast_text(condition).strip()
+        if not text:
+            continue
+        values: List[str] = []
+        _find_literals(condition, values)
+        unique: List[str] = []
+        for value in values:
+            value_text = _literal_text(value)
+            if value_text not in unique:
+                unique.append(value_text)
+        for entity, prop in refs:
+            if any(item.property_name == prop and item.entity == entity
+                   for item in found):
+                continue
+            found.append(VisualFilterDoc(
+                entity=entity,
+                property_name=prop,
+                expression=_summarize_filter(condition, entity, prop),
+                scope=scope,
+                condition=text,
+                values=unique,
+            ))
+    return found
+
+
+def _query_filters(raw_query: Any, scope: str = "Визуал"
+                   ) -> List[VisualFilterDoc]:
+    """Фильтры из ``query.Where`` визуального контейнера."""
+    inner = _semantic_query(raw_query)
+    if not inner:
+        return []
+    return _filters_from_where(inner.get("Where"), _query_aliases(inner), scope)
+
+
+def _transform_filters(container: Dict[str, Any], scope: str = "Визуал"
+                       ) -> List[VisualFilterDoc]:
+    """Фильтры из ``dataTransforms`` (выбор среза, диапазон дат)."""
+    transforms = _json_obj(container.get("dataTransforms"))
+    objects = transforms.get("objects")
+    if isinstance(objects, str):
+        objects = _json_obj(objects)
+    if not isinstance(objects, dict):
+        return []
+    found: List[VisualFilterDoc] = []
+    for group in objects.values():
+        for entry in group if isinstance(group, list) else []:
+            if not isinstance(entry, dict):
+                continue
+            properties = entry.get("properties")
+            if not isinstance(properties, dict):
+                continue
+            payload = properties.get("filter")
+            if isinstance(payload, dict):
+                payload = payload.get("filter")
+            query = _json_obj(payload)
+            if not query:
+                continue
+            aliases = {_string(item.get("Name")): _string(item.get("Entity"))
+                       for item in query.get("From") or []
+                       if isinstance(item, dict)}
+            found.extend(_filters_from_where(query.get("Where"), aliases,
+                                             scope))
+    return found
+
+
+def _transform_selection(container: Dict[str, Any]) -> Tuple[str, List[str]]:
+    """Режим среза и его активные элементы из ``dataTransforms``.
+
+    ``projectionActiveItems`` показывает, какая роль реально выбрана
+    в срезе (одно значение или диапазон), а ``mode`` — способ выбора.
+    """
+    transforms = _json_obj(container.get("dataTransforms"))
+    mode = ""
+    objects = transforms.get("objects")
+    if isinstance(objects, str):
+        objects = _json_obj(objects)
+    if isinstance(objects, dict):
+        for group in objects.values():
+            for entry in group if isinstance(group, list) else []:
+                properties = (entry.get("properties")
+                              if isinstance(entry, dict) else None)
+                if not isinstance(properties, dict):
+                    continue
+                expr = properties.get("mode")
+                holder = expr.get("expr") if isinstance(expr, dict) else None
+                literal = (holder.get("Literal")
+                           if isinstance(holder, dict) else None)
+                if isinstance(literal, dict) and literal.get("Value"):
+                    mode = _literal_text(literal.get("Value"))
+    active: List[str] = []
+    items = transforms.get("projectionActiveItems")
+    if isinstance(items, dict):
+        for role, entries in items.items():
+            for entry in entries if isinstance(entries, list) else []:
+                if not isinstance(entry, dict):
+                    continue
+                reference = _string(entry.get("queryRef"))
+                if reference:
+                    active.append(f"{_string(role)}: {reference}")
+    return mode, active
+
+
+def _merge_filters(*groups: Iterable[VisualFilterDoc]
+                   ) -> List[VisualFilterDoc]:
+    """Склеить фильтры без повторов (одинаковые поле и условие)."""
+    merged: List[VisualFilterDoc] = []
+    seen: set = set()
+    for group in groups:
+        for item in group:
+            key = (item.scope, item.entity.casefold(),
+                   item.property_name.casefold(), item.condition.casefold())
+            if key in seen:
+                continue
+            seen.add(key)
+            merged.append(item)
+    return merged
+
+
 def _collect_conditionals(node: Any, path: Tuple[str, ...],
                           out: List[Tuple[Tuple[str, ...], Dict[str, Any]]]) -> None:
     if isinstance(node, dict):
@@ -533,12 +883,46 @@ def _collect_conditionals(node: Any, path: Tuple[str, ...],
 
 
 def _literal_text(value: Any) -> str:
-    """Текст литерала: строка без кавычек, число как есть."""
+    """Текст литерала: строка без кавычек, число как есть.
+
+    Числовые литералы DAX приходят из Layout с суффиксом типа (``0L``,
+    ``0D``): в документе они читаются как обычные числа — ``Прибыль < 0``.
+    Даты (``datetime'2022-04-30T00:00:00'``) сокращаются до ``30.04.2022``.
+    """
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, (int, float)):
         return str(value)
-    return _unquote(_string(value))
+    text = _string(value).strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in {'"', "'"}:
+        # Строковый литерал: суффиксы чисел к нему не относятся.
+        return _unquote(text)
+    lowered = text.lower()
+    for prefix in ("datetime'", "datetime\\'"):
+        if lowered.startswith(prefix) and text.endswith("'"):
+            inner = text[len(prefix):-1].strip()
+            return _date_text(inner)
+    return _number_text(text)
+
+
+def _date_text(text: str) -> str:
+    """ISO-дата из литерала Power BI: ``2022-04-30T00:00:00`` → ``30.04.2022``."""
+    raw = text.split("T", 1)[0].split(" ", 1)[0]
+    parts = raw.split("-")
+    if len(parts) == 3 and all(part.isdigit() for part in parts):
+        return f"{parts[2]}.{parts[1]}.{parts[0]}"
+    return text
+
+
+def _number_text(text: str) -> str:
+    """Убрать суффикс типа DAX у числового литерала: ``0L`` → ``0``."""
+    if len(text) > 1 and text[-1] in "LDMF":
+        try:
+            float(text[:-1])
+        except ValueError:
+            return text
+        return text[:-1]
+    return text
 
 
 def _ast_text(node: Any) -> str:
@@ -695,9 +1079,85 @@ def _parse_sort(config: Dict[str, Any],
     return name, direction in {"descending", "desc", "2"}
 
 
+def _parse_appearance(layout: Dict[str, Any], report: ReportDoc) -> None:
+    """Тема, версия Layout и настройки отчёта из ``Layout.config``."""
+    config = _json_obj(layout.get("config"))
+    report.layout_version = _string(config.get("version"))
+    collection = config.get("themeCollection")
+    if isinstance(collection, dict):
+        theme = collection.get("baseTheme")
+        if isinstance(theme, dict):
+            report.theme = _string(theme.get("name"))
+    settings = config.get("settings")
+    if isinstance(settings, dict):
+        for key, value in settings.items():
+            if isinstance(value, bool):
+                report.settings[_string(key)] = "Да" if value else "Нет"
+            else:
+                report.settings[_string(key)] = _string(value)
+    for package in layout.get("resourcePackages") or []:
+        if not isinstance(package, dict):
+            continue
+        resource = package.get("resourcePackage")
+        if not isinstance(resource, dict):
+            continue
+        for item in resource.get("items") or []:
+            if not isinstance(item, dict):
+                continue
+            name = _string(item.get("name") or item.get("path"))
+            if name and name not in report.resources:
+                report.resources.append(name)
+
+
+def _promote_page_filters(page: PageDoc) -> None:
+    """Фильтр, повторяющийся у двух и более визуалов, — фильтр листа.
+
+    Power BI вставляет выбор срезов в запрос каждого визуала, поэтому без
+    такого переноса «Фильтры» дублировали бы один и тот же срез на каждом
+    элементе. Уникальные для визуала условия остаются у него.
+    """
+    if len(page.visuals) < 2:
+        return
+    counts: Dict[Tuple[str, str, str], int] = {}
+    for visual in page.visuals:
+        seen: set = set()
+        for item in visual.filters:
+            key = (item.entity.casefold(), item.property_name.casefold(),
+                   item.condition.casefold())
+            if key in seen:
+                continue
+            seen.add(key)
+            counts[key] = counts.get(key, 0) + 1
+    common = {key for key, count in counts.items() if count >= 2}
+    if not common:
+        return
+    for visual in page.visuals:
+        kept: List[VisualFilterDoc] = []
+        for item in visual.filters:
+            key = (item.entity.casefold(), item.property_name.casefold(),
+                   item.condition.casefold())
+            if key in common:
+                if not any(existing.entity == item.entity
+                           and existing.property_name == item.property_name
+                           and existing.condition == item.condition
+                           for existing in page.filters):
+                    page.filters.append(VisualFilterDoc(
+                        entity=item.entity,
+                        property_name=item.property_name,
+                        expression=item.expression,
+                        scope="Лист",
+                        condition=item.condition,
+                        values=list(item.values),
+                    ))
+                continue
+            kept.append(item)
+        visual.filters = kept
+
+
 def parse_report(layout: Dict[str, Any]) -> ReportDoc:
     """Разобрать ``Report/Layout`` в :class:`ReportDoc`."""
     report = ReportDoc(has_report_layer=True)
+    _parse_appearance(layout, report)
     report.filters = _parse_filters(layout.get("filters"), "Отчёт")
     sections = layout.get("sections")
     if not isinstance(sections, list):
@@ -781,7 +1241,17 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
                 sort_by=sort_by,
                 sort_desc=sort_desc,
                 fields=fields,
-                filters=_parse_filters(container.get("filters"), "Визуал"),
+                filters=_merge_filters(
+                    _parse_filters(container.get("filters"), "Визуал"),
+                    _query_filters(container.get("query"), "Визуал"),
+                    _transform_filters(container, "Визуал"),
+                ),
+                field_parameters=(_parse_field_parameters(single)
+                                  if isinstance(single, dict) else {}),
+                expanded_levels=(_parse_expansion(single)
+                                 if isinstance(single, dict) else []),
+                active_items=_transform_selection(container)[1],
+                selection_mode=_transform_selection(container)[0],
             )
             page.visuals.append(visual)
             report.conditional_formats.extend(
@@ -792,6 +1262,7 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
         # затем карточки и тексты поверх них.
         page.visuals.sort(key=lambda item: (item.z, round(item.y, 2),
                                            round(item.x, 2), item.visual_id))
+        _promote_page_filters(page)
         pages.append(page)
 
     pages.sort(key=lambda item: (item.ordinal, item.display_name))

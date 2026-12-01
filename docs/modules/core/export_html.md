@@ -51,6 +51,8 @@
 | `DEFERRED_NAMES` | `{'Статистика', 'Что дополнить', 'Неиспользуемые объекты', 'Риски публикации', 'А` |
 | `_STYLE` | `'\n  .pbi-wrap{font-family:"Segoe UI",Arial,Calibri,sans-serif;color:#1f2937;lin` |
 | `_SCRIPT` | `'\n(function(){\n  function idFrom(hash){\n    try{return decodeURIComponent((ha` |
+| `_TOOLS_SCRIPT` | `"\n(function(){\n  var all=function(){return document.querySelectorAll('.pbi-con` |
+| `MOCKUP_LEGEND` | `(('Диаграмма', '#cfe2f3'), ('Таблица', '#fbe5d6'), ('Срез', '#e2efda'), ('Текст'` |
 | `_LAYOUT_STYLE` | `'display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:26px;align-items:sta` |
 | `_TOC_STYLE` | `'position:sticky;top:14px;background:#fff;border:1px solid #dfe3e8;border-radius` |
 | `CODE_HEADERS` | `{'Формула (DAX)', 'Формула (если вычисляемый)', 'Как создается', 'DAX-выражение'` |
@@ -177,7 +179,17 @@ def _contents_section(entries: Sequence[Tuple[str, str, Optional[str]]]) -> Sect
 def _grid_html(page: PageDoc, positional: bool=True) -> str
 ```
 
-Вспомогательная функция «grid html». Принимает: `page`, `positional`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`. Вызывается из: `_mockup_html`. Структура: ветвлений: 6, циклов: 2, строк: 30.
+Вспомогательная функция «grid html». Принимает: `page`, `positional`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`. Вызывается из: `_mockup_html`. Структура: ветвлений: 10, циклов: 2, строк: 55.
+
+## `_diagram_html()`
+
+*Сигнатура:*
+
+```python
+def _diagram_html(result: AnalysisResult) -> str
+```
+
+SVG-схема модели; блоки таблиц ведут на строки «Источников».
 
 ## `_mockup_html()`
 

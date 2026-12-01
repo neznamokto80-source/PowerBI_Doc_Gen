@@ -32,7 +32,7 @@ class MockupCanvas(QWidget):
     """Позиционный макет листа: блоки в масштабе координат.
 
     Клик по блоку сообщает ID визуала, чтобы раздел мог открыть его строку
-    в таблице «Визуальные элементы».
+    в структуре листа (там же перечислены поля визуала).
     """
 
     visualClicked = pyqtSignal(str)
@@ -90,7 +90,13 @@ class MockupCanvas(QWidget):
         font = painter.font()
         font.setPointSize(7)
         painter.setFont(font)
-        for (rect, visual_id), box in zip(self._rects, self._boxes):
+        # Выделенный блок рисуется последним: он оказывается на переднем
+        # плане, даже если по слою должен быть ниже соседей. Без выделения
+        # порядок прежний — по слою элемента.
+        pairs = list(zip(self._rects, self._boxes))
+        pairs.sort(key=lambda pair: bool(pair[0][1])
+                   and pair[0][1] == self._highlight)
+        for (rect, visual_id), box in pairs:
             painter.fillRect(rect, QColor(box.fill))
             active = bool(visual_id) and visual_id == self._highlight
             if active:
@@ -447,7 +453,12 @@ class DocsPanel(QWidget):
                 return
 
     def _open_visual(self, anchor: str) -> None:
-        """Клик по визуалу макета: его группа в разделе «Визуальные элементы»."""
+        """Клик по визуалу макета: его строка в структуре листа.
+
+        Отдельного раздела «Визуальные элементы» в документе больше нет:
+        визуалы перечислены в сетке «Структура», а раздел остался только в
+        режимах без структуры.
+        """
         if not anchor:
             return
         name = "Визуальные элементы"
@@ -455,6 +466,7 @@ class DocsPanel(QWidget):
         tab = self._section_tabs.get(name)
         row = self._row_index.get(name, {}).get(target)
         if tab is None or row is None:
+            self._open_in_structure(anchor, target)
             return
         self.tabs.setCurrentIndex(tab)
         table = self._tables.get(id(self.tabs.widget(tab)))
@@ -466,6 +478,14 @@ class DocsPanel(QWidget):
         if item is not None:
             table.scrollToItem(item)
         self.context.status("Визуал: строка в «Визуальные элементы»")
+
+    def _open_in_structure(self, anchor: str, target: str) -> None:
+        """Найти визуал по якорю строки сетки и открыть его в «Структуре»."""
+        rows = (self._mockup_rows or {}).get("rows", [])
+        for row in rows:
+            if row.anchor and row.anchor in (anchor.lstrip("#"), target):
+                self._show_structure(row.visual_id)
+                return
 
     def _goto_anchor(self, href: str) -> bool:
         """Перейти к строке по якорю ссылки документа.

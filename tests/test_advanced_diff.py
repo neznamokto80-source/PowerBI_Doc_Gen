@@ -135,6 +135,9 @@ def test_markdown_documentation_export(sample_result, tmp_path):
     assert "## Источники" in markdown
     assert "| Таблица | Описание | Тип источника | Как создается |" in markdown
     assert "## Меры" in markdown
+    # В HTML и Excel визуалы перечислены в структуре листа, а в Markdown
+    # макетов нет — поэтому здесь остаётся отдельный раздел.
+    assert "## Визуальные элементы" in markdown
 
     path = export_markdown(sample_result,
                            str(tmp_path / default_markdown_name(sample_result)))

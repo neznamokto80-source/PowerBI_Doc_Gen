@@ -34,6 +34,7 @@ Layout содержит листы (``sections``), визуальные конт
 | `PROPERTY_LABELS` | `{'backColor': 'Значение (фон)', 'fontColor': 'Значение (шрифт)', 'fill': 'Значен` |
 | `OBJECT_ROLES` | `{'text': 'Текст', 'fill': 'Заливка', 'outline': 'Контур', 'shape': 'Фигура', 'ro` |
 | `FORMAT_SKIP_KEYS` | `('filter', 'selfFilter', 'Where', 'From', 'Conditional', 'selector')` |
+| `AGGREGATION_NAMES` | `{0: 'Sum', 1: 'Average', 2: 'Count', 3: 'Min', 4: 'Max', 5: 'CountNonNull', 6: '` |
 | `SPECIFIC_PROPERTIES` | `{'backColor', 'fontColor', 'dataBars', 'icon'}` |
 
 ## `_json_obj()`
@@ -151,6 +152,84 @@ def _query_metadata(single: Dict[str, Any], query: Any=None) -> Dict[str, str]
 точке даёт несуществующее «1 точка безубыточности». Настоящее имя лежит
 в ``queryMetadata.Select[].Measure.Property`` (или ``Column.Property``).
 
+## `_semantic_query()`
+
+*Сигнатура:*
+
+```python
+def _semantic_query(query: Any) -> Dict[str, Any]
+```
+
+Внутренний ``Query`` команды ``SemanticQueryDataShapeCommand``.
+
+## `_query_aliases()`
+
+*Сигнатура:*
+
+```python
+def _query_aliases(query: Any) -> Dict[str, str]
+```
+
+Алиасы ``From`` запроса: ``"c"`` → ``"calendar"``.
+
+## `_source_entity()`
+
+*Сигнатура:*
+
+```python
+def _source_entity(node: Any, aliases: Dict[str, str]) -> str
+```
+
+Имя таблицы из первого ``SourceRef`` внутри узла AST.
+
+## `_select_details()`
+
+*Сигнатура:*
+
+```python
+def _select_details(query: Any) -> Dict[str, Dict[str, str]]
+```
+
+Разбор ``Select`` запроса: queryRef → таблица, поле, уровень, агрегат.
+
+Именно из ``Select`` видно, что поле — уровень иерархии
+(``calendar.Date.…Год`` → ``calendar``, «Иерархия дат», «Год»), а не
+столбец таблицы с длинным GUID-именем.
+
+## `_parse_display_names()`
+
+*Сигнатура:*
+
+```python
+def _parse_display_names(single: Dict[str, Any]) -> Dict[str, str]
+```
+
+Подписи полей в визуале: ``columnProperties[].displayName``.
+
+## `_parse_field_parameters()`
+
+*Сигнатура:*
+
+```python
+def _parse_field_parameters(single: Dict[str, Any]) -> Dict[str, str]
+```
+
+Поле-параметры роли: какая именно роль подменяется параметром.
+
+В визуале с полем-параметром в проекции стоит конкретное поле, а
+``queryFieldParametersByRole`` показывает, что на самом деле роль
+занимает параметр («Y → Параметр[Параметр]»).
+
+## `_parse_expansion()`
+
+*Сигнатура:*
+
+```python
+def _parse_expansion(single: Dict[str, Any]) -> List[str]
+```
+
+Раскрытые и свёрнутые уровни матрицы (``expansionStates``).
+
 ## `_parse_fields()`
 
 *Сигнатура:*
@@ -159,7 +238,7 @@ def _query_metadata(single: Dict[str, Any], query: Any=None) -> Dict[str, str]
 def _parse_fields(config: Dict[str, Any], query: Any=None) -> List[VisualFieldDoc]
 ```
 
-Вспомогательная функция «parse fields»: разбирает. Что делает: создаёт `VisualFieldDoc`. Принимает: `config`, `query`. Возвращает `List[VisualFieldDoc]`. Вызывает: `_query_metadata`, `_string`, `_split_query_ref`. Вызывается из: `parse_report`, `test_query_metadata_restores_real_field_name`. Структура: ветвлений: 5, циклов: 2, строк: 34.
+Вспомогательная функция «parse fields»: разбирает. Что делает: создаёт `VisualFieldDoc`. Принимает: `config`, `query`. Возвращает `List[VisualFieldDoc]`. Вызывает: `_query_metadata`, `_select_details`, `_parse_display_names`, `_string`, `_split_query_ref`. Вызывается из: `parse_report`, `test_aggregation_is_resolved_to_column`, `test_hierarchy_level_uses_alias_table`, `test_query_metadata_restores_real_field_name`, `test_visual_display_name_from_column_properties`. Структура: ветвлений: 10, циклов: 2, строк: 58.
 
 ## `_expr_fields()`
 
@@ -207,10 +286,13 @@ def _merge_fields(fields: List[VisualFieldDoc], extra: Iterable[VisualFieldDoc])
 *Сигнатура:*
 
 ```python
-def _find_column_refs(node: Any, out: List[Tuple[str, str]]) -> None
+def _find_column_refs(node: Any, out: List[Tuple[str, str]], aliases: Dict[str, str]=None) -> None
 ```
 
 Собрать ссылки ``(сущность, свойство)`` из AST фильтра.
+
+В ``query.Where`` таблица указана алиасом (``"c"``), поэтому им переводится
+в имя по ``From`` запроса (``"calendar"``).
 
 ## `_find_literals()`
 
@@ -280,6 +362,63 @@ def _parse_filters(raw: Any, scope: str='') -> List[VisualFilterDoc]
 иначе в документе появлялись строки вида «Фильтр · Date · 4000»,
 где 4000 — слой визуала, а не значение фильтра.
 
+## `_filters_from_where()`
+
+*Сигнатура:*
+
+```python
+def _filters_from_where(where: Any, aliases: Dict[str, str], scope: str='Визуал') -> List[VisualFilterDoc]
+```
+
+Фильтры из семантического запроса (``Query.Where``).
+
+В большинстве файлов выбор среза хранится не в ``filters`` контейнера,
+а в запросе визуала: без этого раздел «Фильтры» показывал ноль, хотя
+срезы ограничивают данные.
+
+## `_query_filters()`
+
+*Сигнатура:*
+
+```python
+def _query_filters(raw_query: Any, scope: str='Визуал') -> List[VisualFilterDoc]
+```
+
+Фильтры из ``query.Where`` визуального контейнера.
+
+## `_transform_filters()`
+
+*Сигнатура:*
+
+```python
+def _transform_filters(container: Dict[str, Any], scope: str='Визуал') -> List[VisualFilterDoc]
+```
+
+Фильтры из ``dataTransforms`` (выбор среза, диапазон дат).
+
+## `_transform_selection()`
+
+*Сигнатура:*
+
+```python
+def _transform_selection(container: Dict[str, Any]) -> Tuple[str, List[str]]
+```
+
+Режим среза и его активные элементы из ``dataTransforms``.
+
+``projectionActiveItems`` показывает, какая роль реально выбрана
+в срезе (одно значение или диапазон), а ``mode`` — способ выбора.
+
+## `_merge_filters()`
+
+*Сигнатура:*
+
+```python
+def _merge_filters(*groups: Iterable[VisualFilterDoc]) -> List[VisualFilterDoc]
+```
+
+Склеить фильтры без повторов (одинаковые поле и условие).
+
 ## `_collect_conditionals()`
 
 *Сигнатура:*
@@ -299,6 +438,30 @@ def _literal_text(value: Any) -> str
 ```
 
 Текст литерала: строка без кавычек, число как есть.
+
+Числовые литералы DAX приходят из Layout с суффиксом типа (``0L``,
+``0D``): в документе они читаются как обычные числа — ``Прибыль < 0``.
+Даты (``datetime'2022-04-30T00:00:00'``) сокращаются до ``30.04.2022``.
+
+## `_date_text()`
+
+*Сигнатура:*
+
+```python
+def _date_text(text: str) -> str
+```
+
+ISO-дата из литерала Power BI: ``2022-04-30T00:00:00`` → ``30.04.2022``.
+
+## `_number_text()`
+
+*Сигнатура:*
+
+```python
+def _number_text(text: str) -> str
+```
+
+Убрать суффикс типа DAX у числового литерала: ``0L`` → ``0``.
 
 ## `_ast_text()`
 
@@ -375,6 +538,30 @@ def _parse_sort(config: Dict[str, Any], single: Any) -> Tuple[str, bool]
 ```
 
 Сортировка визуала: ``sortDefinition.sort[0]`` → (поле, по убыванию).
+
+## `_parse_appearance()`
+
+*Сигнатура:*
+
+```python
+def _parse_appearance(layout: Dict[str, Any], report: ReportDoc) -> None
+```
+
+Тема, версия Layout и настройки отчёта из ``Layout.config``.
+
+## `_promote_page_filters()`
+
+*Сигнатура:*
+
+```python
+def _promote_page_filters(page: PageDoc) -> None
+```
+
+Фильтр, повторяющийся у двух и более визуалов, — фильтр листа.
+
+Power BI вставляет выбор срезов в запрос каждого визуала, поэтому без
+такого переноса «Фильтры» дублировали бы один и тот же срез на каждом
+элементе. Уникальные для визуала условия остаются у него.
 
 ## `parse_report()`
 

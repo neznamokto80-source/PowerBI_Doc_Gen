@@ -163,8 +163,10 @@ def audit_model(result: AnalysisResult) -> List[Finding]:
               for relation in model.relationships}
     linked |= {relation.to_table.casefold()
                for relation in model.relationships}
+    # Служебные автотаблицы дат скрыты в модели: их отсутствие в связях
+    # не замечание к отчёту.
     orphans = [table.name for table in model.tables
-               if model.tables and table.name.casefold() not in linked]
+               if not table.is_hidden and table.name.casefold() not in linked]
     if orphans:
         findings.append(Finding(
             ADVICE, "Связи", "Таблицы без связей: " + ", ".join(orphans[:10])))

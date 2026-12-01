@@ -159,7 +159,7 @@ def test_html_mockup_last_and_links(sample_result)
 def test_visuals_section_has_no_placement(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «visuals section has no placement». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_document`. Структура: строк: 5.
+Тест-функция: проверяет сценарий «visuals section has no placement». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_document`. Структура: строк: 6.
 
 ## `test_deferred_section_has_subitems()`
 
@@ -311,15 +311,15 @@ def test_section_anchors_are_stable(sample_result)
 
 Якоря разделов — по названию, а не по номеру раздела.
 
-## `test_html_has_no_search_controls()`
+## `test_html_has_structure_controls()`
 
 *Сигнатура:*
 
 ```python
-def test_html_has_no_search_controls(sample_result)
+def test_html_has_structure_controls(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «html has no search controls». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_html`. Структура: строк: 7.
+Поиска по документу нет, но есть кнопки раскрытия и возврата наверх.
 
 ## `test_html_opens_group_and_highlights_title()`
 

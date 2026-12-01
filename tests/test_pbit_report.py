@@ -197,6 +197,126 @@ def test_conditional_current_layout_shape():
     assert cases[1] == ("X > 1", "#99c5b9")
 
 
+def _query(select, from_items=None, where=None):
+    query = {"From": from_items or [{"Name": "c", "Entity": "calendar"}],
+             "Select": select}
+    if where is not None:
+        query["Where"] = where
+    return json.dumps({"Commands": [{"SemanticQueryDataShapeCommand": {
+        "Query": query}}]}, ensure_ascii=False)
+
+
+def test_hierarchy_level_uses_alias_table():
+    """Уровень иерархии: таблица из From, имя — «Иерархия → Уровень»."""
+    from core.pbit_report import _parse_fields
+
+    reference = "c.Date.Изменение.Иерархия дат.Год"
+    config = {"singleVisual": {"visualType": "columnChart", "projections": {
+        "Category": [{"queryRef": reference}]}}}
+    query = _query([{
+        "Name": reference,
+        "HierarchyLevel": {
+            "Expression": {"Hierarchy": {
+                "Expression": {"PropertyVariationSource": {
+                    "Expression": {"SourceRef": {"Source": "c"}},
+                    "Name": "Изменение", "Property": "Date"}},
+                "Hierarchy": "Иерархия дат"}},
+            "Level": "Год",
+        },
+    }])
+    fields = _parse_fields(config, query)
+    item = fields[0]
+    assert item.table == "calendar"
+    assert item.hierarchy == "Иерархия дат"
+    assert item.level == "Год"
+    assert item.is_level
+    assert item.display_name == "Иерархия дат → Год"
+
+
+def test_aggregation_is_resolved_to_column():
+    """Sum(Таблица[Поле]) из Select: таблица, поле и вид агрегата."""
+    from core.pbit_report import _parse_fields
+
+    reference = "Sum(Продажи.Прибыль)"
+    config = {"singleVisual": {"visualType": "pivotTable", "projections": {
+        "Values": [{"queryRef": reference}]}}}
+    query = _query([{
+        "Name": reference,
+        "Aggregation": {
+            "Expression": {"Column": {
+                "Expression": {"SourceRef": {"Source": "п"}},
+                "Property": "Прибыль"}},
+            "Function": 0,
+        },
+    }], from_items=[{"Name": "п", "Entity": "Продажи"}])
+    item = _parse_fields(config, query)[0]
+    assert item.table == "Продажи"
+    assert item.field == "Прибыль"
+    assert item.aggregation == "Sum"
+
+
+def test_field_parameter_role_is_kept():
+    """Поле-параметр роли: Y → Параметр[Параметр]."""
+    from core.pbit_report import _parse_field_parameters
+
+    config = {"queryFieldParametersByRole": {"Y": [{"expr": {"Column": {
+        "Expression": {"SourceRef": {"Entity": "Параметр"}},
+        "Property": "Параметр"}}}]}}
+    assert _parse_field_parameters(config) == {"Y": "Параметр[Параметр]"}
+
+
+def test_slicer_filter_from_data_transforms():
+    """Выбор среза — из dataTransforms, а не из пустого filters контейнера."""
+    filter_payload = {"filter": {
+        "Version": 2,
+        "From": [{"Name": "c", "Entity": "calendar"}],
+        "Where": [
+            {"Condition": {"Comparison": {
+                "ComparisonKind": 3,
+                "Left": {"Column": {
+                    "Expression": {"SourceRef": {"Source": "c"}},
+                    "Property": "Date"}},
+                "Right": {"Literal": {
+                    "Value": "datetime'2022-04-30T00:00:00'"}},
+            }}},
+        ],
+    }}
+    container = {
+        "config": json.dumps({"singleVisual": {"visualType": "slicer"}}),
+        "filters": "[]",
+        "dataTransforms": json.dumps({
+            "objects": {"general": [{"properties": {"filter": filter_payload}}]},
+            "projectionActiveItems": {"Values": [{"queryRef": "calendar.Date"}]},
+        }, ensure_ascii=False),
+    }
+    report = parse_report({"sections": [{
+        "name": "ReportSection1", "displayName": "Лист",
+        "visualContainers": [container],
+    }]})
+    visual = report.pages[0].visuals[0]
+    assert visual.filters
+    item = visual.filters[0]
+    assert item.entity == "calendar"
+    assert item.property_name == "Date"
+    assert item.condition == "Date < 30.04.2022"
+    assert item.values == ["30.04.2022"]
+    assert visual.active_items == ["Values: calendar.Date"]
+
+
+def test_visual_display_name_from_column_properties():
+    """Подпись поля в визуале — из columnProperties.displayName."""
+    from core.pbit_report import _parse_fields
+
+    config = {"singleVisual": {
+        "visualType": "card",
+        "projections": {"Values": [{"queryRef": "Продажи.Прибыль"}]},
+        "columnProperties": {"Продажи.Прибыль": {"displayName": "Прибыль, ₽"}},
+    }}
+    fields = _parse_fields(config)
+    assert fields[0].display_name == "Прибыль, ₽"
+    assert fields[0].field == "Прибыль"
+
+
 def test_empty_layout():
     report = parse_report({})
     assert not report.has_report_layer

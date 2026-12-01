@@ -54,7 +54,8 @@ QComboBox { background-color: #313244; color: #cdd6f4; border: 1px solid #45475a
 QComboBox::drop-down { border: none; width: 30px; }
 QComboBox QAbstractItemView { background-color: #313244; color: #cdd6f4; border: 1px solid #45475a; selection-background-color: #45475a; }
 QTableWidget { background-color: #1e1e2e; color: #cdd6f4; border: 1px solid #313244; border-radius: 8px; gridline-color: #313244; font-size: 12px; alternate-background-color: #2a2a3d; }
-QTableWidget::item { padding: 4px; }
+/* padding у ячеек не задаётся: со стилями Qt добавляет его повторно
+   чётным строкам, и текст смещается вправо. */
 QTableWidget::item:alternate { background-color: #2a2a3d; color: #cdd6f4; }
 QTableWidget::item:selected { background-color: #45475a; color: #cdd6f4; }
 QHeaderView { background-color: #181825; }
@@ -123,7 +124,8 @@ QComboBox { background-color: #ffffff; color: #4c4f69; border: 1px solid #ccd0da
 QComboBox::drop-down { border: none; width: 30px; }
 QComboBox QAbstractItemView { background-color: #ffffff; color: #4c4f69; border: 1px solid #ccd0da; selection-background-color: #e6e9ef; }
 QTableWidget { background-color: #ffffff; color: #4c4f69; border: 1px solid #ccd0da; border-radius: 8px; gridline-color: #ccd0da; font-size: 12px; alternate-background-color: #f2f4f7; }
-QTableWidget::item { padding: 4px; }
+/* padding у ячеек не задаётся: со стилями Qt добавляет его повторно
+   чётным строкам, и текст смещается вправо. */
 QTableWidget::item:alternate { background-color: #f2f4f7; color: #4c4f69; }
 QTableWidget::item:selected { background-color: #dce0e8; color: #4c4f69; }
 QHeaderView { background-color: #e6e9ef; }

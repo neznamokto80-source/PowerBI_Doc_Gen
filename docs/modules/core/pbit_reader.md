@@ -57,7 +57,7 @@ BOM или в UTF-8), поэтому кодировка определяется
 def model_schema(self) -> Dict[str, Any]
 ```
 
-Функция «model schema». Возвращает `Dict[str, Any]`. Вызывается из: `quirk_result`, `sample_pbit`, `test_calculated_table_detected`, `test_measure_in_shape_text_is_used`, `test_measures_sorted_and_formatted`. Структура: строк: 2.
+Функция «model schema». Возвращает `Dict[str, Any]`. Вызывается из: `quirk_result`, `sample_pbit`, `test_calculated_table_detected`, `test_dax_number_suffix_removed`, `test_measure_in_shape_text_is_used`. Структура: строк: 2.
 
 #### `layout()`
 
@@ -67,7 +67,7 @@ def model_schema(self) -> Dict[str, Any]
 def layout(self) -> Dict[str, Any]
 ```
 
-Функция «layout». Возвращает `Dict[str, Any]`. Вызывается из: `_fit_to_content`, `sample_pbit`, `test_conditional_formatting`, `test_filters_summary`, `test_measure_in_shape_text_is_used`. Структура: строк: 2.
+Функция «layout». Возвращает `Dict[str, Any]`. Вызывается из: `_fit_to_content`, `sample_pbit`, `test_conditional_formatting`, `test_dax_number_suffix_removed`, `test_filters_summary`. Структура: строк: 2.
 
 #### `version()`
 
@@ -98,6 +98,26 @@ def diagram(self) -> Dict[str, Any]
 ```
 
 ``DiagramLayout`` — расположение таблиц на диаграмме модели.
+
+#### `metadata()`
+
+`@property` — *Сигнатура:*
+
+```python
+def metadata(self) -> Dict[str, Any]
+```
+
+``Metadata`` — признак создания файла и версия релиза.
+
+#### `settings()`
+
+`@property` — *Сигнатура:*
+
+```python
+def settings(self) -> Dict[str, Any]
+```
+
+``Settings`` — настройки запросов и версия Power BI Desktop.
 
 ## `decode_text()`
 

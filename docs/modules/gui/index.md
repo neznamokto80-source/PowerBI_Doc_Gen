@@ -12,7 +12,7 @@
 | [`context.py`](context.md) | Общее состояние приложения: тема, текущий результат, путь к файлу. | 25 | 145 |
 | [`log_panel.py`](log_panel.md) | Журнал работы: общая панель внизу окна. | 4 | 51 |
 | [`shell.py`](shell.md) | Единое окно PowerBI DocGen. | 9 | 185 |
-| [`themes.py`](themes.md) | Темы GUI: тёмная (Catppuccin Mocha) и светлая (Catppuccin Latte). | 1 | 176 |
+| [`themes.py`](themes.md) | Темы GUI: тёмная (Catppuccin Mocha) и светлая (Catppuccin Latte). | 1 | 178 |
 | [`version.py`](version.md) | Версия приложения — единственный источник для pyproject и заголовков. | 1 | 13 |
 | [`worker.py`](worker.md) | Фоновые задачи: анализ файла и сравнение двух версий. | 5 | 87 |
 

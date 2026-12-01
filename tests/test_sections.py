@@ -89,12 +89,82 @@ def test_positional_boxes_are_numbered_like_grid(sample_result):
     assert boxes[1].label.startswith("(")
 
 
-def test_visual_section_links_to_positional_and_back(sample_result):
-    """Визуал → расположение, расположение → структура, цель подсвечена."""
+def test_structure_replaces_visual_section(sample_result):
+    """Раздел «Визуальные элементы» не дублирует сетку «Структура»."""
+    names = [section.name for section in build_sections(sample_result)]
+    assert "Визуальные элементы" not in names
+    # Без структуры листа раздел остаётся — иначе визуалы негде смотреть.
+    names = [section.name
+             for section in build_sections(sample_result, mockup="none")]
+    assert "Визуальные элементы" in names
     html = build_html(sample_result)
-    assert '<summary><a class="pbi-block-link" href="#mockup-box-v1">' in html
+    assert "<h2>Визуальные элементы" not in html
     assert 'href="#grid-' in html and 'id="grid-' in html
     assert ".mockup-box:target{" in html
+
+
+def test_visual_caption_starts_with_name():
+    """В документе подпись — «Название (тип)», а не «тип (Название)»."""
+    from core.document import visual_label
+    from core.schema import VisualDoc
+
+    visual = VisualDoc(visual_id="v1", visual_type="columnChart",
+                       title="Прибыль по месяцам")
+    assert visual_label(visual) == "Прибыль по месяцам (columnChart)"
+    assert visual_label(VisualDoc(visual_type="slicer")) == "slicer"
+
+
+def test_grid_field_shows_table_and_field(sample_result):
+    """Поле в структуре записано как в модели: ``Таблица[Поле]``."""
+    rows = build_grid(sample_result.report.pages[0])
+    texts = [row.cells[2] for row in rows if row.kind == "row"]
+    assert "Календарь[Дата] · столбец" in texts
+    assert "Продажи[Итог] · мера" in texts
+
+
+def test_parameter_field_in_y_is_shown(tmp_path):
+    """Поле-параметр в роли Y видно в структуре как «Параметр[Параметр]»."""
+    report = layout()
+    config = {"singleVisual": {
+        "visualType": "columnChart",
+        "projections": {
+            "Category": [{"queryRef": "Календарь.Дата"}],
+            "Y": [{"queryRef": "Параметр.Параметр"}],
+        },
+    }}
+    report["sections"][0]["visualContainers"].append(
+        {"id": "v4", "x": 10, "y": 320, "z": 2, "width": 400,
+         "height": 200, "config": json.dumps(config)})
+    result = analyze(str(write_pbit(tmp_path / "param.pbit",
+                                   model_schema(), report)))
+
+    rows = build_grid(result.report.pages[0])
+    roles = {row.cells[1]: row.cells[2] for row in rows
+             if row.visual_id == "v4" and row.kind == "row"}
+    assert roles["Y"] == "Параметр[Параметр] · поле"
+
+
+def test_dax_number_suffix_removed(tmp_path):
+    """Литерал DAX читается по-человечески: ``0L`` → ``0``."""
+    report = layout()
+    container = report["sections"][0]["visualContainers"][1]
+    config = json.loads(container["config"])
+    back_color = config["singleVisual"]["objects"]["values"][0][
+        "properties"]["backColor"]
+    back_color["solid"]["color"]["expr"]["Conditional"]["Cases"][0]["Value"] = {
+        "Comparison": {
+            "ComparisonKind": 1,
+            "Left": {"Measure": {"Property": "Прибыль"}},
+            "Right": {"Literal": {"Value": "0L"}},
+        }
+    }
+    container["config"] = json.dumps(config)
+    result = analyze(str(write_pbit(tmp_path / "lit.pbit",
+                                   model_schema(), report)))
+
+    rule = result.report.conditional_formats[0].rule
+    assert rule == "Прибыль > 0"
+    assert "L" not in rule
 
 
 def test_tooltip_fields_are_shown(tmp_path):
@@ -108,11 +178,17 @@ def test_tooltip_fields_are_shown(tmp_path):
     result = analyze(str(write_pbit(tmp_path / "tip.pbit",
                                     model_schema(), report)))
 
-    sections = {section.name: section for section in build_document(result)}
+    sections = {section.name: section
+                for section in build_document(result, mockup="none")}
     block = next(block for block in sections["Визуальные элементы"].blocks[0].blocks
-                 if block.link)
+                 if block.title.startswith("Продажи по датам"))
     assert "Тултипы" in block.note
     assert "Маржа %" in block.note
+
+    # В структуре листа тултипы — в колонке «Примечание».
+    rows = build_grid(result.report.pages[0])
+    notes = [row.cells[-1] for row in rows if row.kind == "section"]
+    assert any("Тултипы" in note and "Маржа %" in note for note in notes)
 
 
 def test_measure_in_shape_text_is_used(tmp_path):

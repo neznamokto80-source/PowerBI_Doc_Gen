@@ -29,6 +29,7 @@ Excel и в HTML-фрагмент: расхождений между форма�
 
 **Модули проекта:**
 
+- from [`core.fields`](fields.md) import field_text, visual_extras
 - from [`core.lineage`](lineage.md) import RELATION_LINK, name_key
 - from [`core.schema`](schema.md) import EMPTY, AnalysisResult, data_type_label, field_anchor, grid_anchor, mockup_box_id, mockup_page_anchor, page_anchor, section_anchor, text_or_dash, visual_anchor
 
@@ -40,6 +41,7 @@ Excel и в HTML-фрагмент: расхождений между форма�
 | `_COLUMN_QUOTED_REF` | `re.compile("'([^']+)'\\s*\\[([^\\]]+)\\]")` |
 | `_COLUMN_BARE_REF` | `re.compile('(?<![\\w\\]])([A-Za-zА-Яа-я_][\\w.]*)\\s*\\[([^\\]]+)\\]')` |
 | `_BRACKET_REF` | `re.compile('\\[([^\\]]+)\\]')` |
+| `ANNOTATION_NOTES` | `{'UnderlyingDateTimeDataType': 'дата/время', 'SummarizationSetBy': 'итог', 'PBI_` |
 
 ## Класс `Link`
 
@@ -200,7 +202,10 @@ def _formula_links(result: AnalysisResult, expression: str, owner_id: str='') ->
 def visual_label(visual: Any) -> str
 ```
 
-Подпись визуала: тип, а в скобках — заголовок, если он есть.
+Подпись визуала: сначала название, в скобках — тип.
+
+Так же нумеруются блоки на макете и строки структуры: «Название
+(columnChart)», а не «columnChart (Название)».
 
 ## `_table_description()`
 
@@ -264,6 +269,29 @@ def _filter_href(item: Any, model: Any) -> str
 ```
 
 Ссылка поля фильтра на строку столбца документации.
+
+## `_column_notes()`
+
+*Сигнатура:*
+
+```python
+def _column_notes(column: Any) -> str
+```
+
+Пометки столбца из аннотаций модели.
+
+``SummarizationSetBy`` отдельно говорит, что итог задан вручную:
+это решение автора, а не выбор по умолчанию.
+
+## `_visible_tables()`
+
+*Сигнатура:*
+
+```python
+def _visible_tables(result: AnalysisResult) -> List[Any]
+```
+
+Таблицы модели без служебных скрытых (автотаблиц дат).
 
 ## `_source_label()`
 

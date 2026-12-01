@@ -80,6 +80,9 @@ def test_service_columns_removed(sample_result):
     for removed in ("Зависимости", "Тип значения", "№ столбца", "№ таблицы",
                     "№ меры", "ID визуала"):
         assert removed not in headers
+    # Раздел есть только в режиме без структуры листа.
+    sections = {section.name: section
+                for section in build_document(sample_result, mockup="none")}
     assert "Имя листа" not in sections["Визуальные элементы"].headers
 
 
@@ -146,7 +149,8 @@ def test_html_mockup_last_and_links(sample_result):
 def test_visuals_section_has_no_placement(sample_result):
     from core.document import build_document
 
-    sections = {section.name: section for section in build_document(sample_result)}
+    sections = {section.name: section
+                for section in build_document(sample_result, mockup="none")}
     assert "Расположение" not in sections["Визуальные элементы"].headers
 
 
@@ -225,9 +229,8 @@ def test_table_description_is_muted(sample_result):
     assert ".pbi-muted{color:#6b7280}" in html
     assert ".pbi-group-desc{color:#6b7280;font-weight:400}" in html
     assert "<summary>Лист: Основная</summary>" in html
-    # Название визуала — ссылка на его блок на макете листа.
-    assert ('<summary><a class="pbi-block-link" href="#mockup-box-v1">'
-            "columnChart (Продажи по датам)</a></summary>") in html
+    # Визуал и его поля — в структуре листа, название идёт первым.
+    assert "Продажи по датам (columnChart · 1)" in html
 
 
 def test_html_visibility_is_yes_no(sample_result):
@@ -296,12 +299,14 @@ def test_section_anchors_are_stable(sample_result):
     assert 'href="#sec-stolbcy"' in html
 
 
-def test_html_has_no_search_controls(sample_result):
+def test_html_has_structure_controls(sample_result):
+    """Поиска по документу нет, но есть кнопки раскрытия и возврата наверх."""
     html = build_html(sample_result)
     assert 'id="pbi-filter"' not in html
-    assert 'id="pbi-expand"' not in html
-    assert 'id="pbi-collapse"' not in html
-    assert "Раскрыть все" not in html and "Свернуть все" not in html
+    assert 'id="pbi-expand"' in html
+    assert 'id="pbi-collapse"' in html
+    assert "Развернуть всё" in html and "Свернуть всё" in html
+    assert 'href="#pbi-top"' in html
     assert "@media print" in html
 
 

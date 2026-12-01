@@ -104,8 +104,32 @@ _STYLE = """
   .pbi-group-desc{color:#6b7280;font-weight:400}
   .pbi-muted{color:#6b7280}
   .pbi-wrap .mockup-grid{table-layout:fixed;border-collapse:collapse;width:100%;background:#fff}
+  .pbi-wrap .mockup-grid thead th{position:sticky;top:0;z-index:3;
+    background:#bdd7ee;color:#0b3d66;border:1px solid #c9ced6;
+    padding:4px 6px;text-align:left;font-size:11.5px}
+  .pbi-wrap .mockup-grid tbody tr:nth-child(even) td.mockup-cell{background:#fafbfc}
   .pbi-wrap .mockup-grid td{border:1px solid #c9ced6;padding:4px 6px;
     vertical-align:middle;min-height:20px}
+  .role-chip{display:inline-block;background:#e7f1fa;color:#0b3d66;
+    border-radius:10px;padding:0 7px;font-size:11px;margin:1px 3px 1px 0;
+    white-space:nowrap}
+  .pbi-missing{color:#b45309;background:#fff7ed;border-bottom:1px dotted #b45309;
+    padding:0 2px;border-radius:3px}
+  .mockup-legend{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px;
+    font-size:12px;color:#5b6472}
+  .legend-chip{border-left:4px solid #8fa9c9;background:#f7f9fc;padding:1px 8px;
+    border-radius:0 4px 4px 0}
+  .pbi-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+  .pbi-tools button{cursor:pointer;border:1px solid #b9c6d6;background:#f3f7fb;
+    color:#00325f;border-radius:6px;padding:5px 11px;font-size:12.5px}
+  .pbi-tools button:hover{background:#e7f1fa;border-color:#0078d4}
+  .pbi-section-actions{margin:10px 0 0;text-align:right;font-size:12px}
+  .pbi-section-actions a{text-decoration:none}
+  .pbi-diagram{margin:12px 0;border:1px solid #dfe3e8;border-radius:8px;
+    background:#fbfcfe;padding:8px;overflow:auto}
+  .pbi-diagram svg{display:block;min-width:640px}
+  .pbi-diagram-node text{dominant-baseline:middle}
+  .pbi-diagram a:hover rect{stroke:#0078d4;stroke-width:2}
   .pbi-wrap .mockup-zone{background:#e2efda;color:#0b3d66;font-weight:600}
   .pbi-wrap .mockup-section{background:#f2f2f2;color:#1f2430;font-weight:600}
   .pbi-wrap .mockup-h{background:#bdd7ee;color:#0b3d66;font-weight:600}
@@ -218,6 +242,24 @@ _SCRIPT = """
   });
 })();
 """.strip("\n")
+
+_TOOLS_SCRIPT = """
+(function(){
+  var all=function(){return document.querySelectorAll('.pbi-content details');};
+  var open=document.getElementById('pbi-expand');
+  var close=document.getElementById('pbi-collapse');
+  if(open){open.addEventListener('click',function(){
+    all().forEach(function(detail){detail.open=true;});
+  });}
+  if(close){close.addEventListener('click',function(){
+    all().forEach(function(detail){detail.open=false;});
+  });}
+})();
+""".strip("\n")
+
+# Подписи семейств в структуре: диаграммы, таблицы, срезы, остальное.
+MOCKUP_LEGEND = (("Диаграмма", "#cfe2f3"), ("Таблица", "#fbe5d6"),
+                 ("Срез", "#e2efda"), ("Текст", "#f2f2f2"))
 
 _LAYOUT_STYLE = ("display:grid;grid-template-columns:minmax(0,1fr) 285px;"
                  "gap:26px;align-items:start;")
@@ -412,8 +454,17 @@ def _grid_html(page: PageDoc, positional: bool = True) -> str:
     if not rows:
         return '<p class="pbi-empty">Нет строк</p>'
     columns = grid_columns(rows)
-    parts: List[str] = ['<table class="mockup-grid"><tbody>']
+    header = next((item for item in rows if item.kind == KIND_HEADER), None)
+    parts: List[str] = ['<table class="mockup-grid">']
+    if header is not None:
+        # Шапка закреплена при прокрутке длинной структуры.
+        parts.append("<thead><tr>" + "".join(
+            f"<th>{_escape(cell)}</th>" for cell in header.cells) +
+            "</tr></thead>")
+    parts.append("<tbody>")
     for grid_row in rows:
+        if grid_row.kind == KIND_HEADER:
+            continue
         css = GRID_CLASSES.get(grid_row.kind, "mockup-cell")
         filled = [cell for cell in grid_row.cells if cell]
         if grid_row.kind == KIND_ZONE or (
@@ -429,14 +480,41 @@ def _grid_html(page: PageDoc, positional: bool = True) -> str:
             if not value:
                 cells.append('<td class="mockup-empty"></td>')
                 continue
-            text = _escape(value)
             if href:
-                text = f'<a href="{_escape(href)}">{text}</a>'
-            cells.append(f'<td class="{css}">{text}</td>')
+                cells.append(f'<td class="{css}">'
+                             f'<a href="{_escape(href)}">{_escape(value)}</a>'
+                             "</td>")
+                continue
+            if grid_row.kind == KIND_SECTION and cell_index == 4 \
+                    and value not in ("", "—"):
+                # Роли — чипами: «Category, Y» читаются как метки.
+                chips = "".join(
+                    f'<span class="role-chip">{_escape(part.strip())}</span>'
+                    for part in value.split(",") if part.strip())
+                cells.append(f'<td class="{css}">{chips}</td>')
+                continue
+            if cell_index in grid_row.missing:
+                # Поле без ссылки — не найдено в модели.
+                cells.append(f'<td class="{css}"><span class="pbi-missing" '
+                             f'title="Поле не найдено в модели">'
+                             f"{_escape(value)}</span></td>")
+                continue
+            cells.append(f'<td class="{css}">{_escape(value)}</td>')
         row_id = f' id="{_escape(grid_row.anchor)}"' if grid_row.anchor else ""
         parts.append(f"<tr{row_id}>" + "".join(cells) + "</tr>")
     parts.append("</tbody></table>")
     return "".join(parts)
+
+
+def _diagram_html(result: AnalysisResult) -> str:
+    """SVG-схема модели; блоки таблиц ведут на строки «Источников»."""
+    from core.diagram import render_html as render_diagram
+
+    if not result.diagram.nodes:
+        return ""
+    anchors = {table.name.casefold(): f"#row-src-{table.table_id}"
+               for table in result.model.tables if not table.is_hidden}
+    return render_diagram(result.diagram, result.model, anchors)
 
 
 def _mockup_html(page: PageDoc, mode: str) -> str:
@@ -448,6 +526,10 @@ def _mockup_html(page: PageDoc, mode: str) -> str:
         parts.append(f"<h3>Расположение · визуальных элементов: {count}</h3>")
         parts.append(render_positional(page, grid=has_grid))
     if has_grid:
+        legend = "".join(
+            f'<span class="legend-chip" style="border-left-color:{color}">'
+            f"{_escape(name)}</span>" for name, color in MOCKUP_LEGEND)
+        parts.append(f'<div class="mockup-legend">{legend}</div>')
         parts.append(f"<h3>Структура · визуальных элементов: {count}</h3>")
         parts.append(_grid_html(page, positional=mode in ("both", "positional")))
     return "".join(parts)
@@ -474,6 +556,8 @@ def document_entries(result: AnalysisResult, focus: str = "",
             continue
         anchor = section.anchor or f"sec-{index}"
         content = None if section.name == CONTENTS_NAME else _section_html(section)
+        if content is not None and section.name == "Схема модели":
+            content = _diagram_html(result) + content
         if section.name in DEFERRED_NAMES and content is not None:
             deferred.append((section.name, content,
                              f"sec-dopolnitelno-{translit(section.name)}"))
@@ -521,7 +605,9 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
                 for child_anchor, child_name in children) + "</ul>"
         nav.append(item + "</li>")
         body.append(f'<section id="{_escape(anchor)}"><h2>{_escape(name)}</h2>'
-                    f"{content}</section>")
+                    f"{content}"
+                    '<p class="pbi-section-actions">'
+                    '<a href="#pbi-top">Наверх ↑</a></p></section>')
 
     badges = "".join(
         f'<span class="pbi-badge">{_escape(value)}</span>' for value in (
@@ -537,11 +623,15 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
     return (
         CHARSET_META + "\n"
         "<style>" + _STYLE + "</style>\n\n"
-        '<div class="pbi-wrap" lang="ru">\n\n'
+        '<div class="pbi-wrap" id="pbi-top" lang="ru">\n\n'
         '  <div class="pbi-header">\n'
         f"    <h1>{_escape(doc_title)}</h1>\n"
         "    <p>Документация по отчёту · PowerBI DocGen</p>\n"
         f"    <div>{badges}</div>\n"
+        "  </div>\n\n"
+        '  <div class="pbi-tools">\n'
+        '    <button type="button" id="pbi-expand">Развернуть всё</button>\n'
+        '    <button type="button" id="pbi-collapse">Свернуть всё</button>\n'
         "  </div>\n\n"
         '  <div class="pbi-layout" style="' + _LAYOUT_STYLE + '">\n\n'
         '    <main class="pbi-content">\n\n'
@@ -555,7 +645,8 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
         "    </aside>\n\n"
         "  </div>\n\n"
         f'  <div class="pbi-footer">{_escape(footer)}</div>\n\n'
-        f"  <script>{_SCRIPT}</script>\n\n"
+        f"  <script>{_SCRIPT}</script>\n"
+        f"  <script>{_TOOLS_SCRIPT}</script>\n\n"
         "</div>\n"
     )
 

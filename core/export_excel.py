@@ -212,8 +212,14 @@ def _write_section(ws: Worksheet, section: Section,
 
 
 def _write_grid(ws: Worksheet, start_row: int, page: PageDoc,
-                pending: Optional[List[Tuple[Cell, str]]] = None) -> int:
-    """Структурная сетка листа; вернуть следующую свободную строку."""
+                pending: Optional[List[Tuple[Cell, str]]] = None,
+                id_cells: Optional[Dict[str, Tuple[str, int]]] = None,
+                problems: Optional[List[str]] = None) -> int:
+    """Структурная сетка листа; вернуть следующую свободную строку.
+
+    Якоря строк регистрируются: на них ведут ссылки из «Фильтров» — раздела
+    «Визуальные элементы» в документе со структурой больше нет.
+    """
     row = start_row
     title = ws.cell(row=row, column=1, value="Структура")
     title.font = TITLE_FONT
@@ -241,6 +247,8 @@ def _write_grid(ws: Worksheet, start_row: int, page: PageDoc,
                     if column_index - 1 < len(grid_row.links) else "")
             if href and pending is not None:
                 pending.append((cell, href))
+        if grid_row.anchor and id_cells is not None:
+            _register(grid_row.anchor, (ws.title, row), id_cells, problems)
         row += 1
     return row + 1
 
@@ -342,7 +350,8 @@ def export_excel(result: AnalysisResult, path: str, focus: str = "",
             ws = workbook.create_sheet(sheet_title(f"Макет {page.name}", used_titles))
             # «Листы» ссылаются на макет листа: в Excel это отдельный лист.
             section_sheets[mockup_page_anchor(page)] = ws.title
-            next_row = _write_grid(ws, 1, page, pending)
+            next_row = _write_grid(ws, 1, page, pending, id_cells,
+                                   problems)
             _write_positional(ws, next_row, page, id_cells=id_cells)
 
     _write_outline(workbook, sections, titles)
@@ -501,7 +510,8 @@ def export_diff_excel(diff, path: str, mockup: bool = True,
             ws = workbook.create_sheet(sheet_title(f"Макет {page.name}",
                                                    used_titles))
             section_sheets[mockup_page_anchor(page)] = ws.title
-            next_row = _write_grid(ws, 1, page, pending)
+            next_row = _write_grid(ws, 1, page, pending, id_cells,
+                                   problems)
             _write_positional(ws, next_row, page, id_cells=id_cells)
 
     if summary_ws is not None:

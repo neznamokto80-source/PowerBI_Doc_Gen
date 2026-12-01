@@ -141,6 +141,66 @@ def test_conditional_current_layout_shape()
 
 Актуальный Layout: правило в Condition, цвет в Value.
 
+## `_query()`
+
+*Сигнатура:*
+
+```python
+def _query(select, from_items=None, where=None)
+```
+
+Вспомогательная функция «query». Принимает: `select`, `from_items`, `where`. Возвращает вычисленное значение. Вызывается из: `test_aggregation_is_resolved_to_column`, `test_hierarchy_level_uses_alias_table`. Структура: ветвлений: 1, строк: 7.
+
+## `test_hierarchy_level_uses_alias_table()`
+
+*Сигнатура:*
+
+```python
+def test_hierarchy_level_uses_alias_table()
+```
+
+Уровень иерархии: таблица из From, имя — «Иерархия → Уровень».
+
+## `test_aggregation_is_resolved_to_column()`
+
+*Сигнатура:*
+
+```python
+def test_aggregation_is_resolved_to_column()
+```
+
+Sum(Таблица[Поле]) из Select: таблица, поле и вид агрегата.
+
+## `test_field_parameter_role_is_kept()`
+
+*Сигнатура:*
+
+```python
+def test_field_parameter_role_is_kept()
+```
+
+Поле-параметр роли: Y → Параметр[Параметр].
+
+## `test_slicer_filter_from_data_transforms()`
+
+*Сигнатура:*
+
+```python
+def test_slicer_filter_from_data_transforms()
+```
+
+Выбор среза — из dataTransforms, а не из пустого filters контейнера.
+
+## `test_visual_display_name_from_column_properties()`
+
+*Сигнатура:*
+
+```python
+def test_visual_display_name_from_column_properties()
+```
+
+Подпись поля в визуале — из columnProperties.displayName.
+
 ## `test_empty_layout()`
 
 *Сигнатура:*

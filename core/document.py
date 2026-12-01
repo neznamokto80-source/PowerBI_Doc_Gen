@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, List, NamedTuple, Sequence
 
+from core.fields import field_text, visual_extras
 from core.lineage import RELATION_LINK, name_key
 from core.schema import (
     EMPTY,
@@ -226,12 +227,16 @@ def _formula_links(result: AnalysisResult, expression: str,
 
 
 def visual_label(visual: Any) -> str:
-    """Подпись визуала: тип, а в скобках — заголовок, если он есть."""
+    """Подпись визуала: сначала название, в скобках — тип.
+
+    Так же нумеруются блоки на макете и строки структуры: «Название
+    (columnChart)», а не «columnChart (Название)».
+    """
     visual_type = str(visual.visual_type or "").strip() or "Визуал"
     title = str(visual.title or "").strip()
     if getattr(visual, "is_group", False):
-        return f"Группа ({title})" if title else "Группа"
-    return f"{visual_type} ({title})" if title else visual_type
+        return f"{title} (Группа)" if title else "Группа"
+    return f"{title} ({visual_type})" if title else visual_type
 
 
 def _table_description(table: Any) -> str:
@@ -245,6 +250,9 @@ def _table_link(table: Any) -> Any:
     В «Справочнике таблиц» описание уже есть отдельной колонкой, поэтому
     в скобках оно не повторяется.
     """
+    if table.is_hidden:
+        # Скрытые служебные таблицы не попадают в «Столбцы»/«Меры».
+        return table.name
     if table.columns:
         return Link(table.name, f"#cols-{table.table_id}")
     if table.measures:
@@ -298,6 +306,39 @@ def _filter_href(item: Any, model: Any) -> str:
     return f"#row-{column.column_id}" if column is not None else ""
 
 
+ANNOTATION_NOTES = {
+    "UnderlyingDateTimeDataType": "дата/время",
+    "SummarizationSetBy": "итог",
+    "PBI_FormatHint": "подсказка формата",
+    "TemplateId": "шаблон",
+}
+
+
+def _column_notes(column: Any) -> str:
+    """Пометки столбца из аннотаций модели.
+
+    ``SummarizationSetBy`` отдельно говорит, что итог задан вручную:
+    это решение автора, а не выбор по умолчанию.
+    """
+    notes: List[str] = []
+    for name, value in (column.annotations or {}).items():
+        label = ANNOTATION_NOTES.get(name)
+        if not label:
+            continue
+        if name == "SummarizationSetBy":
+            # Автоматический итог — не решение автора, его не помечаем.
+            if value.casefold() == "user":
+                notes.append("итог задан вручную")
+            continue
+        notes.append(label)
+    return ", ".join(dict.fromkeys(notes))
+
+
+def _visible_tables(result: AnalysisResult) -> List[Any]:
+    """Таблицы модели без служебных скрытых (автотаблиц дат)."""
+    return [table for table in result.model.tables if not table.is_hidden]
+
+
 def _source_label(result: AnalysisResult, table_name: str) -> str:
     from core.pbit_model import source_type_label
 
@@ -336,13 +377,15 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
     # 2. Источники: справочник таблиц и их источники — один раздел ---------
     source_section = Section(
         "Источники",
-        ["Таблица", "Описание", "Тип источника", "Как создается"])
-    for table in model.tables:
+        ["Таблица", "Описание", "Тип источника", "Как создается",
+         "Шаг навигации (M)"])
+    for table in _visible_tables(result):
         source_section.add([
             _table_link(table),
             text_or_dash(table.description),
             text_or_dash(_source_label(result, table.name)),
             _formula_links(result, table.source_expression),
+            text_or_dash(table.navigation_step),
         ], anchor=f"row-src-{table.table_id}")
     sections.append(source_section)
 
@@ -350,9 +393,9 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
     columns_section = Section("Столбцы", [
         "Столбец", "Описание", "Тип данных", "Формат",
         "Сортировка по столбцу", "Агрегация по умолчанию",
-        "Формула (если вычисляемый)",
+        "Формула (если вычисляемый)", "Скрыт", "Пометки",
     ])
-    for table in model.tables:
+    for table in _visible_tables(result):
         if not table.columns:
             continue
         block = columns_section.add_block(
@@ -368,6 +411,8 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
                 text_or_dash(column.sort_by),
                 text_or_dash(column.summarize_by),
                 _formula_links(result, column.expression, column.column_id),
+                "Да" if column.is_hidden else "Нет",
+                text_or_dash(_column_notes(column)),
             ], anchor=f"row-{column.column_id}")
     sections.append(columns_section)
 
@@ -375,7 +420,7 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
     measures_section = Section("Меры", [
         "Мера", "Описание", "Формула (DAX)", "Формат", "Папка отображения",
     ])
-    for table in model.tables:
+    for table in _visible_tables(result):
         if not table.measures:
             continue
         block = measures_section.add_block(
@@ -398,6 +443,8 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
                                     ["Иерархия", "Таблица", "Уровни"])
         for hierarchy in model.hierarchies:
             table = model.table(hierarchy.table)
+            if table is None or table.is_hidden:
+                continue
             table_cell: Any = hierarchy.table
             if table is not None:
                 table_cell = Link(table.name, f"#row-src-{table.table_id}")
@@ -424,7 +471,7 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
 
     def _column_link(table: Any, reference: str) -> Any:
         """Ссылка на группу столбцов таблицы связи."""
-        if table is None:
+        if table is None or table.is_hidden:
             return reference
         if table.columns:
             return Link(reference, f"#cols-{table.table_id}")
@@ -441,6 +488,23 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
             relation.direction_label,
         ])
     sections.append(relation_section)
+
+    # 4.1 Схема модели: расположение таблиц как в окне «Модель» ------------
+    if result.diagram.nodes:
+        from core.diagram import rows as diagram_rows
+
+        schema_section = Section(
+            "Схема модели",
+            ["Таблица", "X", "Y", "Ширина", "Высота", "Слой", "В связях"])
+        anchors = {table.name.casefold(): f"#row-src-{table.table_id}"
+                   for table in _visible_tables(result)}
+        for row in diagram_rows(result.diagram, model.relationships):
+            anchor = anchors.get(row[0].casefold(), "")
+            cells: List[Any] = list(row)
+            if anchor:
+                cells[0] = Link(row[0], anchor)
+            schema_section.add(cells)
+        sections.append(schema_section)
 
     # 5. Листы: имя листа — ссылка на его макет --------------------------
     pages_section = Section(
@@ -463,15 +527,20 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
     sections.append(pages_section)
 
     # Карта «лист + визуал → строка документа»: нужна для ссылок из фильтров.
+    # При макете со структурой ссылки ведут в строку сетки листа: отдельного
+    # раздела «Визуальные элементы» тогда нет.
+    has_grid = mockup in ("both", "grid") and result.report.has_report_layer
     visual_links = {}
     for page in result.report.pages:
         for index, visual in enumerate(page.visuals, start=1):
-            visual_links[(page.page_id, visual.visual_id)] = (
-                f"#{visual_anchor(page, visual, index)}")
+            anchor = (grid_anchor(page, visual, index) if has_grid
+                      else visual_anchor(page, visual, index))
+            visual_links[(page.page_id, visual.visual_id)] = f"#{anchor}"
 
     # 9. Фильтры: у отчёта, листа и визуала — свои ------------------------
     filter_section = Section("Фильтры",
-                             ["Область", "Элемент", "Поле", "Условие"])
+                             ["Область", "Элемент", "Поле", "Условие",
+                              "Значения"])
     filter_rows = 0
     for item in result.report.filters:
         anchor = _filter_href(item, model)
@@ -480,6 +549,7 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
             text_or_dash(result.file_name),
             Link(item.field_ref, anchor) if anchor else item.field_ref,
             text_or_dash(item.condition or item.expression),
+            text_or_dash(", ".join(item.values)),
         ])
         filter_rows += 1
     for page in result.report.pages:
@@ -490,6 +560,7 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
                 Link(page.name, f"#{page_anchor(page)}"),
                 Link(item.field_ref, anchor) if anchor else item.field_ref,
                 text_or_dash(item.condition or item.expression),
+                text_or_dash(", ".join(item.values)),
             ])
             filter_rows += 1
         for visual in page.visuals:
@@ -504,13 +575,16 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
                     element,
                     Link(item.field_ref, anchor) if anchor else item.field_ref,
                     text_or_dash(item.condition or item.expression),
+                    text_or_dash(", ".join(item.values)),
                 ])
                 filter_rows += 1
     if not filter_rows:
-        filter_section.add(["—", "Действующих фильтров нет", EMPTY, EMPTY])
+        filter_section.add(["—", "Действующих фильтров нет", EMPTY, EMPTY, EMPTY])
     sections.append(filter_section)
 
     # 10. Визуальные элементы: лист → визуал → поля ------------------------
+    # Раздел выводится, только когда структуры листа в документе нет:
+    # сетка «Структура» (см. core/mockup_grid.py) повторяет его полностью.
     visual_section = Section("Визуальные элементы",
                              ["Роль", "Порядок", "Поле", "Отображаемое имя",
                               "Слой (Z)", "Группа"])
@@ -534,6 +608,9 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
             filters = [item for item in filters if item]
             if filters:
                 note += " · Фильтры: " + "; ".join(filters)
+            extras = visual_extras(visual)
+            if extras:
+                note += " · " + " · ".join(extras)
             tooltips = [item.display_name or item.field
                         for item in visual.fields
                         if (item.role or "").casefold() == "tooltips"]
@@ -561,7 +638,7 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
             group = text_or_dash(visual.group_name)
             for item in visual.fields:
                 href = _field_href(item, model)
-                name = item.field or item.display_name or EMPTY
+                name = field_text(item) or item.display_name or EMPTY
                 block.add([
                     text_or_dash(item.role),
                     item.order if item.order else "",
@@ -584,7 +661,8 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
                     block.add(["Группа", "", label,
                                text_or_dash(member.visual_type),
                                member.z, text_or_dash(visual.title)])
-    sections.append(visual_section)
+    if not has_grid:
+        sections.append(visual_section)
 
     # 10. Условное форматирование: группировка по листам ------------------
     format_section = Section("Условное форматирование",
@@ -707,20 +785,21 @@ def build_audit_section(result: AnalysisResult) -> Section:
 
 def build_gaps_section(result: AnalysisResult) -> Section:
     """«Что дополнить»: объекты модели без описания."""
-    model = result.model
     section = Section("Что дополнить", ["Объект", "Что дополнить"])
     groups = (
         ("Таблицы", [(table.name, f"#row-src-{table.table_id}")
-                       for table in model.tables
+                       for table in _visible_tables(result)
                        if not (table.description or "").strip()],
          "Описание таблицы"),
         ("Столбцы", [(f"{column.table}[{column.name}]",
                        f"#row-{column.column_id}")
-                      for table in model.tables for column in table.columns
+                      for table in _visible_tables(result)
+                      for column in table.columns
                       if not (column.description or "").strip()],
          "Описание столбца"),
         ("Меры", [(measure.name, f"#row-{measure.measure_id}")
-                   for table in model.tables for measure in table.measures
+                   for table in _visible_tables(result)
+                   for measure in table.measures
                    if not (measure.description or "").strip()],
          "Описание меры"),
     )
@@ -751,12 +830,15 @@ def build_unused_section(result: AnalysisResult) -> Section:
             used.add(edge.target_id)
 
     model = result.model
+    hidden_tables = {table.name for table in model.tables if table.is_hidden}
     columns = [(f"{column.table}[{column.name}]", column.column_id)
                for table in model.tables for column in table.columns
-               if column.column_id not in used]
+               if column.column_id not in used
+               and column.table not in hidden_tables]
     measures = [(measure.name, measure.measure_id)
                 for table in model.tables for measure in table.measures
-                if measure.measure_id not in used]
+                if measure.measure_id not in used
+                and measure.table not in hidden_tables]
     reason = ("Нет ссылок в формулах, визуалах и привязках оформления "
               "(включая текст фигуры и Style → Text)"
               if result.report.has_report_layer

@@ -74,6 +74,16 @@ def _format_from_measure(measure: Dict[str, Any]) -> str
 
 Строка формата меры: поле, определение или аннотация ``Format``.
 
+## `_annotation_map()`
+
+*Сигнатура:*
+
+```python
+def _annotation_map(raw: Any) -> Dict[str, str]
+```
+
+Аннотации объекта в словарь имя → значение.
+
 ## `_parse_partitions()`
 
 *Сигнатура:*
@@ -92,7 +102,7 @@ def _parse_partitions(table: Dict[str, Any]) -> List[PartitionDoc]
 def _parse_columns(table: Dict[str, Any], table_name: str, calculated_table: bool) -> List[ColumnDoc]
 ```
 
-Вспомогательная функция «parse columns»: разбирает. Что делает: создаёт `ColumnDoc`. Принимает: `table`, `table_name`, `calculated_table`. Возвращает `List[ColumnDoc]`. Вызывает: `as_multiline`, `_truthy`. Вызывается из: `parse_model`. Структура: ветвлений: 2, циклов: 1, строк: 22.
+Вспомогательная функция «parse columns»: разбирает. Что делает: создаёт `ColumnDoc`. Принимает: `table`, `table_name`, `calculated_table`. Возвращает `List[ColumnDoc]`. Вызывает: `as_multiline`, `_truthy`, `_annotation_map`. Вызывается из: `parse_model`. Структура: ветвлений: 2, циклов: 1, строк: 25.
 
 ## `_parse_measures()`
 
@@ -102,7 +112,7 @@ def _parse_columns(table: Dict[str, Any], table_name: str, calculated_table: boo
 def _parse_measures(table: Dict[str, Any], table_name: str) -> List[MeasureDoc]
 ```
 
-Вспомогательная функция «parse measures»: разбирает. Что делает: создаёт `MeasureDoc`. Принимает: `table`, `table_name`. Возвращает `List[MeasureDoc]`. Вызывает: `_clean_name`, `as_multiline`, `_format_from_measure`, `_truthy`. Вызывается из: `parse_model`. Структура: ветвлений: 1, циклов: 1, строк: 16.
+Вспомогательная функция «parse measures»: разбирает. Что делает: создаёт `MeasureDoc`. Принимает: `table`, `table_name`. Возвращает `List[MeasureDoc]`. Вызывает: `_clean_name`, `as_multiline`, `_format_from_measure`, `_truthy`. Вызывается из: `parse_model`. Структура: ветвлений: 1, циклов: 1, строк: 17.
 
 ## `_parse_hierarchies()`
 
@@ -163,6 +173,30 @@ def parse_model(schema: Dict[str, Any]) -> ModelDoc
 ```
 
 Разобрать ``DataModelSchema`` в :class:`ModelDoc`.
+
+## `_parse_query_order()`
+
+*Сигнатура:*
+
+```python
+def _parse_query_order(model_part: Dict[str, Any]) -> List[str]
+```
+
+Порядок таблиц из ``PBI_QueryOrder``: как в списке «Данные» Power BI.
+
+## `_order_tables()`
+
+*Сигнатура:*
+
+```python
+def _order_tables(tables: List[TableDoc], order: List[str]) -> List[TableDoc]
+```
+
+Переставить таблицы по ``PBI_QueryOrder``.
+
+В файле таблицы идут в порядке создания, а в Power BI — в порядке запросов;
+от этого зависят номера таблиц в ID столбцов. Служебные таблицы, которых
+нет в списке, остаются в конце в исходном порядке.
 
 ## `model_statistics()`
 

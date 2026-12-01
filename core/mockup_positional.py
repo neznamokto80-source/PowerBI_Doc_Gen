@@ -103,7 +103,6 @@ class Box:
     width: float = 0.0
     height: float = 0.0
     label: str = ""
-    sublabel: str = ""
     family: str = "other"
     title: str = ""
     visual_id: str = ""
@@ -166,8 +165,6 @@ def page_boxes(page: PageDoc) -> List[Box]:
             width=round(width, 2),
             height=round(height, 2),
             label=visual_label(visual, number),
-            sublabel=("группа" if visual.is_group
-                      else (visual.visual_type or "")),
             family=family,
             title=fields,
             visual_id=visual.visual_id,
@@ -201,7 +198,6 @@ def render_html(page: PageDoc, grid: bool = True) -> str:
             f'width:{box.width}%;height:{box.height}%;background:{box.fill};'
             f'border-color:{box.border};z-index:{box.z}"{tooltip}>'
             f'<span class="mockup-box-label">{_escape(box.label)}</span>'
-            f'<span class="mockup-box-type">{_escape(box.sublabel)}</span>'
             f'</{tag}>'
         )
     parts.append("</div>")
@@ -233,7 +229,6 @@ def render_excel_blocks(page: PageDoc) -> List[tuple]:
             width = columns - column + 1
         if row + height - 1 > rows:
             height = rows - row + 1
-        label = (f"{box.label} ({box.sublabel})" if box.sublabel
-                 else box.label)
-        blocks.append((row, column, height, width, label, box.fill, box.box_id))
+        blocks.append((row, column, height, width, box.label, box.fill,
+                       box.box_id))
     return blocks

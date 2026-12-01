@@ -12,6 +12,7 @@ import zipfile
 from typing import Callable, List, Optional
 
 from core import pbit_model, pbit_report
+from core.diagram import package_info, parse_diagram
 from core.lineage import build_lineage, name_key
 from core.pbit_reader import MODEL_PART, PbitReadError, normalize_name, read_package
 from core.pbix_reader import PbixReadError, pbix_absent_report_reason, read_pbix
@@ -65,14 +66,20 @@ def assign_ids(model: ModelDoc) -> None:
     или меры не сдвигает сотни якорей и ссылок между версиями документа.
     """
     for table in model.tables:
-        table.table_id = stable_id("table", table.name)
+        table.table_id = stable_id("table", table.lineage_tag or table.name)
         for column in table.columns:
             column.table_id = table.table_id
-            column.column_id = stable_id("column", table.name, column.name)
+            column.column_id = stable_id(
+                "column", table.lineage_tag or table.name,
+                column.lineage_tag or column.name)
     for measure in model.all_measures:
-        measure.measure_id = stable_id("measure", measure.name)
+        measure.measure_id = stable_id("measure",
+                                       measure.lineage_tag or measure.name)
         table = model.table(measure.table)
         measure.table_id = table.table_id if table is not None else ""
+    for hierarchy in model.hierarchies:
+        hierarchy.hierarchy_id = stable_id("hierarchy", hierarchy.table,
+                                           hierarchy.name)
 
 
 def _split_ref(text: str) -> str:
@@ -162,7 +169,18 @@ def _enrich_visual_fields(result: AnalysisResult, warnings: List[str]) -> None:
     for page in result.report.pages:
         for visual in page.visuals:
             for item in visual.fields:
-                resolved = _resolve_field(model, item.query_ref)
+                if item.is_level:
+                    # Уровень иерархии — не столбец таблицы: ссылка ведёт на
+                    # саму иерархию, а имя уровня показывает документ.
+                    continue
+                resolved = None
+                if item.table and item.field:
+                    # Таблица и поле уже разобраны из запроса (уровни иерархий,
+                    # неявные агрегации, поле-параметры) — ищем точно.
+                    resolved = _resolve_field(model,
+                                              f"{item.table}.{item.field}")
+                if resolved is None:
+                    resolved = _resolve_field(model, item.query_ref)
                 if resolved is None:
                     # Агрегат вида «Sum(Таблица.поле)» — не объект модели:
                     # ID у него нет, предупреждать не о чем.
@@ -173,9 +191,14 @@ def _enrich_visual_fields(result: AnalysisResult, warnings: List[str]) -> None:
                             f"(лист «{page.name}»).")
                     continue
                 table, name, field_id, table_id = resolved
-                item.table = table.name if table is not None else item.table
+                # У уровня иерархии таблица из запроса (calendar) важнее
+                # найденного по имени столбца служебной таблицы дат.
+                if not item.is_level:
+                    item.table = (table.name if table is not None
+                                  else item.table)
                 item.field = name
-                item.display_name = name
+                if not item.display_name:
+                    item.display_name = name
                 item.field_id = field_id
                 item.table_id = table_id
 
@@ -229,6 +252,10 @@ def analyze(path: str, progress: Optional[ProgressCallback] = None,
         report=report,
         warnings=warnings,
     )
+    if kind == FILE_KIND_PBIT:
+        result.diagram = parse_diagram(package.diagram)
+        result.package_info = package_info(package.metadata,
+                                           package.settings, package.version)
 
     _notify(progress, "Присвоение ID…")
     assign_ids(model)

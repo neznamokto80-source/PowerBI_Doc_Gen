@@ -258,6 +258,18 @@ def direction_label(self) -> str
 
 Иерархия таблицы: уровни в порядке отображения.
 
+## Класс `DiagramNodeDoc`
+
+*Декораторы:* `@dataclass`
+
+Таблица на диаграмме модели (``DiagramLayout``).
+
+## Класс `DiagramDoc`
+
+*Декораторы:* `@dataclass`
+
+Диаграмма модели: расположение таблиц и настройки вида.
+
 ## Класс `ModelDoc`
 
 *Декораторы:* `@dataclass`
@@ -341,6 +353,18 @@ def power_queries(self) -> List[ExpressionDoc]
 *Декораторы:* `@dataclass`
 
 Поле визуала в конкретной роли.
+
+### Методы
+
+#### `is_level()`
+
+`@property` — *Сигнатура:*
+
+```python
+def is_level(self) -> bool
+```
+
+Функция «is level»: проверяет. Возвращает `bool`. Структура: строк: 2.
 
 ## Класс `VisualFilterDoc`
 
@@ -710,6 +734,7 @@ def field_anchor(field_id: Any) -> str
 
 - [`core.analyzer`](analyzer.md)
 - [`core.audit`](audit.md)
+- [`core.diagram`](diagram.md)
 - [`core.diff`](diff.md)
 - [`core.diff_map`](diff_map.md)
 - [`core.document`](document.md)

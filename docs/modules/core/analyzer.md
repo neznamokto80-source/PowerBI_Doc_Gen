@@ -27,6 +27,7 @@ ID-схема совпадает с принятой в документации
 **Модули проекта:**
 
 - from [`core`](__init__.md) import pbit_model, pbit_report
+- from [`core.diagram`](diagram.md) import package_info, parse_diagram
 - from [`core.lineage`](lineage.md) import build_lineage, name_key
 - from [`core.pbit_reader`](pbit_reader.md) import MODEL_PART, PbitReadError, normalize_name, read_package
 - from [`core.pbix_reader`](pbix_reader.md) import PbixReadError, pbix_absent_report_reason, read_pbix

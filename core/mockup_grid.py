@@ -3,17 +3,20 @@
 Макет повторяет логику бумажного макета BO_API: полоса листа (зона), затем
 блоки визуалов и строки их полей. Каждая строка помечена видом — от вида
 зависит заливка в Excel и класс в HTML. Ячейка может нести ссылку: визуал
-ведёт к своей группе в разделе «Визуальные элементы», поле — к столбцу или
-мере документации.
+ведёт к блоку расположения, поле — к столбцу или мере документации.
+
+Сетка заменяет раздел «Визуальные элементы»: раздел выводится только там,
+где структуры листа в документе нет (режим макета без сетки).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import List, Sequence
 
+from core.fields import field_cell, visual_extras
 from core.mockup_positional import page_visual_count
 from core.schema import (PageDoc, VisualDoc, field_anchor, grid_anchor,
-                         mockup_box_id, visual_anchor)
+                         mockup_box_id)
 
 KIND_ZONE = "zone"
 KIND_SECTION = "section"
@@ -22,7 +25,7 @@ KIND_ROW = "row"
 KIND_NOTE = "note"
 
 GRID_HEADERS = ["№", "Тип / Роль", "Заголовок / Поле", "Расположение",
-                 "Роли", "Слой", "Группа"]
+                 "Роли", "Слой", "Группа", "Примечание"]
 
 
 @dataclass
@@ -34,6 +37,8 @@ class GridRow:
     links: List[str] = field(default_factory=list)
     visual_id: str = ""
     anchor: str = ""
+    # Колонки с полем, которого нет в модели: в HTML — предупреждающим цветом.
+    missing: List[int] = field(default_factory=list)
 
 
 def _visual_roles(visual: VisualDoc) -> str:
@@ -61,14 +66,35 @@ def _filter_cell(item) -> str:
     return condition or target
 
 
-def _field_kind(item) -> str:
-    """Вид поля по его ID: мера, столбец или неразрешённое поле."""
-    field_id = str(item.field_id or "")
-    if field_id.startswith("M-"):
-        return "мера"
-    if field_id.startswith("C-"):
-        return "столбец"
-    return "поле"
+def _field_cell(item) -> str:
+    """Поле так, как оно записано в модели: ``Таблица[Поле] · вид``.
+
+    Полное имя нужно для полей-параметров и одноимённых столбцов: в
+    ``Параметр[Параметр]`` видно и таблицу, и поле. Уровень иерархии и
+    неявная агрегация выводятся своим видом (см. ``core.fields``).
+    """
+    return field_cell(item)
+
+
+def _visual_note(visual: VisualDoc) -> str:
+    """Особенности визуала: скрытость, сортировка, тултипы."""
+    parts: List[str] = []
+    if visual.hidden:
+        parts.append("Скрыт")
+    if visual.sort_by:
+        parts.append(f"Сортировка: {visual.sort_by}"
+                     + (" (по убыванию)" if visual.sort_desc else ""))
+    tooltips: List[str] = []
+    for item in visual.fields:
+        if (item.role or "").casefold() != "tooltips":
+            continue
+        name = item.display_name or item.field
+        if name and name not in tooltips:
+            tooltips.append(name)
+    if tooltips:
+        parts.append("Тултипы: " + "; ".join(tooltips))
+    parts.extend(visual_extras(visual))
+    return " · ".join(parts)
 
 
 def visual_row_label(visual: VisualDoc, index: int) -> str:
@@ -89,10 +115,14 @@ def visual_row_label(visual: VisualDoc, index: int) -> str:
 
 def visual_link(page: PageDoc, visual: VisualDoc, index: int,
                 positional: bool = True) -> str:
-    """Куда ведёт строка структуры: на блок расположения или к визуалу."""
+    """Куда ведёт строка структуры: на блок расположения или никуда.
+
+    Без расположения и без раздела «Визуальные элементы» цели для ссылки
+    нет: сама строка структуры и есть место визуала в документе.
+    """
     if positional:
         return f"#{mockup_box_id(visual)}"
-    return f"#{visual_anchor(page, visual, index)}"
+    return ""
 
 
 def build_grid(page: PageDoc,
@@ -112,6 +142,7 @@ def build_grid(page: PageDoc,
     for page_filter in page.filters:
         rows.append(GridRow(KIND_NOTE, [
             "", "Фильтр листа", _filter_cell(page_filter), "", "", "", "",
+            "",
         ]))
 
     index_by_id = {visual.visual_id: number
@@ -130,31 +161,37 @@ def build_grid(page: PageDoc,
                 _visual_roles(visual),
                 str(visual.z),
                 visual.group_name or "—",
+                _visual_note(visual),
             ],
-            links=[target, "", target, "", "", "", ""],
+            links=[target, "", target, "", "", "", "", ""],
             visual_id=visual.visual_id,
             anchor=grid_anchor(page, visual, index),
         ))
         for item in visual.fields:
-            label = item.display_name or item.field
+            href = _field_link(item)
+            # Поле без ссылки, не уровень и не агрегат — не найдено в модели.
+            unresolved = (not href and not item.is_level
+                          and not (item.aggregation or ""))
             rows.append(GridRow(
                 KIND_ROW,
                 [
                     "",
                     item.role,
-                    f"{label} · {_field_kind(item)}",
+                    _field_cell(item),
                     "",
                     "",
                     str(visual.z),
                     visual.group_name or "—",
+                    "",
                 ],
-                links=["", "", _field_link(item), "", "", "", ""],
+                links=["", "", href, "", "", "", "", ""],
                 visual_id=visual.visual_id,
+                missing=[2] if unresolved else [],
             ))
         for visual_filter in visual.filters:
             rows.append(GridRow(KIND_NOTE, [
                 "", "Фильтр визуала", _filter_cell(visual_filter), "", "",
-                str(visual.z), visual.group_name or "—",
+                str(visual.z), visual.group_name or "—", "",
             ]))
         if visual.is_group:
             members = page.children_of(visual.visual_id)
@@ -162,7 +199,7 @@ def build_grid(page: PageDoc,
                 rows.append(GridRow(
                     KIND_NOTE,
                     ["", "Группа", "Нет вложенных элементов", "", "",
-                     str(visual.z), visual.title or "—"],
+                     str(visual.z), visual.title or "—", ""],
                     visual_id=visual.visual_id,
                 ))
             for member in members:
@@ -177,10 +214,11 @@ def build_grid(page: PageDoc,
                         _visual_roles(member),
                         str(member.z),
                         visual.title or "—",
+                        _visual_note(member),
                     ],
                     links=["", "",
                            visual_link(page, member, number, positional),
-                           "", "", "", ""],
+                           "", "", "", "", ""],
                     visual_id=member.visual_id,
                 ))
     if not page.visuals:

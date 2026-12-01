@@ -104,6 +104,21 @@ def _format_from_measure(measure: Dict[str, Any]) -> str:
     return ""
 
 
+def _annotation_map(raw: Any) -> Dict[str, str]:
+    """Аннотации объекта в словарь имя → значение."""
+    result: Dict[str, str] = {}
+    for annotation in raw or []:
+        if not isinstance(annotation, dict):
+            continue
+        name = str(annotation.get("name") or "")
+        if not name:
+            continue
+        value = annotation.get("value")
+        result[name] = as_multiline(value) if isinstance(value, list) else \
+            str(value if value is not None else "")
+    return result
+
+
 def _parse_partitions(table: Dict[str, Any]) -> List[PartitionDoc]:
     partitions: List[PartitionDoc] = []
     for partition in table.get("partitions") or []:
@@ -141,6 +156,9 @@ def _parse_columns(table: Dict[str, Any], table_name: str,
             summarize_by=str(column.get("summarizeBy") or ""),
             expression=as_multiline(column.get("expression")),
             is_hidden=_truthy(column.get("isHidden")),
+            lineage_tag=str(column.get("lineageTag") or ""),
+            source_column=str(column.get("sourceColumn") or ""),
+            annotations=_annotation_map(column.get("annotations")),
         ))
     return columns
 
@@ -158,6 +176,7 @@ def _parse_measures(table: Dict[str, Any], table_name: str) -> List[MeasureDoc]:
             display_folder=str(measure.get("displayFolder") or ""),
             description=str(measure.get("description") or ""),
             is_hidden=_truthy(measure.get("isHidden")),
+            lineage_tag=str(measure.get("lineageTag") or ""),
         ))
     measures.sort(key=lambda item: item.name.casefold())
     return measures
@@ -277,6 +296,7 @@ def parse_model(schema: Dict[str, Any]) -> ModelDoc:
         partitions = _parse_partitions(raw_table)
         calculated = any(item.source_type == "calculated" for item in partitions)
         model.hierarchies.extend(_parse_hierarchies(raw_table, name))
+        table_annotations = _annotation_map(raw_table.get("annotations"))
         model.tables.append(TableDoc(
             name=name,
             description=str(raw_table.get("description") or ""),
@@ -285,8 +305,53 @@ def parse_model(schema: Dict[str, Any]) -> ModelDoc:
             columns=_parse_columns(raw_table, name, calculated),
             measures=_parse_measures(raw_table, name),
             partitions=partitions,
+            lineage_tag=str(raw_table.get("lineageTag") or ""),
+            navigation_step=table_annotations.get("PBI_NavigationStepName", ""),
         ))
+
+    model.query_order = _parse_query_order(model_part)
+    model.tables = _order_tables(model.tables, model.query_order)
     return model
+
+
+def _parse_query_order(model_part: Dict[str, Any]) -> List[str]:
+    """Порядок таблиц из ``PBI_QueryOrder``: как в списке «Данные» Power BI."""
+    for annotation in model_part.get("annotations") or []:
+        if not isinstance(annotation, dict):
+            continue
+        if str(annotation.get("name")) != "PBI_QueryOrder":
+            continue
+        value = annotation.get("value")
+        items = value
+        if isinstance(value, str):
+            try:
+                items = json.loads(value)
+            except json.JSONDecodeError:
+                return []
+        if isinstance(items, list):
+            return [str(item) for item in items]
+    return []
+
+
+def _order_tables(tables: List[TableDoc], order: List[str]) -> List[TableDoc]:
+    """Переставить таблицы по ``PBI_QueryOrder``.
+
+    В файле таблицы идут в порядке создания, а в Power BI — в порядке запросов;
+    от этого зависят номера таблиц в ID столбцов. Служебные таблицы, которых
+    нет в списке, остаются в конце в исходном порядке.
+    """
+    if not order:
+        return tables
+    by_name = {table.name.casefold(): table for table in tables}
+    ordered: List[TableDoc] = []
+    for name in order:
+        table = by_name.pop(name.casefold(), None)
+        if table is not None and table not in ordered:
+            ordered.append(table)
+    for table in tables:
+        if table not in ordered:
+            ordered.append(table)
+    return ordered
 
 
 def model_statistics(model: ModelDoc) -> List[tuple]:

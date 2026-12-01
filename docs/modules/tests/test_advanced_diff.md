@@ -122,7 +122,7 @@ def test_change_map_marks_moved_visual(sample_result, tmp_path)
 def test_markdown_documentation_export(sample_result, tmp_path)
 ```
 
-Тест-функция: проверяет сценарий «markdown documentation export». Что делает: создаёт `Path`. Принимает: `sample_result`, `tmp_path`. Ничего не возвращает. Вызывает: `build_markdown`, `export_markdown`, `default_markdown_name`. Структура: строк: 11.
+Тест-функция: проверяет сценарий «markdown documentation export». Что делает: создаёт `Path`. Принимает: `sample_result`, `tmp_path`. Ничего не возвращает. Вызывает: `build_markdown`, `export_markdown`, `default_markdown_name`. Структура: строк: 14.
 
 ## Кто использует
 

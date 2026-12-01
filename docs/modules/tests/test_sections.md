@@ -101,15 +101,55 @@ def test_positional_boxes_are_numbered_like_grid(sample_result)
 
 Тест-функция: проверяет сценарий «positional boxes are numbered like grid». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `page_boxes`. Структура: строк: 5.
 
-## `test_visual_section_links_to_positional_and_back()`
+## `test_structure_replaces_visual_section()`
 
 *Сигнатура:*
 
 ```python
-def test_visual_section_links_to_positional_and_back(sample_result)
+def test_structure_replaces_visual_section(sample_result)
 ```
 
-Визуал → расположение, расположение → структура, цель подсвечена.
+Раздел «Визуальные элементы» не дублирует сетку «Структура».
+
+## `test_visual_caption_starts_with_name()`
+
+*Сигнатура:*
+
+```python
+def test_visual_caption_starts_with_name()
+```
+
+В документе подпись — «Название (тип)», а не «тип (Название)».
+
+## `test_grid_field_shows_table_and_field()`
+
+*Сигнатура:*
+
+```python
+def test_grid_field_shows_table_and_field(sample_result)
+```
+
+Поле в структуре записано как в модели: ``Таблица[Поле]``.
+
+## `test_parameter_field_in_y_is_shown()`
+
+*Сигнатура:*
+
+```python
+def test_parameter_field_in_y_is_shown(tmp_path)
+```
+
+Поле-параметр в роли Y видно в структуре как «Параметр[Параметр]».
+
+## `test_dax_number_suffix_removed()`
+
+*Сигнатура:*
+
+```python
+def test_dax_number_suffix_removed(tmp_path)
+```
+
+Литерал DAX читается по-человечески: ``0L`` → ``0``.
 
 ## `test_tooltip_fields_are_shown()`
 

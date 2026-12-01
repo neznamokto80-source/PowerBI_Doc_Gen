@@ -72,7 +72,10 @@ def _block(section: Section, block: Block, level: int) -> List[str]:
 def build_markdown(result: AnalysisResult,
                    sections: Optional[Sequence[Section]] = None) -> str:
     """Markdown-документ по разбору отчёта."""
-    sections = list(sections) if sections is not None else build_document(result)
+    # Макетов в Markdown нет, поэтому визуалы остаются отдельным разделом:
+    # в HTML и Excel их строки и поля выводит структура листа.
+    sections = (list(sections) if sections is not None
+                else build_document(result, mockup="none"))
     lines: List[str] = [f"# {result.title}", ""]
     lines.append(f"- Файл: `{result.file_name}`")
     lines.append(f"- Тип: {result.file_kind}")

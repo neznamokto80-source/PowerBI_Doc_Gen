@@ -130,10 +130,13 @@ def _write_section(ws: Worksheet, section: Section, id_cells: Dict[str, Tuple[st
 *Сигнатура:*
 
 ```python
-def _write_grid(ws: Worksheet, start_row: int, page: PageDoc, pending: Optional[List[Tuple[Cell, str]]]=None) -> int
+def _write_grid(ws: Worksheet, start_row: int, page: PageDoc, pending: Optional[List[Tuple[Cell, str]]]=None, id_cells: Optional[Dict[str, Tuple[str, int]]]=None, problems: Optional[List[str]]=None) -> int
 ```
 
 Структурная сетка листа; вернуть следующую свободную строку.
+
+Якоря строк регистрируются: на них ведут ссылки из «Фильтров» — раздела
+«Визуальные элементы» в документе со структурой больше нет.
 
 ## `_write_positional()`
 

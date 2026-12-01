@@ -5,7 +5,7 @@
 Подробное описание архитектуры — в
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Модулей: **63**, функций и методов: **792**, из них без докстринга в коде (описание строится по коду): **440**.
+Модулей: **65**, функций и методов: **842**, из них без докстринга в коде (описание строится по коду): **444**.
 
 ## Как обновлять
 
@@ -32,7 +32,7 @@ python tools/gen_module_docs.py
 ## Оглавление по пакетам
 
 - [`(корень)`](modules/index.md) — 2
-- [`core/`](modules/core/index.md) — 26
+- [`core/`](modules/core/index.md) — 28
 - [`gui/`](modules/gui/index.md) — 7
   - [`gui/views/`](modules/gui/views/index.md) — 10
 - [`tests/`](modules/tests/index.md) — 17
@@ -59,7 +59,7 @@ python tools/gen_module_docs.py
 | Пакет | Файлов | Назначение |
 | --- | --- | --- |
 | `(корень)` | 2 | Точка входа интерфейса: `run_gui.py`. |
-| `core` | 26 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
+| `core` | 28 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
 | `gui` | 17 | Интерфейс PowerBI DocGen (PyQt5). |
 | `tests` | 17 | Тесты PowerBI DocGen. |
 | `tools` | 1 | Пакет проекта |
@@ -70,14 +70,14 @@ python tools/gen_module_docs.py
 
 | Модуль | Без описания | Всего функций |
 | --- | --- | --- |
+| `core/schema.py` | 32 | 53 |
 | `core/diff.py` | 31 | 51 |
-| `core/schema.py` | 31 | 52 |
 | `core/snapshot.py` | 30 | 37 |
 | `gui/context.py` | 25 | 25 |
 | `tools/gen_module_docs.py` | 21 | 38 |
-| `gui/views/docs.py` | 16 | 28 |
+| `gui/views/docs.py` | 16 | 29 |
 | `gui/views/diff.py` | 15 | 25 |
-| `tests/test_exports.py` | 15 | 31 |
+| `tests/test_exports.py` | 14 | 31 |
 | `gui/views/help.py` | 13 | 29 |
 | `tests/test_release.py` | 13 | 13 |
 
@@ -90,12 +90,14 @@ python tools/gen_module_docs.py
 | [`core/analyzer.py`](modules/core/analyzer.md) | Фасад анализа: определить формат файла, разобрать его и присвоить ID. |
 | [`core/audit.py`](modules/core/audit.md) | Аудит качества модели: что сделано рискованно или неполно. |
 | [`core/ci_check.py`](modules/core/ci_check.md) | CI-гейт сравнения версий: код возврата при ломающих изменениях. |
+| [`core/diagram.py`](modules/core/diagram.md) | Схема модели: расположение таблиц из ``DiagramLayout``. |
 | [`core/diff.py`](modules/core/diff.md) | Сравнение двух версий отчёта: раздел «Что изменилось». |
 | [`core/diff_map.py`](modules/core/diff_map.md) | Карта изменений на макете листа. |
 | [`core/document.py`](modules/core/document.md) | Разделы документации — общий слой для Excel и HTML. |
 | [`core/export_excel.py`](modules/core/export_excel.md) | Выгрузка документации в Excel. |
 | [`core/export_html.py`](modules/core/export_html.md) | Выгрузка документации в HTML-фрагмент для Confluence. |
 | [`core/export_markdown.py`](modules/core/export_markdown.md) | Документация как код: Markdown-выгрузка в репозиторий. |
+| [`core/fields.py`](modules/core/fields.md) | Подписи полей визуалов: уровни иерархий, агрегации, поле-параметры. |
 | [`core/html_diff.py`](modules/core/html_diff.md) | Сравнение двух HTML-выгрузок документации. |
 | [`core/impact.py`](modules/core/impact.md) | Анализ влияния изменений: «что сломается» по графу зависимостей. |
 | [`core/leaks.py`](modules/core/leaks.md) | Риски публикации: секреты, токены, локальные пути и PII. |

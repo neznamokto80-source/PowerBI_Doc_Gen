@@ -52,6 +52,16 @@ class PbitPackage:
         """``DiagramLayout`` — расположение таблиц на диаграмме модели."""
         return self.parts.get("diagram", {})
 
+    @property
+    def metadata(self) -> Dict[str, Any]:
+        """``Metadata`` — признак создания файла и версия релиза."""
+        return self.parts.get("metadata", {})
+
+    @property
+    def settings(self) -> Dict[str, Any]:
+        """``Settings`` — настройки запросов и версия Power BI Desktop."""
+        return self.parts.get("settings", {})
+
 
 def decode_text(raw: bytes) -> str:
     """Декодирование части пакета: UTF-16 (BOM/без), UTF-8, затем cp1251."""
@@ -132,6 +142,10 @@ def read_package(path: str) -> PbitPackage:
         diagram_name = names.get(DIAGRAM_PART)
         if diagram_name:
             parts["diagram"] = decode_json(archive.read(diagram_name))
+        for key, part in (("metadata", "metadata"), ("settings", "settings")):
+            part_name = names.get(part)
+            if part_name:
+                parts[key] = decode_json(archive.read(part_name))
 
         # Сохранённые DAX-запросы лежат отдельными файлами внутри пакета.
         queries: Dict[str, str] = {}
