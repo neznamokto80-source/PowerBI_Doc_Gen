@@ -22,8 +22,10 @@ from core.diff import (default_diff_excel_name, default_diff_name,
 from core.export_excel import default_excel_name, export_diff_excel, export_excel
 from core.export_html import default_html_name, export_html
 from core.export_markdown import default_markdown_name, export_markdown
+from core.leaks import risks_for
 from core.snapshot import default_snapshot_name, save_snapshot
 from gui.views.base import offer_open
+from gui.views.editors import ParameterEditor, RiskEditor
 
 MOCKUP_MODES = {
     "Оба макета (структура и расположение)": "both",
@@ -91,6 +93,29 @@ class ExportDialog(QDialog):
         self.settings_label.setWordWrap(True)
         layout.addWidget(self.settings_label)
 
+        # Правка перед выгрузкой: параметры M и список рисков.
+        self.parameters_button = QPushButton("Параметры M…")
+        self.parameters_button.setObjectName("secondary")
+        self.parameters_button.setToolTip(
+            "Изменить значения параметров — они уйдут в Excel и HTML")
+        self.parameters_button.clicked.connect(self.edit_parameters)
+        self.risks_button = QPushButton("Риски…")
+        self.risks_button.setObjectName("secondary")
+        self.risks_button.setToolTip(
+            "Изменить или удалить найденные риски перед выгрузкой")
+        self.risks_button.clicked.connect(self.edit_risks)
+        edit_row = QHBoxLayout()
+        edit_row.setSpacing(8)
+        edit_row.addWidget(self.parameters_button)
+        edit_row.addWidget(self.risks_button)
+        edit_row.addStretch(1)
+        layout.addLayout(edit_row)
+
+        self.edit_label = QLabel("")
+        self.edit_label.setObjectName("tooltip")
+        self.edit_label.setWordWrap(True)
+        layout.addWidget(self.edit_label)
+
         self.run_button = QPushButton("Сформировать документы")
         self.run_button.setObjectName("primary")
         self.run_button.setMinimumHeight(40)
@@ -146,6 +171,36 @@ class ExportDialog(QDialog):
         )
 
     # ------------------------------------------------------------------ #
+    #  Правка параметров и рисков
+    # ------------------------------------------------------------------ #
+
+    def _editable_result(self):
+        """Разбор, который можно править (сравнение не редактируется)."""
+        if self.diff is not None:
+            return None
+        return self.context.result
+
+    def edit_parameters(self) -> None:
+        result = self._editable_result()
+        if result is None:
+            return
+        dialog = ParameterEditor(result, self)
+        if dialog.exec_():
+            count = len(result.model.parameters)
+            self.log(f"Параметры M обновлены: {count}", "ok")
+            self.refresh()
+
+    def edit_risks(self) -> None:
+        result = self._editable_result()
+        if result is None:
+            return
+        dialog = RiskEditor(result, self)
+        if dialog.exec_():
+            count = len(result.risks or [])
+            self.log(f"Список рисков обновлён: {count}", "ok")
+            self.refresh()
+
+    # ------------------------------------------------------------------ #
     #  Действия
     # ------------------------------------------------------------------ #
 
@@ -172,9 +227,9 @@ class ExportDialog(QDialog):
         if result is not None and (excel or html_export):
             # Формулы уходят в файл целиком: о секретах предупреждаем до
             # записи, а не после публикации.
-            from core.leaks import HIGH, find_risks
+            from core.leaks import HIGH
 
-            risky = [item for item in find_risks(result)
+            risky = [item for item in risks_for(result)
                      if item.level == HIGH]
             if risky:
                 preview = "\n".join(
@@ -284,6 +339,17 @@ class ExportDialog(QDialog):
         result = (self.context.result if self.diff is None
                   else (self.diff.new or self.context.result))
         self.settings_label.setText(self._summary())
+        editable = self._editable_result()
+        self.parameters_button.setEnabled(editable is not None)
+        self.risks_button.setEnabled(editable is not None)
+        if editable is not None:
+            parameters = len(editable.model.parameters)
+            risks = len(risks_for(editable))
+            suffix = " (правлены)" if editable.risks is not None else ""
+            self.edit_label.setText(
+                f"Параметров M: {parameters} · рисков: {risks}{suffix}")
+        else:
+            self.edit_label.setText("")
         self.run_button.setEnabled(
             (self.diff is not None or result is not None)
             and bool(self._formats()))

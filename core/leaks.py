@@ -91,7 +91,7 @@ def _expressions_of(result: AnalysisResult):
                        f"#row-src-{prefix}")
         if (table.description or "").strip():
             yield (f"Описание таблицы · {table.name}", table.description,
-                   f"#row-{prefix}")
+                   f"#row-src-{prefix}")
         for column in table.columns:
             if (column.expression or "").strip():
                 yield (f"Столбец · {table.name}[{column.name}]",
@@ -127,6 +127,14 @@ def find_risks(result: AnalysisResult) -> List[Risk]:
     risks.sort(key=lambda item: (LEVEL_ORDER.get(item.level, 9),
                                  item.object.casefold()))
     return risks
+
+
+def risks_for(result: AnalysisResult) -> List[Risk]:
+    """Риски для выгрузки: отредактированные в GUI или найденные заново."""
+    override = getattr(result, "risks", None)
+    if override is not None:
+        return list(override)
+    return find_risks(result)
 
 
 def has_high_risks(result: Optional[AnalysisResult]) -> bool:

@@ -28,6 +28,7 @@
 - from [`core.document`](../../core/document.md) import Block, Link, RichText, Section, build_document
 - from [`core.mockup_grid`](../../core/mockup_grid.md) import GRID_HEADERS, KIND_SECTION, build_grid
 - from [`core.mockup_positional`](../../core/mockup_positional.md) import page_boxes
+- from [`core.schema`](../../core/schema.md) import mockup_page_anchor
 - from [`gui.views.base`](base.md) import EmptyState, fill_table
 
 ## Константы
@@ -59,7 +60,7 @@
 def __init__(self, parent=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Принимает: `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 5.
+Вспомогательная функция «init»: инициализирует. Принимает: `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 6.
 
 #### `set_page()`
 
@@ -70,6 +71,16 @@ def set_page(self, page) -> None
 ```
 
 Функция «set page»: устанавливает. Принимает: `page`. Возвращает `None`. Вызывает: `page_boxes`, `_layout_rects`. Вызывается из: `show_page`. Структура: ветвлений: 1, строк: 4.
+
+#### `highlight()`
+
+*Сигнатура:*
+
+```python
+def highlight(self, visual_id: str) -> None
+```
+
+Выделить блок элемента (переход из структуры на расположение).
 
 #### `_layout_rects()`
 
@@ -109,7 +120,7 @@ def mousePressEvent(self, event) -> None
 def paintEvent(self, event) -> None
 ```
 
-Функция «paintEvent». Что делает: создаёт `QPainter`, `QColor`, `QPen`. Принимает: `event`. Возвращает `None`. Вызывает: `_layout_rects`. Структура: ветвлений: 1, циклов: 1, строк: 22.
+Функция «paintEvent». Что делает: создаёт `QPainter`, `QColor`, `QPen`. Принимает: `event`. Возвращает `None`. Вызывает: `_layout_rects`. Структура: ветвлений: 2, циклов: 1, строк: 26.
 
 ## Класс `DocsPanel`
 
@@ -147,7 +158,7 @@ def _build_ui(self) -> None
 def refresh(self) -> None
 ```
 
-Функция «refresh». Что делает: создаёт `EmptyState`. Возвращает `None`. Вызывает: `build_document`, `_add_section_tab`, `_add_mockup_tab`, `_add_lineage_tab`. Действия: добавляет вкладку. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 2, циклов: 1, строк: 29.
+Функция «refresh». Что делает: создаёт `EmptyState`. Возвращает `None`. Вызывает: `build_document`, `_add_section_tab`, `_add_mockup_tab`, `_add_lineage_tab`. Действия: добавляет вкладку. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 2, циклов: 1, строк: 33.
 
 #### `set_result()`
 
@@ -197,7 +208,7 @@ def _block_rows(section: Section) -> Dict[str, int]
 def _add_mockup_tab(self, result) -> None
 ```
 
-Вспомогательная функция «add mockup tab»: добавляет. Что делает: создаёт `EmptyState`, `QWidget`, `QVBoxLayout`, `QComboBox`. Принимает: `result`. Возвращает `None`. Вызывает: `show_page`. Действия: добавляет вкладку. Вызывается из: `refresh`. Структура: ветвлений: 1, циклов: 1, строк: 80.
+Вспомогательная функция «add mockup tab»: добавляет. Что делает: создаёт `EmptyState`, `QWidget`, `QVBoxLayout`, `QComboBox`. Принимает: `result`. Возвращает `None`. Вызывает: `show_page`. Действия: добавляет вкладку. Вызывается из: `refresh`. Структура: ветвлений: 1, циклов: 1, строк: 86.
 
 #### `_add_lineage_tab()`
 
@@ -218,6 +229,16 @@ def _focus_row(self, tab_name: str, column: int, value: str) -> bool
 ```
 
 Перейти на вкладку и выделить строку с указанным значением.
+
+#### `_show_layout()`
+
+*Сигнатура:*
+
+```python
+def _show_layout(self, visual_id: str) -> None
+```
+
+Клик по строке структуры: элемент на расположении и его подсветка.
 
 #### `_show_structure()`
 
@@ -248,6 +269,19 @@ def _goto_anchor(self, href: str) -> bool
 ```
 
 Перейти к строке по якорю ссылки документа.
+
+Ссылка листа ведёт на его макет («Расположение»), поэтому сначала
+проверяются якоря листов, затем — якоря строк разделов.
+
+#### `_goto_mockup_page()`
+
+*Сигнатура:*
+
+```python
+def _goto_mockup_page(self, anchor: str) -> bool
+```
+
+Открыть макет листа по якорю «mockup-…» в режиме «Расположение».
 
 #### `_on_cell_link()`
 
@@ -305,7 +339,7 @@ def show_page() -> None
 def open_from_grid(row: int, column: int) -> None
 ```
 
-Функция «open from grid»: открывает. Принимает: `row`, `column`. Возвращает `None`. Вызывает: `_goto_anchor`, `status`, `_open_visual`. Структура: ветвлений: 3, строк: 11.
+Функция «open from grid»: открывает. Принимает: `row`, `column`. Возвращает `None`. Вызывает: `_show_layout`, `_goto_anchor`, `status`, `_open_visual`. Структура: ветвлений: 4, строк: 14.
 
 *Вложена в:* `DocsPanel._add_lineage_tab`
 

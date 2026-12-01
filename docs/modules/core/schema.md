@@ -208,6 +208,26 @@ def state(self) -> str
 
 Функция «state». Возвращает `str`. Структура: ветвлений: 1, строк: 2.
 
+#### `type_label()`
+
+`@property` — *Сигнатура:*
+
+```python
+def type_label(self) -> str
+```
+
+Тип связи по кардинальностям: «1 : 1», «1 ко многим» и т. п.
+
+#### `direction_label()`
+
+`@property` — *Сигнатура:*
+
+```python
+def direction_label(self) -> str
+```
+
+Направление фильтра по ``crossFilteringBehavior`` — никогда пусто.
+
 ## Класс `ExpressionDoc`
 
 *Декораторы:* `@dataclass`
@@ -534,7 +554,7 @@ def stem(self) -> str
 def title(self) -> str
 ```
 
-Функция «title». Возвращает `str`. Структура: строк: 2.
+Функция «title». Возвращает `str`. Вызывается из: `direction_label`. Структура: строк: 2.
 
 #### `counters()`
 
@@ -709,8 +729,10 @@ def field_anchor(field_id: Any) -> str
 - [`core.snapshot`](snapshot.md)
 - [`gui.context`](../gui/context.md)
 - [`gui.views.diff`](../gui/views/diff.md)
+- [`gui.views.docs`](../gui/views/docs.md)
 - [`tests.test_analyzer`](../tests/test_analyzer.md)
 - [`tests.test_diff`](../tests/test_diff.md)
 - [`tests.test_exports`](../tests/test_exports.md)
 - [`tests.test_lineage`](../tests/test_lineage.md)
 - [`tests.test_release`](../tests/test_release.md)
+- [`tests.test_sections`](../tests/test_sections.md)

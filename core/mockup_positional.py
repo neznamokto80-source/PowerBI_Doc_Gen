@@ -62,13 +62,17 @@ def family_label(family: str) -> str:
     return FAMILIES.get(family, FAMILIES["other"])[2]
 
 
-def visual_label(visual: VisualDoc) -> str:
-    """Подпись блока: тип и заголовок (для группы — её название)."""
-    visual_type = (visual.visual_type or "").strip() or "Визуал"
-    title = (visual.title or "").strip()
+def visual_label(visual: VisualDoc, index: int = 0) -> str:
+    """Подпись блока: «Название (тип · №)», как в структуре листа."""
     if visual.is_group:
-        return f"Группа: {title}" if title else "Группа"
-    return f"{visual_type} ({title})" if title else visual_type
+        visual_type = "Группа"
+    else:
+        visual_type = (visual.visual_type or "").strip() or "Визуал"
+    title = (visual.title or "").strip()
+    suffix = f"{visual_type} · {index}" if index else visual_type
+    if title:
+        return f"{title} ({suffix})"
+    return f"({suffix})"
 
 
 def visible_visuals(page: PageDoc) -> List[VisualDoc]:
@@ -161,7 +165,7 @@ def page_boxes(page: PageDoc) -> List[Box]:
             top=round(top, 2),
             width=round(width, 2),
             height=round(height, 2),
-            label=visual_label(visual),
+            label=visual_label(visual, number),
             sublabel=("группа" if visual.is_group
                       else (visual.visual_type or "")),
             family=family,
@@ -174,8 +178,12 @@ def page_boxes(page: PageDoc) -> List[Box]:
     return boxes
 
 
-def render_html(page: PageDoc) -> str:
-    """HTML-контейнер позиционного макета листа."""
+def render_html(page: PageDoc, grid: bool = True) -> str:
+    """HTML-контейнер позиционного макета листа.
+
+    ``grid`` — есть ли в документе структура листа: без неё ссылки с блоков
+    на структуру вели бы в пустоту.
+    """
     boxes = page_boxes(page)
     if not boxes:
         return '<p class="mockup-note">На листе нет визуальных элементов.</p>'
@@ -184,8 +192,9 @@ def render_html(page: PageDoc) -> str:
     ]
     for box in boxes:
         tooltip = f' title="{_escape(box.title or box.label)}"'
-        target = f' href="#{_escape(box.anchor)}"' if box.anchor else ""
-        tag = "a" if box.anchor else "div"
+        target = (f' href="#{_escape(box.anchor)}"'
+                  if box.anchor and grid else "")
+        tag = "a" if target else "div"
         parts.append(
             f'<{tag} class="mockup-box" id="{_escape(box.box_id)}"{target} '
             f'style="left:{box.left}%;top:{box.top}%;'
@@ -197,8 +206,9 @@ def render_html(page: PageDoc) -> str:
         )
     parts.append("</div>")
     note = ("Блоки расположены пропорционально координатам листа "
-            f"({page.size}). Цвет — семейство визуала, подпись — заголовок. "
-            "Клик по блоку ведёт к строке в структуре листа.")
+            f"({page.size}). Цвет — семейство визуала, номер — как в структуре. "
+            + ("Клик по блоку ведёт к строке в структуре листа."
+               if grid else ""))
     parts.append(f'<p class="mockup-note">{_escape(note)}</p>')
     return "".join(parts)
 

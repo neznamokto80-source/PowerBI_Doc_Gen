@@ -186,6 +186,33 @@ class RelationshipDoc:
     def state(self) -> str:
         return "Активна" if self.is_active else "Не активна"
 
+    @property
+    def type_label(self) -> str:
+        """Тип связи по кардинальностям: «1 : 1», «1 ко многим» и т. п."""
+        left = str(self.from_cardinality or "").strip().casefold()
+        right = str(self.to_cardinality or "").strip().casefold()
+        if left == "one" and right == "one":
+            return "1 : 1"
+        if left == "one" and right == "many":
+            return "1 ко многим"
+        if left == "many" and right == "one":
+            return "многие к 1"
+        if left == "many" and right == "many":
+            return "многие ко многим"
+        return "Не указан"
+
+    @property
+    def direction_label(self) -> str:
+        """Направление фильтра по ``crossFilteringBehavior`` — никогда пусто."""
+        value = str(self.cross_filter or "").strip().casefold()
+        if value in {"bothdirections", "both"}:
+            return "Двунаправленная"
+        if value in {"automatic", "auto"}:
+            return "Автоматическая"
+        if value in {"onedirection", "one"}:
+            return "Односторонняя"
+        return value.title() if value else "Односторонняя"
+
 
 @dataclass
 class ExpressionDoc:
@@ -482,6 +509,8 @@ class AnalysisResult:
     report: ReportDoc = field(default_factory=ReportDoc)
     lineage: Any = None
     warnings: List[str] = field(default_factory=list)
+    # Риски публикации после ручной правки в GUI (``None`` — считать заново).
+    risks: Any = None
 
     def __post_init__(self) -> None:
         if not self.generated_at:

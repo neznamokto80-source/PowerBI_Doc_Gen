@@ -30,7 +30,7 @@ Excel и в HTML-фрагмент: расхождений между форма�
 **Модули проекта:**
 
 - from [`core.lineage`](lineage.md) import RELATION_LINK, name_key
-- from [`core.schema`](schema.md) import EMPTY, AnalysisResult, data_type_label, field_anchor, mockup_box_id, page_anchor, section_anchor, text_or_dash, visual_anchor
+- from [`core.schema`](schema.md) import EMPTY, AnalysisResult, data_type_label, field_anchor, grid_anchor, mockup_box_id, mockup_page_anchor, page_anchor, section_anchor, text_or_dash, visual_anchor
 
 ## Константы
 
@@ -225,16 +225,6 @@ def _table_link(table: Any) -> Any
 В «Справочнике таблиц» описание уже есть отдельной колонкой, поэтому
 в скобках оно не повторяется.
 
-## `_table_ref()`
-
-*Сигнатура:*
-
-```python
-def _table_ref(table: Any) -> Any
-```
-
-Ссылка на строку таблицы в «Справочнике таблиц» с описанием в скобках.
-
 ## `_data_type_text()`
 
 *Сигнатура:*
@@ -290,10 +280,14 @@ def _source_label(result: AnalysisResult, table_name: str) -> str
 *Сигнатура:*
 
 ```python
-def build_sections(result: AnalysisResult) -> List[Section]
+def build_sections(result: AnalysisResult, mockup: str='both') -> List[Section]
 ```
 
 Полный набор разделов документа.
+
+``mockup`` — режим макетов (``both``/``grid``/``positional``/``none``):
+от него зависит, куда ведут ссылки листов и визуалов — на блок макета
+или на строку структуры; при ``none`` ссылок на макет нет.
 
 ## `build_risks_section()`
 
@@ -370,10 +364,24 @@ def build_contents(sections: Sequence[Section]) -> Section
 *Сигнатура:*
 
 ```python
-def build_document(result: AnalysisResult, focus: str='') -> List[Section]
+def build_document(result: AnalysisResult, focus: str='', mockup: str='both') -> List[Section]
 ```
 
 Документ целиком: содержание + разделы (+ линедж по фокусу).
+
+## Вложенные функции
+
+*Вложена в:* `build_sections`
+
+### `_column_link()`
+
+*Сигнатура:*
+
+```python
+def _column_link(table: Any, reference: str) -> Any
+```
+
+Ссылка на группу столбцов таблицы связи.
 
 ## Кто использует
 
@@ -387,3 +395,4 @@ def build_document(result: AnalysisResult, focus: str='') -> List[Section]
 - [`gui.views.docs`](../gui/views/docs.md)
 - [`tests.test_diff`](../tests/test_diff.md)
 - [`tests.test_sample_integration`](../tests/test_sample_integration.md)
+- [`tests.test_sections`](../tests/test_sections.md)

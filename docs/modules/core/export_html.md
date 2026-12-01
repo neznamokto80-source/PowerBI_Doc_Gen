@@ -39,7 +39,7 @@
 - from [`core.mockup_grid`](mockup_grid.md) import KIND_HEADER, KIND_NOTE, KIND_ROW, KIND_SECTION, KIND_ZONE, build_grid, grid_columns
 - from [`core.mockup_positional`](mockup_positional.md) import page_visual_count
 - from [`core.mockup_positional`](mockup_positional.md) import render_html as render_positional
-- from [`core.schema`](schema.md) import AnalysisResult, PageDoc, translit
+- from [`core.schema`](schema.md) import AnalysisResult, PageDoc, mockup_page_anchor, translit
 
 ## Константы
 
@@ -174,10 +174,10 @@ def _contents_section(entries: Sequence[Tuple[str, str, Optional[str]]]) -> Sect
 *Сигнатура:*
 
 ```python
-def _grid_html(page: PageDoc) -> str
+def _grid_html(page: PageDoc, positional: bool=True) -> str
 ```
 
-Вспомогательная функция «grid html». Принимает: `page`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`. Вызывается из: `_mockup_html`. Структура: ветвлений: 6, циклов: 2, строк: 30.
+Вспомогательная функция «grid html». Принимает: `page`, `positional`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`. Вызывается из: `_mockup_html`. Структура: ветвлений: 6, циклов: 2, строк: 30.
 
 ## `_mockup_html()`
 
@@ -254,3 +254,4 @@ def default_html_name(result: AnalysisResult, title: str='') -> str
 - [`tests.test_html_diff`](../tests/test_html_diff.md)
 - [`tests.test_linkcheck`](../tests/test_linkcheck.md)
 - [`tests.test_sample_integration`](../tests/test_sample_integration.md)
+- [`tests.test_sections`](../tests/test_sections.md)

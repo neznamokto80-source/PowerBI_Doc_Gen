@@ -112,3 +112,4 @@ def quirk_result(tmp_path: Path)
 
 - [`tests.test_pbit_model`](test_pbit_model.md)
 - [`tests.test_pbit_report`](test_pbit_report.md)
+- [`tests.test_sections`](test_sections.md)

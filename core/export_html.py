@@ -40,7 +40,7 @@ from core.mockup_grid import (
 )
 from core.mockup_positional import page_visual_count
 from core.mockup_positional import render_html as render_positional
-from core.schema import AnalysisResult, PageDoc, translit
+from core.schema import AnalysisResult, PageDoc, mockup_page_anchor, translit
 
 # Первая строка фрагмента: кодировка видна и Confluence, и браузеру.
 CHARSET_META = '<meta charset="utf-8">'
@@ -136,6 +136,9 @@ _STYLE = """
   .pbi-toc a{display:block;padding:6px 9px;border-radius:6px;color:#374151;
     font-size:13px;text-decoration:none;border-left:3px solid transparent}
   .pbi-toc a:hover{background:#e7f1fa;color:#00325f}
+  .pbi-toc a.pbi-active{background:#0078d4;color:#fff;border-left-color:#00325f}
+  .mockup-box:target{border-color:#0078d4;border-width:2px;
+    box-shadow:0 0 0 3px rgba(0,120,212,.45);z-index:99}
   .pbi-footer{color:#6b7280;font-size:12.5px;padding:8px 4px 20px}
   @media (max-width:900px){
     .pbi-layout{grid-template-columns:1fr}
@@ -181,6 +184,35 @@ _SCRIPT = """
   });
   window.addEventListener('hashchange',fromHash);
   fromHash();
+  // Подсветка пункта содержания, который сейчас на экране.
+  var tocLinks=document.querySelectorAll('.pbi-toc a[href^="#"]');
+  var watched=[];
+  tocLinks.forEach(function(link){
+    var id=idFrom(link.getAttribute('href'));
+    var node=id?document.getElementById(id):null;
+    if(node){watched.push([link,node]);}
+  });
+  function mark(active){
+    tocLinks.forEach(function(link){
+      link.classList.toggle('pbi-active',link===active);
+    });
+  }
+  function spy(){
+    var current=null;
+    var best=-Infinity;
+    watched.forEach(function(pair){
+      var top=pair[1].getBoundingClientRect().top;
+      if(top<=80&&top>best){best=top;current=pair[0];}
+    });
+    if(current){mark(current);}
+  }
+  var ticking=false;
+  window.addEventListener('scroll',function(){
+    if(ticking){return;}
+    ticking=true;
+    window.requestAnimationFrame(function(){spy();ticking=false;});
+  },{passive:true});
+  spy();
   window.addEventListener('beforeprint',function(){
     document.querySelectorAll('.pbi-content details').forEach(function(d){d.open=true;});
   });
@@ -375,8 +407,8 @@ def _contents_section(entries: Sequence[Tuple[str, str, Optional[str]]]) -> Sect
     return contents
 
 
-def _grid_html(page: PageDoc) -> str:
-    rows = build_grid(page)
+def _grid_html(page: PageDoc, positional: bool = True) -> str:
+    rows = build_grid(page, positional=positional)
     if not rows:
         return '<p class="pbi-empty">Нет строк</p>'
     columns = grid_columns(rows)
@@ -411,12 +443,13 @@ def _mockup_html(page: PageDoc, mode: str) -> str:
     """Блоки макета: сначала расположение, затем структура."""
     parts: List[str] = []
     count = page_visual_count(page)
+    has_grid = mode in ("both", "grid")
     if mode in ("both", "positional"):
         parts.append(f"<h3>Расположение · визуальных элементов: {count}</h3>")
-        parts.append(render_positional(page))
-    if mode in ("both", "grid"):
+        parts.append(render_positional(page, grid=has_grid))
+    if has_grid:
         parts.append(f"<h3>Структура · визуальных элементов: {count}</h3>")
-        parts.append(_grid_html(page))
+        parts.append(_grid_html(page, positional=mode in ("both", "positional")))
     return "".join(parts)
 
 
@@ -432,7 +465,7 @@ def document_entries(result: AnalysisResult, focus: str = "",
     (Риски, Аудит, Статистика…) выводятся в содержании вложенным списком.
     """
     if sections is None:
-        sections = build_document(result, focus)
+        sections = build_document(result, focus, mockup=mockup)
 
     rendered: List[Tuple[str, str, Optional[str], List[Tuple[str, str]]]] = []
     deferred: List[Tuple[str, str, str]] = []
@@ -450,7 +483,7 @@ def document_entries(result: AnalysisResult, focus: str = "",
     if mockup != "none" and result.report.has_report_layer:
         # Свой префикс: анкоры разделов заняты, в том числе скрытыми lineage.
         for page in result.report.pages:
-            rendered.append((f"mockup-{translit(page.name)}",
+            rendered.append((mockup_page_anchor(page),
                              f"Макет листа: {page.name}",
                              _mockup_html(page, mockup), []))
 

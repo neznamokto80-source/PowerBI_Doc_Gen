@@ -66,10 +66,10 @@ def family_label(family: str) -> str
 *Сигнатура:*
 
 ```python
-def visual_label(visual: VisualDoc) -> str
+def visual_label(visual: VisualDoc, index: int=0) -> str
 ```
 
-Подпись блока: тип и заголовок (для группы — её название).
+Подпись блока: «Название (тип · №)», как в структуре листа.
 
 ## `visible_visuals()`
 
@@ -150,10 +150,13 @@ def page_boxes(page: PageDoc) -> List[Box]
 *Сигнатура:*
 
 ```python
-def render_html(page: PageDoc) -> str
+def render_html(page: PageDoc, grid: bool=True) -> str
 ```
 
 HTML-контейнер позиционного макета листа.
+
+``grid`` — есть ли в документе структура листа: без неё ссылки с блоков
+на структуру вели бы в пустоту.
 
 ## `_escape()`
 
@@ -183,3 +186,4 @@ def render_excel_blocks(page: PageDoc) -> List[tuple]
 - [`core.mockup_grid`](mockup_grid.md)
 - [`gui.views.docs`](../gui/views/docs.md)
 - [`tests.test_mockup`](../tests/test_mockup.md)
+- [`tests.test_sections`](../tests/test_sections.md)

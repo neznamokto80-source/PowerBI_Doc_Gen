@@ -4,7 +4,7 @@
 
 **Назначение:** Тесты PowerBI DocGen.
 
-## Модули (16)
+## Модули (17)
 
 | Модуль | Назначение | Функций | Строк |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@
 | [`test_advanced_diff.py`](test_advanced_diff.md) | Новые возможности сравнения: снапшоты, семантика, переименования, | 9 | 142 |
 | [`test_analyzer.py`](test_analyzer.md) | Модуль без описания. | 11 | 105 |
 | [`test_diff.py`](test_diff.md) | Сравнение версий отчёта: «Что изменилось» и HTML-выгрузка. | 10 | 180 |
-| [`test_exports.py`](test_exports.md) | Модуль без описания. | 31 | 315 |
+| [`test_exports.py`](test_exports.md) | Модуль без описания. | 31 | 319 |
 | [`test_help_links.py`](test_help_links.md) | Ссылки в «Технической документации»: относительные пути и папки. | 4 | 36 |
 | [`test_html_diff.py`](test_html_diff.md) | Сравнение двух HTML-выгрузок документации (без .pbit). | 6 | 78 |
 | [`test_lineage.py`](test_lineage.md) | Модуль без описания. | 13 | 166 |
@@ -24,3 +24,4 @@
 | [`test_pbix_reader.py`](test_pbix_reader.md) | Проверки адаптера .pbix: понятные ошибки вместо падений. | 4 | 37 |
 | [`test_release.py`](test_release.md) | Критичность, риски публикации, аудит, карта переименований и CI-гейт. | 13 | 183 |
 | [`test_sample_integration.py`](test_sample_integration.md) | Проверка на реальном шаблоне Power BI. | 6 | 74 |
+| [`test_sections.py`](test_sections.md) | Разделы документа после объединения источников и связей. | 11 | 165 |

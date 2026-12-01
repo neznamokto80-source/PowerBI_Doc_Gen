@@ -26,7 +26,7 @@ def test_excel_sheets_and_headers(sample_result, tmp_path):
     workbook = load_workbook(path)
     names = workbook.sheetnames
     assert "Содержание отчета" in names
-    assert "Справочник таблиц" in names
+    assert "Источники" in names
     assert "Столбцы" in names
     assert "Макет Основная" in names
 
@@ -52,7 +52,7 @@ def test_excel_formula_reference_is_hyperlink(sample_result, tmp_path):
 def test_excel_links_between_sections(sample_result, tmp_path):
     path = export_excel(sample_result, str(tmp_path / "doc.xlsx"))
     workbook = load_workbook(path)
-    # «Таблица» в «Источниках» ведёт к строке «Справочника таблиц».
+    # «Таблица» в «Источниках» ведёт к группе столбцов.
     assert workbook["Источники"].cell(row=2, column=1).hyperlink is not None
     # Имя раздела в «Содержании отчета» ведёт на лист раздела.
     assert workbook["Содержание отчета"].cell(row=2, column=2).hyperlink is not None
@@ -123,8 +123,9 @@ def test_html_fragment_structure(sample_result):
     assert "<h3>Структура · визуальных элементов: 2</h3>" in content
     assert "<h3>Расположение · визуальных элементов: 2</h3>" in content
     assert "mockup-canvas" in content
-    assert f'id="row-{T_SALES}"' in content
-    assert f'href="#row-{T_SALES}"' in content
+    assert f'id="row-src-{T_SALES}"' in content
+    # На строку «Источников» ведут ссылки из «Что дополнить».
+    assert 'href="#row-src-' in content
     assert "Продажи по датам" in content
 
 
@@ -133,7 +134,7 @@ def test_html_mockup_last_and_links(sample_result):
     from core.export_html import build_html
 
     html = build_html(sample_result)
-    assert html.index("<h2>Справочник таблиц") < html.index("<h2>Макет листа: Основная")
+    assert html.index("<h2>Источники") < html.index("<h2>Макет листа: Основная")
     assert (html.index("<h3>Расположение ·")
             < html.index("<h3>Структура ·"))
     assert "Макет: структура" not in html and "Макет: расположение" not in html
@@ -183,23 +184,26 @@ def test_html_focus_hides_lineage(sample_result):
     assert "Итог" in content
 
 
-def test_catalog_table_name_links_to_columns(sample_result):
-    """«Справочник таблиц»: название — ссылка на группу столбцов таблицы."""
+def test_sources_section_merges_catalog(sample_result):
+    """«Источники»: справочник таблиц и их источники — один раздел."""
     from core.document import Link, build_document
 
     sections = {section.name: section for section in build_document(sample_result)}
-    row = sections["Справочник таблиц"].rows[0]
+    assert "Справочник таблиц" not in sections
+    assert "Вычисляемые таблицы" not in sections
+    row = sections["Источники"].rows[0]
     assert isinstance(row[0], Link)
     assert row[0].href == f"#cols-{T_SALES}"
-    # Описание живёт в отдельной колонке и в названии не дублируется.
+    # Описание — отдельной колонкой, тип источника — из раздела таблицы.
     assert row[1] == "Факты продаж"
+    assert row[2] == "Power Query (M)"
 
 
 def test_excel_catalog_link_resolves(sample_result, tmp_path):
-    """В Excel ссылка из «Справочника таблиц» ведёт на лист «Столбцы»."""
+    """В Excel ссылка из «Источников» ведёт на лист «Столбцы»."""
     path = export_excel(sample_result, str(tmp_path / "doc.xlsx"))
     workbook = load_workbook(path)
-    cell = workbook["Справочник таблиц"].cell(row=2, column=1)
+    cell = workbook["Источники"].cell(row=2, column=1)
     assert cell.value == "Продажи"
     assert cell.hyperlink is not None
 
@@ -217,7 +221,7 @@ def test_html_sections_are_collapsible(sample_result):
 def test_table_description_is_muted(sample_result):
     """Описание таблицы не выглядит как её название."""
     html = build_html(sample_result)
-    assert '<span class="pbi-muted"> (Факты продаж)</span>' in html
+    assert "<td>Факты продаж</td>" in html
     assert ".pbi-muted{color:#6b7280}" in html
     assert ".pbi-group-desc{color:#6b7280;font-weight:400}" in html
     assert "<summary>Лист: Основная</summary>" in html

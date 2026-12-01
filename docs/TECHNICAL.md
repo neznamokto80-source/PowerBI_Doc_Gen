@@ -5,7 +5,7 @@
 Подробное описание архитектуры — в
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Модулей: **61**, функций и методов: **761**, из них без докстринга в коде (описание строится по коду): **424**.
+Модулей: **63**, функций и методов: **792**, из них без докстринга в коде (описание строится по коду): **440**.
 
 ## Как обновлять
 
@@ -34,8 +34,8 @@ python tools/gen_module_docs.py
 - [`(корень)`](modules/index.md) — 2
 - [`core/`](modules/core/index.md) — 26
 - [`gui/`](modules/gui/index.md) — 7
-  - [`gui/views/`](modules/gui/views/index.md) — 9
-- [`tests/`](modules/tests/index.md) — 16
+  - [`gui/views/`](modules/gui/views/index.md) — 10
+- [`tests/`](modules/tests/index.md) — 17
 - [`tools/`](modules/tools/index.md) — 1
 
 ## Архитектура
@@ -60,8 +60,8 @@ python tools/gen_module_docs.py
 | --- | --- | --- |
 | `(корень)` | 2 | Точка входа интерфейса: `run_gui.py`. |
 | `core` | 26 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
-| `gui` | 16 | Интерфейс PowerBI DocGen (PyQt5). |
-| `tests` | 16 | Тесты PowerBI DocGen. |
+| `gui` | 17 | Интерфейс PowerBI DocGen (PyQt5). |
+| `tests` | 17 | Тесты PowerBI DocGen. |
 | `tools` | 1 | Пакет проекта |
 
 ## Покрытие докстрингами
@@ -71,11 +71,11 @@ python tools/gen_module_docs.py
 | Модуль | Без описания | Всего функций |
 | --- | --- | --- |
 | `core/diff.py` | 31 | 51 |
-| `core/schema.py` | 31 | 50 |
+| `core/schema.py` | 31 | 52 |
 | `core/snapshot.py` | 30 | 37 |
 | `gui/context.py` | 25 | 25 |
 | `tools/gen_module_docs.py` | 21 | 38 |
-| `gui/views/docs.py` | 16 | 25 |
+| `gui/views/docs.py` | 16 | 28 |
 | `gui/views/diff.py` | 15 | 25 |
 | `tests/test_exports.py` | 15 | 31 |
 | `gui/views/help.py` | 13 | 29 |
@@ -123,6 +123,7 @@ python tools/gen_module_docs.py
 | [`gui/views/base.py`](modules/gui/views/base.md) | Общие элементы страниц: заголовок, пустое состояние, таблица раздела. |
 | [`gui/views/diff.py`](modules/gui/views/diff.md) | Раздел «Сравнение»: что изменилось между двумя версиями отчёта. |
 | [`gui/views/docs.py`](modules/gui/views/docs.md) | Страница «Документация»: разделы, макет листов и lineage по фокусу. |
+| [`gui/views/editors.py`](modules/gui/views/editors.md) | Диалоги правки перед выгрузкой: параметры M и риски публикации. |
 | [`gui/views/export.py`](modules/gui/views/export.md) | Окно «Выгрузка»: сводка настроек и запуск записи документов. |
 | [`gui/views/help.py`](modules/gui/views/help.md) | Страница «Справка»: руководство, README, ChangeLog, техническая документация. |
 | [`gui/views/settings.py`](modules/gui/views/settings.md) | Страница «Настройки»: тема и все параметры выгрузки документов. |
@@ -145,4 +146,5 @@ python tools/gen_module_docs.py
 | [`tests/test_pbix_reader.py`](modules/tests/test_pbix_reader.md) | Проверки адаптера .pbix: понятные ошибки вместо падений. |
 | [`tests/test_release.py`](modules/tests/test_release.md) | Критичность, риски публикации, аудит, карта переименований и CI-гейт. |
 | [`tests/test_sample_integration.py`](modules/tests/test_sample_integration.md) | Проверка на реальном шаблоне Power BI. |
+| [`tests/test_sections.py`](modules/tests/test_sections.md) | Разделы документа после объединения источников и связей. |
 | [`tools/gen_module_docs.py`](modules/tools/gen_module_docs.md) | Генератор технической документации по всем Python-модулям проекта. |

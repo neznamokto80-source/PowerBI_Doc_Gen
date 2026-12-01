@@ -38,7 +38,7 @@
 - from [`core.document`](document.md) import Block, Link, RichText, Section, build_document, cell_text
 - from [`core.mockup_grid`](mockup_grid.md) import KIND_HEADER, KIND_NOTE, KIND_ROW, KIND_SECTION, KIND_ZONE, build_grid
 - from [`core.mockup_positional`](mockup_positional.md) import render_excel_blocks
-- from [`core.schema`](schema.md) import AnalysisResult, PageDoc
+- from [`core.schema`](schema.md) import AnalysisResult, PageDoc, mockup_page_anchor
 
 ## Константы
 

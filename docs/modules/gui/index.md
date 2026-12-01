@@ -18,4 +18,4 @@
 
 ## Подпакеты
 
-- [`views/`](views/index.md) — 9 модулей
+- [`views/`](views/index.md) — 10 модулей

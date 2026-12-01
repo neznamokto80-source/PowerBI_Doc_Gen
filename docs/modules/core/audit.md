@@ -55,7 +55,7 @@
 def row(self) -> List[str]
 ```
 
-Функция «row». Возвращает `List[str]`. Вызывается из: `_focus_row`, `rows`. Структура: строк: 2.
+Функция «row». Возвращает `List[str]`. Вызывается из: `_focus_row`, `delete_rows`, `rows`. Структура: строк: 2.
 
 ## `_norm_dax()`
 

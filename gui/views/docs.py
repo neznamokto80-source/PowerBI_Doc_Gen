@@ -22,6 +22,7 @@ from PyQt5.QtWidgets import (
 from core.document import Block, Link, RichText, Section, build_document
 from core.mockup_grid import GRID_HEADERS, KIND_SECTION, build_grid
 from core.mockup_positional import page_boxes
+from core.schema import mockup_page_anchor
 from gui.views.base import EmptyState, fill_table
 
 MAX_ROWS = 1200
@@ -40,11 +41,17 @@ class MockupCanvas(QWidget):
         super().__init__(parent)
         self._boxes = []
         self._rects = []
+        self._highlight = ""
         self.setMinimumHeight(420)
 
     def set_page(self, page) -> None:
         self._boxes = page_boxes(page) if page is not None else []
         self._layout_rects()
+        self.update()
+
+    def highlight(self, visual_id: str) -> None:
+        """Выделить блок элемента (переход из структуры на расположение)."""
+        self._highlight = visual_id or ""
         self.update()
 
     def _layout_rects(self) -> None:
@@ -83,9 +90,13 @@ class MockupCanvas(QWidget):
         font = painter.font()
         font.setPointSize(7)
         painter.setFont(font)
-        for (rect, _visual_id), box in zip(self._rects, self._boxes):
+        for (rect, visual_id), box in zip(self._rects, self._boxes):
             painter.fillRect(rect, QColor(box.fill))
-            painter.setPen(QPen(QColor(box.border), 1))
+            active = bool(visual_id) and visual_id == self._highlight
+            if active:
+                painter.setPen(QPen(QColor("#0078d4"), 3))
+            else:
+                painter.setPen(QPen(QColor(box.border), 1))
             painter.drawRect(rect)
             painter.setPen(QColor("#1f2430"))
             painter.drawText(rect.toRect().adjusted(2, 1, -2, -1),
@@ -144,6 +155,10 @@ class DocsPanel(QWidget):
         self._mockup_mode = None
         self._mockup_grid = None
         self._mockup_rows = None
+        self._mockup_page_combo = None
+        self._mockup_canvas = None
+        self._mockup_stack = None
+        self._mockup_tab = None
 
         result = self._result if self._result is not None else self.context.result
         if result is None:
@@ -303,6 +318,9 @@ class DocsPanel(QWidget):
             grid_row = rows[row]
             href = (grid_row.links[column]
                     if column < len(grid_row.links) else "")
+            if href.startswith("#mockup-box-"):
+                self._show_layout(grid_row.visual_id)
+                return
             if href and self._goto_anchor(href):
                 self.context.status("Поле: строка в документации")
                 return
@@ -313,12 +331,15 @@ class DocsPanel(QWidget):
         self._mockup_mode = mode_combo
         self._mockup_grid = grid_table
         self._mockup_rows = page_rows
+        self._mockup_page_combo = page_combo
+        self._mockup_canvas = canvas
+        self._mockup_stack = stack
 
         page_combo.currentIndexChanged.connect(show_page)
         mode_combo.currentIndexChanged.connect(stack.setCurrentIndex)
         show_page()
 
-        self.tabs.addTab(wrapper, "Макет листов")
+        self._mockup_tab = self.tabs.addTab(wrapper, "Макет листов")
 
     def _add_lineage_tab(self, result) -> None:
         graph = result.lineage
@@ -397,6 +418,16 @@ class DocsPanel(QWidget):
                 return True
         return False
 
+    def _show_layout(self, visual_id: str) -> None:
+        """Клик по строке структуры: элемент на расположении и его подсветка."""
+        canvas = getattr(self, "_mockup_canvas", None)
+        if canvas is None or not visual_id:
+            return
+        canvas.highlight(visual_id)
+        if self._mockup_mode is not None:
+            self._mockup_mode.setCurrentIndex(0)  # режим «Расположение»
+        self.context.status("Элемент выделен на расположении")
+
     def _show_structure(self, visual_id: str) -> None:
         """Клик по блоку расположения: строка этого визуала в структуре листа."""
         if not visual_id or self._mockup_grid is None or self._mockup_mode is None:
@@ -437,10 +468,16 @@ class DocsPanel(QWidget):
         self.context.status("Визуал: строка в «Визуальные элементы»")
 
     def _goto_anchor(self, href: str) -> bool:
-        """Перейти к строке по якорю ссылки документа."""
+        """Перейти к строке по якорю ссылки документа.
+
+        Ссылка листа ведёт на его макет («Расположение»), поэтому сначала
+        проверяются якоря листов, затем — якоря строк разделов.
+        """
         anchor = str(href or "").lstrip("#")
         if not anchor:
             return False
+        if anchor.startswith("mockup-") and self._goto_mockup_page(anchor):
+            return True
         for name, mapping in self._row_index.items():
             row = mapping.get(anchor)
             if row is None:
@@ -456,6 +493,24 @@ class DocsPanel(QWidget):
             item = table.item(row, 0)
             if item is not None:
                 table.scrollToItem(item)
+            return True
+        return False
+
+    def _goto_mockup_page(self, anchor: str) -> bool:
+        """Открыть макет листа по якорю «mockup-…» в режиме «Расположение»."""
+        combo = self._mockup_page_combo
+        if combo is None or self._mockup_tab is None:
+            return False
+        result = self._result if self._result is not None else self.context.result
+        if result is None:
+            return False
+        for index, page in enumerate(result.report.pages):
+            if mockup_page_anchor(page) != anchor:
+                continue
+            self.tabs.setCurrentIndex(self._mockup_tab)
+            combo.setCurrentIndex(index)
+            if self._mockup_mode is not None:
+                self._mockup_mode.setCurrentIndex(0)
             return True
         return False
 

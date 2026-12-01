@@ -119,7 +119,7 @@ def has_result(self) -> bool
 def title(self) -> str
 ```
 
-Функция «title». Возвращает `str`. Структура: строк: 2.
+Функция «title». Возвращает `str`. Вызывается из: `direction_label`. Структура: строк: 2.
 
 #### `set_title()`
 

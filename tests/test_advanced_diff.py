@@ -132,8 +132,8 @@ def test_change_map_marks_moved_visual(sample_result, tmp_path):
 def test_markdown_documentation_export(sample_result, tmp_path):
     markdown = build_markdown(sample_result)
     assert markdown.startswith("# Документация по отчёту sample")
-    assert "## Справочник таблиц" in markdown
-    assert "| Имя таблицы | Описание |" in markdown
+    assert "## Источники" in markdown
+    assert "| Таблица | Описание | Тип источника | Как создается |" in markdown
     assert "## Меры" in markdown
 
     path = export_markdown(sample_result,

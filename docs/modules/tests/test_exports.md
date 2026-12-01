@@ -139,7 +139,7 @@ def test_default_names_use_report_title(sample_result)
 def test_html_fragment_structure(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «html fragment structure». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_html`. Структура: строк: 13.
+Тест-функция: проверяет сценарий «html fragment structure». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_html`. Структура: строк: 14.
 
 ## `test_html_mockup_last_and_links()`
 
@@ -211,15 +211,15 @@ def test_html_focus_hides_lineage(sample_result)
 
 Служебные разделы lineage в HTML не выводятся.
 
-## `test_catalog_table_name_links_to_columns()`
+## `test_sources_section_merges_catalog()`
 
 *Сигнатура:*
 
 ```python
-def test_catalog_table_name_links_to_columns(sample_result)
+def test_sources_section_merges_catalog(sample_result)
 ```
 
-«Справочник таблиц»: название — ссылка на группу столбцов таблицы.
+«Источники»: справочник таблиц и их источники — один раздел.
 
 ## `test_excel_catalog_link_resolves()`
 
@@ -229,7 +229,7 @@ def test_catalog_table_name_links_to_columns(sample_result)
 def test_excel_catalog_link_resolves(sample_result, tmp_path)
 ```
 
-В Excel ссылка из «Справочника таблиц» ведёт на лист «Столбцы».
+В Excel ссылка из «Источников» ведёт на лист «Столбцы».
 
 ## `test_html_sections_are_collapsible()`
 

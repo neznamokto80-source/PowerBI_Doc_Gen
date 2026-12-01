@@ -61,7 +61,7 @@ HTML — реальная утечка, поэтому значения пров
 def row(self) -> List[str]
 ```
 
-Функция «row». Возвращает `List[str]`. Вызывается из: `_focus_row`, `rows`. Структура: строк: 2.
+Функция «row». Возвращает `List[str]`. Вызывается из: `_focus_row`, `delete_rows`, `rows`. Структура: строк: 2.
 
 ## `scan_text()`
 
@@ -93,6 +93,16 @@ def find_risks(result: AnalysisResult) -> List[Risk]
 
 Все риски публикации по текущему разбору.
 
+## `risks_for()`
+
+*Сигнатура:*
+
+```python
+def risks_for(result: AnalysisResult) -> List[Risk]
+```
+
+Риски для выгрузки: отредактированные в GUI или найденные заново.
+
 ## `has_high_risks()`
 
 *Сигнатура:*
@@ -105,4 +115,6 @@ def has_high_risks(result: Optional[AnalysisResult]) -> bool
 
 ## Кто использует
 
+- [`gui.views.editors`](../gui/views/editors.md)
+- [`gui.views.export`](../gui/views/export.md)
 - [`tests.test_release`](../tests/test_release.md)

@@ -20,7 +20,9 @@ from core.schema import (
     AnalysisResult,
     data_type_label,
     field_anchor,
+    grid_anchor,
     mockup_box_id,
+    mockup_page_anchor,
     page_anchor,
     section_anchor,
     text_or_dash,
@@ -250,15 +252,6 @@ def _table_link(table: Any) -> Any:
     return table.name
 
 
-def _table_ref(table: Any) -> Any:
-    """Ссылка на строку таблицы в «Справочнике таблиц» с описанием в скобках."""
-    label: Any = Link(table.name, f"#row-{table.table_id}")
-    description = _table_description(table)
-    if not description:
-        return label
-    return RichText([label, Muted(f" ({description})")])
-
-
 def _data_type_text(column: Any) -> str:
     """Тип данных столбца; у вычисляемых — с пометкой «(DAX)»."""
     label = data_type_label(column.data_type)
@@ -314,22 +307,46 @@ def _source_label(result: AnalysisResult, table_name: str) -> str:
     return source_type_label(table.source_type, table.is_calculated)
 
 
-def build_sections(result: AnalysisResult) -> List[Section]:
-    """Полный набор разделов документа."""
+def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section]:
+    """Полный набор разделов документа.
+
+    ``mockup`` — режим макетов (``both``/``grid``/``positional``/``none``):
+    от него зависит, куда ведут ссылки листов и визуалов — на блок макета
+    или на строку структуры; при ``none`` ссылок на макет нет.
+    """
     model = result.model
     graph = result.lineage
     sections: List[Section] = []
 
-    # 1. Справочник таблиц ------------------------------------------------
-    tables_section = Section("Справочник таблиц", ["Имя таблицы", "Описание"])
-    for table in model.tables:
-        tables_section.add(
-            [_table_link(table), text_or_dash(table.description)],
-            anchor=f"row-{table.table_id}",
-        )
-    sections.append(tables_section)
+    # 1. Параметры M: значения правятся в окне «Выгрузка» -----------------
+    parameter_section = Section(
+        "Параметры M",
+        ["Имя параметра", "Тип", "Значение по умолчанию", "Выражение M",
+         "Описание"])
+    for expression in model.parameters:
+        parameter_section.add([
+            expression.name,
+            text_or_dash(expression.param_type),
+            text_or_dash(expression.default_value),
+            _formula_links(result, expression.expression),
+            text_or_dash(expression.description),
+        ])
+    sections.append(parameter_section)
 
-    # 2. Столбцы: группа на таблицу, внутри — её столбцы ------------------
+    # 2. Источники: справочник таблиц и их источники — один раздел ---------
+    source_section = Section(
+        "Источники",
+        ["Таблица", "Описание", "Тип источника", "Как создается"])
+    for table in model.tables:
+        source_section.add([
+            _table_link(table),
+            text_or_dash(table.description),
+            text_or_dash(_source_label(result, table.name)),
+            _formula_links(result, table.source_expression),
+        ], anchor=f"row-src-{table.table_id}")
+    sections.append(source_section)
+
+    # 3. Столбцы: группа на таблицу, внутри — её столбцы ------------------
     columns_section = Section("Столбцы", [
         "Столбец", "Описание", "Тип данных", "Формат",
         "Сортировка по столбцу", "Агрегация по умолчанию",
@@ -383,7 +400,7 @@ def build_sections(result: AnalysisResult) -> List[Section]:
             table = model.table(hierarchy.table)
             table_cell: Any = hierarchy.table
             if table is not None:
-                table_cell = Link(table.name, f"#row-{table.table_id}")
+                table_cell = Link(table.name, f"#row-src-{table.table_id}")
             hierarchy_section.add([
                 hierarchy.name,
                 table_cell,
@@ -399,74 +416,44 @@ def build_sections(result: AnalysisResult) -> List[Section]:
             query_section.add([name, text])
         sections.append(query_section)
 
-    # 4. Источники --------------------------------------------------------
-    source_section = Section("Источники",
-                             ["Таблица", "Тип источника", "Как создается"])
-    for table in model.tables:
-        source_section.add([
-            _table_ref(table),
-            text_or_dash(_source_label(result, table.name)),
-            _formula_links(result, table.source_expression),
-        ], anchor=f"row-src-{table.table_id}")
-    sections.append(source_section)
-
-    # 5. Вычисляемые таблицы ---------------------------------------------
-    calculated_section = Section("Вычисляемые таблицы",
-                                 ["Таблица", "DAX-выражение", "Столбцов", "Мер"])
-    for table in model.tables:
-        if not table.is_calculated:
-            continue
-        calculated_section.add([
-            _table_ref(table),
-            _formula_links(result, table.source_expression, table.table_id),
-            len(table.columns),
-            len(table.measures),
-        ], anchor=f"row-calc-{table.table_id}")
-    sections.append(calculated_section)
-
-    # 6. Параметры M ------------------------------------------------------
-    parameter_section = Section(
-        "Параметры M",
-        ["Имя параметра", "Тип", "Значение по умолчанию", "Выражение M", "Описание"])
-    for expression in model.parameters:
-        parameter_section.add([
-            expression.name,
-            text_or_dash(expression.param_type),
-            text_or_dash(expression.default_value),
-            _formula_links(result, expression.expression),
-            text_or_dash(expression.description),
-        ])
-    sections.append(parameter_section)
-
-    # 7. Связи ------------------------------------------------------------
+    # 4. Связи: откуда, куда, состояние, тип и направление ---------------
     relation_section = Section(
         "Связи",
-        ["Название связи", "Откуда", "Куда", "Состояние", "Направление фильтра"])
+        ["Откуда", "Куда", "Состояние", "Тип связи",
+         "Направление фильтра"])
+
+    def _column_link(table: Any, reference: str) -> Any:
+        """Ссылка на группу столбцов таблицы связи."""
+        if table is None:
+            return reference
+        if table.columns:
+            return Link(reference, f"#cols-{table.table_id}")
+        if table.measures:
+            return Link(reference, f"#measures-{table.table_id}")
+        return reference
+
     for relation in model.relationships:
-        from_table = model.table(relation.from_table)
-        to_table = model.table(relation.to_table)
-        from_id = from_table.table_id if from_table else ""
-        to_id = to_table.table_id if to_table else ""
-        from_text = relation.from_ref + (f" ({from_id})" if from_id else "")
-        to_text = relation.to_ref + (f" ({to_id})" if to_id else "")
         relation_section.add([
-            text_or_dash(relation.name),
-            from_text,
-            to_text,
+            _column_link(model.table(relation.from_table), relation.from_ref),
+            _column_link(model.table(relation.to_table), relation.to_ref),
             relation.state,
-            text_or_dash(relation.cross_filter),
+            relation.type_label,
+            relation.direction_label,
         ])
     sections.append(relation_section)
 
-    # 8. Листы ------------------------------------------------------------
+    # 5. Листы: имя листа — ссылка на его макет --------------------------
     pages_section = Section(
         "Листы",
         ["№ листа", "Имя листа", "ID листа", "Видимость",
          "Количество визуалов", "Размеры", "Режим отображения"])
     for index, page in enumerate(result.report.pages, start=1):
+        page_name: Any = page.name
+        if mockup != "none":
+            page_name = Link(page.name, f"#{mockup_page_anchor(page)}")
         pages_section.add([
             index,
-            page.name,
+            page_name,
             page.page_id,
             page.visibility,
             len(page.visuals),
@@ -547,19 +534,30 @@ def build_sections(result: AnalysisResult) -> List[Section]:
             filters = [item for item in filters if item]
             if filters:
                 note += " · Фильтры: " + "; ".join(filters)
-            # Группа на макете не рисуется: её заголовок ведёт к первому
-            # вложенному элементу, иначе ссылка осталась бы битой.
-            link_target = mockup_box_id(visual)
-            if visual.is_group:
-                members = page.children_of(visual.visual_id)
-                if members:
-                    link_target = mockup_box_id(members[0])
+            tooltips = [item.display_name or item.field
+                        for item in visual.fields
+                        if (item.role or "").casefold() == "tooltips"]
+            tooltips = [item for item in tooltips if item]
+            if tooltips:
+                note += " · Тултипы: " + "; ".join(tooltips)
+            # Заголовок ведёт на блок расположения (или структуры — если
+            # размещение на макете отключено). Группа не рисуется: её
+            # заголовок ведёт к первому вложенному элементу.
+            link_target = ""
+            if mockup in ("both", "positional"):
+                link_target = mockup_box_id(visual)
+                if visual.is_group:
+                    members = page.children_of(visual.visual_id)
+                    if members:
+                        link_target = mockup_box_id(members[0])
+                link_target = f"#{link_target}"
+            elif mockup == "grid":
+                link_target = f"#{grid_anchor(page, visual, visual_index)}"
             block = page_block.add_block(
                 title=title,
                 anchor=visual_anchor(page, visual, visual_index),
                 note=note,
-                # Заголовок ведёт на блок этого визуала на макете листа.
-                link=f"#{link_target}")
+                link=link_target)
             group = text_or_dash(visual.group_name)
             for item in visual.fields:
                 href = _field_href(item, model)
@@ -677,7 +675,7 @@ def build_risks_section(result: AnalysisResult) -> Section:
 
     section = Section("Риски публикации",
                       ["Уровень", "Что найдено", "Объект", "Фрагмент"])
-    risks = find_risks(result)
+    risks = result.risks if result.risks is not None else find_risks(result)
     if not risks:
         section.add(["—", "Рисков не найдено", EMPTY, EMPTY])
         return section
@@ -712,7 +710,7 @@ def build_gaps_section(result: AnalysisResult) -> Section:
     model = result.model
     section = Section("Что дополнить", ["Объект", "Что дополнить"])
     groups = (
-        ("Таблицы", [(table.name, f"#row-{table.table_id}")
+        ("Таблицы", [(table.name, f"#row-src-{table.table_id}")
                        for table in model.tables
                        if not (table.description or "").strip()],
          "Описание таблицы"),
@@ -759,14 +757,18 @@ def build_unused_section(result: AnalysisResult) -> Section:
     measures = [(measure.name, measure.measure_id)
                 for table in model.tables for measure in table.measures
                 if measure.measure_id not in used]
-    reason = ("Нет ссылок в формулах и визуалах"
+    reason = ("Нет ссылок в формулах, визуалах и привязках оформления "
+              "(включая текст фигуры и Style → Text)"
               if result.report.has_report_layer
               else "Нет ссылок в формулах (слой отчёта недоступен)")
     for title, items, kind in (("Столбцы", columns, "Столбец"),
                                ("Меры", measures, "Мера")):
         if not items:
             continue
-        block = section.add_block(title=f"{title} · {len(items)}")
+        block = section.add_block(
+            title=f"{title} · {len(items)}",
+            note="Привязки мер и столбцов в тексте фигур и в блоке "
+                 "Style → Text учитываются как использование;")
         for label, node_id in items:
             block.add([Link(label, f"#row-{node_id}"), kind, reason])
     if not section.blocks:
@@ -812,9 +814,9 @@ def build_contents(sections: Sequence[Section]) -> Section:
 
 
 def build_document(result: AnalysisResult,
-                   focus: str = "") -> List[Section]:
+                   focus: str = "", mockup: str = "both") -> List[Section]:
     """Документ целиком: содержание + разделы (+ линедж по фокусу)."""
-    base = build_sections(result)
+    base = build_sections(result, mockup=mockup)
     if focus:
         focus_sections = build_focus_sections(result, focus)
         by_name = {section.name: section for section in base}

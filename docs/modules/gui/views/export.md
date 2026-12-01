@@ -31,8 +31,10 @@
 - from [`core.export_excel`](../../core/export_excel.md) import default_excel_name, export_diff_excel, export_excel
 - from [`core.export_html`](../../core/export_html.md) import default_html_name, export_html
 - from [`core.export_markdown`](../../core/export_markdown.md) import default_markdown_name, export_markdown
+- from [`core.leaks`](../../core/leaks.md) import risks_for
 - from [`core.snapshot`](../../core/snapshot.md) import default_snapshot_name, save_snapshot
 - from [`gui.views.base`](base.md) import offer_open
+- from [`gui.views.editors`](editors.md) import ParameterEditor, RiskEditor
 
 ## Константы
 
@@ -86,7 +88,7 @@ def showEvent(self, event) -> None
 def _build_ui(self) -> None
 ```
 
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QPushButton`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: ветвлений: 1, строк: 43.
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QPushButton`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: ветвлений: 1, строк: 66.
 
 #### `_formats()`
 
@@ -108,6 +110,36 @@ def _summary(self) -> str
 
 Вспомогательная функция «summary». Возвращает `str`. Вызывает: `summary_line`, `_formats`. Вызывается из: `refresh`. Структура: ветвлений: 3, циклов: 1, строк: 23.
 
+#### `_editable_result()`
+
+*Сигнатура:*
+
+```python
+def _editable_result(self)
+```
+
+Разбор, который можно править (сравнение не редактируется).
+
+#### `edit_parameters()`
+
+*Сигнатура:*
+
+```python
+def edit_parameters(self) -> None
+```
+
+Функция «edit parameters». Что делает: создаёт `ParameterEditor`. Возвращает `None`. Вызывает: `_editable_result`, `log`, `refresh`. Действия: пишет в лог. Структура: ветвлений: 2, строк: 9.
+
+#### `edit_risks()`
+
+*Сигнатура:*
+
+```python
+def edit_risks(self) -> None
+```
+
+Функция «edit risks». Что делает: создаёт `RiskEditor`. Возвращает `None`. Вызывает: `_editable_result`, `log`, `refresh`. Действия: пишет в лог. Структура: ветвлений: 2, строк: 9.
+
 #### `export_documents()`
 
 *Сигнатура:*
@@ -116,7 +148,7 @@ def _summary(self) -> str
 def export_documents(self) -> None
 ```
 
-Функция «export documents»: выгружает. Возвращает `None`. Вызывает: `find_risks`, `log`, `find_id`, `default_diff_excel_name`, `export_diff_excel`, `default_diff_name`. Действия: пишет в лог, обновляет текст интерфейса. Структура: ветвлений: 16, циклов: 1, строк: 122.
+Функция «export documents»: выгружает. Возвращает `None`. Вызывает: `risks_for`, `log`, `find_id`, `default_diff_excel_name`, `export_diff_excel`, `default_diff_name`. Действия: пишет в лог, обновляет текст интерфейса. Структура: ветвлений: 16, циклов: 1, строк: 122.
 
 #### `_offer_open()`
 
@@ -136,7 +168,7 @@ def _offer_open(self, files: List[str]) -> None
 def refresh(self) -> None
 ```
 
-Функция «refresh». Возвращает `None`. Вызывает: `_summary`, `_formats`. Действия: обновляет текст интерфейса. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 2, строк: 13.
+Функция «refresh». Возвращает `None`. Вызывает: `_summary`, `_editable_result`, `risks_for`, `_formats`. Действия: обновляет текст интерфейса. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 4, строк: 24.
 
 ## Кто использует
 

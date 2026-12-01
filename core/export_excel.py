@@ -28,7 +28,7 @@ from core.mockup_grid import (
     build_grid,
 )
 from core.mockup_positional import render_excel_blocks
-from core.schema import AnalysisResult, PageDoc
+from core.schema import AnalysisResult, PageDoc, mockup_page_anchor
 
 HEADER_FILL = PatternFill("solid", fgColor="001A3D")
 HEADER_FONT = Font(color="FFFFFF", bold=True, size=11)
@@ -321,7 +321,8 @@ def export_excel(result: AnalysisResult, path: str, focus: str = "",
     Если передан ``problems``, в него попадут найденные при самопроверке
     дефекты ссылок: дубликат id и ссылка без цели.
     """
-    sections = build_document(result, focus)
+    sections = build_document(result, focus,
+                              mockup="both" if mockup else "none")
     workbook = Workbook()
     workbook.remove(workbook.active)
     used_titles: set = set()
@@ -339,6 +340,8 @@ def export_excel(result: AnalysisResult, path: str, focus: str = "",
     if mockup and result.report.has_report_layer:
         for page in result.report.pages:
             ws = workbook.create_sheet(sheet_title(f"Макет {page.name}", used_titles))
+            # «Листы» ссылаются на макет листа: в Excel это отдельный лист.
+            section_sheets[mockup_page_anchor(page)] = ws.title
             next_row = _write_grid(ws, 1, page, pending)
             _write_positional(ws, next_row, page, id_cells=id_cells)
 
@@ -457,7 +460,8 @@ def export_diff_excel(diff, path: str, mockup: bool = True,
     её макеты листов. Ссылки проверяются так же, как у документации.
     """
     changes = list(diff.sections)
-    document_sections = (build_document(diff.new)
+    document_sections = (build_document(diff.new,
+                                       mockup="both" if mockup else "none")
                          if diff.new is not None else [])
 
     workbook = Workbook()
@@ -496,6 +500,7 @@ def export_diff_excel(diff, path: str, mockup: bool = True,
         for page in diff.new.report.pages:
             ws = workbook.create_sheet(sheet_title(f"Макет {page.name}",
                                                    used_titles))
+            section_sheets[mockup_page_anchor(page)] = ws.title
             next_row = _write_grid(ws, 1, page, pending)
             _write_positional(ws, next_row, page, id_cells=id_cells)
 

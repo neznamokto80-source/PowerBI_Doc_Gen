@@ -133,3 +133,4 @@ def focus_label(result: AnalysisResult, focus: str) -> str
 - [`tests.test_lineage`](../tests/test_lineage.md)
 - [`tests.test_pbix_reader`](../tests/test_pbix_reader.md)
 - [`tests.test_sample_integration`](../tests/test_sample_integration.md)
+- [`tests.test_sections`](../tests/test_sections.md)

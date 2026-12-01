@@ -1,0 +1,165 @@
+"""Разделы документа после объединения источников и связей.
+
+Проверяется то, что видно в выгрузке: порядок разделов, справочник таблиц
+внутри «Источников», тип и направление связи, ссылки листов и визуалов на
+макет, нумерация блоков и правка рисков перед выгрузкой.
+"""
+import json
+from copy import deepcopy
+
+from core.analyzer import analyze
+from core.document import Link, build_document, build_sections, cell_text
+from core.export_html import build_html
+from core.mockup_grid import build_grid
+from core.mockup_positional import page_boxes
+from core.schema import RelationshipDoc
+from tests.conftest import layout, model_schema, write_pbit
+
+
+def test_parameters_go_before_sources(sample_result):
+    names = [section.name for section in build_sections(sample_result)]
+    assert names.index("Параметры M") < names.index("Источники")
+    assert "Справочник таблиц" not in names
+    assert "Вычисляемые таблицы" not in names
+
+
+def test_relationship_type_and_direction_are_filled(sample_result):
+    """«Связи»: откуда, куда, состояние, тип и направление — без пустот."""
+    result = deepcopy(sample_result)
+    relation = result.model.relationships[0]
+    relation.from_table = "Продажи"
+    relation.from_column = "Дата"
+    relation.to_table = "Календарь"
+    relation.to_column = "Дата"
+    relation.from_cardinality = "many"
+    relation.to_cardinality = "one"
+    relation.cross_filter = "oneDirection"
+
+    sections = {section.name: section for section in build_document(result)}
+    section = sections["Связи"]
+    assert section.headers == ["Откуда", "Куда", "Состояние", "Тип связи",
+                               "Направление фильтра"]
+    row = section.rows[0]
+    assert row[2] == "Активна"
+    assert row[3] == "многие к 1"
+    assert row[4] == "Односторонняя"
+
+
+def test_relationship_labels_default_when_missing():
+    assert RelationshipDoc().type_label == "Не указан"
+    assert RelationshipDoc().direction_label == "Односторонняя"
+    assert RelationshipDoc(cross_filter="bothDirections").direction_label \
+        == "Двунаправленная"
+
+
+def test_pages_link_to_mockup(sample_result):
+    sections = {section.name: section for section in build_sections(sample_result)}
+    name_cell = sections["Листы"].rows[0][1]
+    assert isinstance(name_cell, Link)
+    assert name_cell.href == "#mockup-osnovnaya"
+    html = build_html(sample_result)
+    assert 'href="#mockup-osnovnaya"' in html
+    assert 'id="mockup-osnovnaya"' in html
+
+
+def test_pages_do_not_link_without_mockup(sample_result):
+    sections = {section.name: section
+                for section in build_sections(sample_result, mockup="none")}
+    assert not isinstance(sections["Листы"].rows[0][1], Link)
+
+
+def test_grid_numbering_and_link_to_positional(sample_result):
+    """Структура: «Название (тип · №)» и переход на блок расположения."""
+    page = sample_result.report.pages[0]
+    rows = build_grid(page)
+    section_row = next(row for row in rows if row.kind == "section")
+    assert section_row.cells[0] == "1"
+    assert section_row.cells[2] == "Продажи по датам (columnChart · 1)"
+    assert section_row.links[0] == "#mockup-box-v1"
+
+    titled = next(row for row in rows if row.kind == "section" and row.cells[0] == "2")
+    assert titled.cells[2].startswith("(")
+    assert " · 2)" in titled.cells[2]
+
+
+def test_positional_boxes_are_numbered_like_grid(sample_result):
+    page = sample_result.report.pages[0]
+    boxes = page_boxes(page)
+    assert boxes[0].label == "Продажи по датам (columnChart · 1)"
+    assert boxes[1].label.startswith("(")
+
+
+def test_visual_section_links_to_positional_and_back(sample_result):
+    """Визуал → расположение, расположение → структура, цель подсвечена."""
+    html = build_html(sample_result)
+    assert '<summary><a class="pbi-block-link" href="#mockup-box-v1">' in html
+    assert 'href="#grid-' in html and 'id="grid-' in html
+    assert ".mockup-box:target{" in html
+
+
+def test_tooltip_fields_are_shown(tmp_path):
+    """Поля роли Tooltips попадают в карточку визуала и в карточку макета."""
+    report = layout()
+    container = report["sections"][0]["visualContainers"][0]
+    config = json.loads(container["config"])
+    config["singleVisual"]["projections"]["Tooltips"] = [
+        {"queryRef": "measure: Продажи.Маржа %"}]
+    container["config"] = json.dumps(config)
+    result = analyze(str(write_pbit(tmp_path / "tip.pbit",
+                                    model_schema(), report)))
+
+    sections = {section.name: section for section in build_document(result)}
+    block = next(block for block in sections["Визуальные элементы"].blocks[0].blocks
+                 if block.link)
+    assert "Тултипы" in block.note
+    assert "Маржа %" in block.note
+
+
+def test_measure_in_shape_text_is_used(tmp_path):
+    """Мера, привязанная к тексту фигуры (Style → Text), не «неиспользуемая»."""
+    schema = model_schema()
+    schema["model"]["tables"][0]["measures"].append(
+        {"name": "Подпись фигуры", "expression": ["1"]})
+    schema["model"]["tables"][0]["measures"].append(
+        {"name": "Никем не используется", "expression": ["2"]})
+    report = layout()
+    shape_config = {"singleVisual": {
+        "visualType": "shape",
+        "objects": {"text": [{"properties": {"text": {"expr": {
+            "Measure": {
+                "Expression": {"SourceRef": {"Entity": "Продажи"}},
+                "Property": "Подпись фигуры",
+            }}}}}]},
+    }}
+    report["sections"][0]["visualContainers"].append(
+        {"id": "v3", "x": 10, "y": 320, "z": 2, "width": 300,
+         "height": 100, "config": json.dumps(shape_config)})
+    result = analyze(str(write_pbit(tmp_path / "shape.pbit", schema, report)))
+
+    sections = {section.name: section for section in build_document(result)}
+    texts = " ".join(cell_text(row[0])
+                     for row in sections["Неиспользуемые объекты"].rows)
+    assert "Подпись фигуры" not in texts
+    assert "Никем не используется" in texts
+    assert any("Style → Text" in (block.note or "")
+               for block in sections["Неиспользуемые объекты"].blocks)
+
+
+def test_risks_override_from_gui(sample_result):
+    """Отредактированный список рисков заменяет найденный автоматически."""
+    result = deepcopy(sample_result)
+    sections = {section.name: section for section in build_document(result)}
+    assert sections["Риски публикации"].rows[0][:2] != []
+
+    from core.leaks import Risk
+
+    result.risks = [Risk(level="Высокий", rule="Своё правило",
+                         object="Моя таблица", fragment="фрагмент")]
+    sections = {section.name: section for section in build_document(result)}
+    row = sections["Риски публикации"].rows[0]
+    assert cell_text(row[1]) == "Своё правило"
+    assert cell_text(row[2]) == "Моя таблица"
+
+    result.risks = []
+    sections = {section.name: section for section in build_document(result)}
+    assert sections["Риски публикации"].rows[0][1] == "Рисков не найдено"

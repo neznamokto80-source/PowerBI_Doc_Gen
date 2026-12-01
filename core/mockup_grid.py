@@ -71,7 +71,32 @@ def _field_kind(item) -> str:
     return "поле"
 
 
-def build_grid(page: PageDoc) -> List[GridRow]:
+def visual_row_label(visual: VisualDoc, index: int) -> str:
+    """Подпись элемента в структуре: «Название (тип · №)».
+
+    Без названия остаются только тип и номер в скобках — так строка
+    структуры и блок на расположении читаются одинаково.
+    """
+    if getattr(visual, "is_group", False):
+        visual_type = "Группа"
+    else:
+        visual_type = (visual.visual_type or "Визуал").strip() or "Визуал"
+    title = (visual.title or "").strip()
+    if title:
+        return f"{title} ({visual_type} · {index})"
+    return f"({visual_type} · {index})"
+
+
+def visual_link(page: PageDoc, visual: VisualDoc, index: int,
+                positional: bool = True) -> str:
+    """Куда ведёт строка структуры: на блок расположения или к визуалу."""
+    if positional:
+        return f"#{mockup_box_id(visual)}"
+    return f"#{visual_anchor(page, visual, index)}"
+
+
+def build_grid(page: PageDoc,
+               positional: bool = True) -> List[GridRow]:
     """Структурная сетка листа: зона → визуалы → поля → фильтры."""
     rows: List[GridRow] = [
         GridRow(KIND_ZONE, [
@@ -89,23 +114,24 @@ def build_grid(page: PageDoc) -> List[GridRow]:
             "", "Фильтр листа", _filter_cell(page_filter), "", "", "", "",
         ]))
 
+    index_by_id = {visual.visual_id: number
+                   for number, visual in enumerate(page.visuals, start=1)}
     for index, visual in enumerate(page.visuals, start=1):
         visual_type = ("Группа" if getattr(visual, "is_group", False)
                        else (visual.visual_type or "—"))
+        target = visual_link(page, visual, index, positional)
         rows.append(GridRow(
             KIND_SECTION,
             [
                 str(index),
                 visual_type,
-                visual.title or "—",
+                visual_row_label(visual, index),
                 _placement(page, visual),
                 _visual_roles(visual),
                 str(visual.z),
                 visual.group_name or "—",
             ],
-            links=[f"#{visual_anchor(page, visual, index)}", "",
-                   (f"#{visual_anchor(page, visual, index)}"
-                    if (visual.title or "").strip() else ""), "", "", "", ""],
+            links=[target, "", target, "", "", "", ""],
             visual_id=visual.visual_id,
             anchor=grid_anchor(page, visual, index),
         ))
@@ -140,18 +166,21 @@ def build_grid(page: PageDoc) -> List[GridRow]:
                     visual_id=visual.visual_id,
                 ))
             for member in members:
+                number = index_by_id.get(member.visual_id, 1)
                 rows.append(GridRow(
                     KIND_ROW,
                     [
-                        "",
+                        str(number),
                         "в группе",
-                        member.title or member.visual_type or "—",
+                        visual_row_label(member, number),
                         _placement(page, member),
                         _visual_roles(member),
                         str(member.z),
                         visual.title or "—",
                     ],
-                    links=["", "", f"#{mockup_box_id(member)}", "", "", "", ""],
+                    links=["", "",
+                           visual_link(page, member, number, positional),
+                           "", "", "", ""],
                     visual_id=member.visual_id,
                 ))
     if not page.visuals:

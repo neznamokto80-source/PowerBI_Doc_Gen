@@ -96,12 +96,35 @@ def _field_kind(item) -> str
 
 Вид поля по его ID: мера, столбец или неразрешённое поле.
 
+## `visual_row_label()`
+
+*Сигнатура:*
+
+```python
+def visual_row_label(visual: VisualDoc, index: int) -> str
+```
+
+Подпись элемента в структуре: «Название (тип · №)».
+
+Без названия остаются только тип и номер в скобках — так строка
+структуры и блок на расположении читаются одинаково.
+
+## `visual_link()`
+
+*Сигнатура:*
+
+```python
+def visual_link(page: PageDoc, visual: VisualDoc, index: int, positional: bool=True) -> str
+```
+
+Куда ведёт строка структуры: на блок расположения или к визуалу.
+
 ## `build_grid()`
 
 *Сигнатура:*
 
 ```python
-def build_grid(page: PageDoc) -> List[GridRow]
+def build_grid(page: PageDoc, positional: bool=True) -> List[GridRow]
 ```
 
 Структурная сетка листа: зона → визуалы → поля → фильтры.
@@ -122,3 +145,4 @@ def grid_columns(rows: Sequence[GridRow]) -> int
 - [`core.export_html`](export_html.md)
 - [`gui.views.docs`](../gui/views/docs.md)
 - [`tests.test_mockup`](../tests/test_mockup.md)
+- [`tests.test_sections`](../tests/test_sections.md)
