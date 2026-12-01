@@ -385,12 +385,161 @@ def build_lineage(result: AnalysisResult) -> LineageGraph:
                     column = columns.get(reference.casefold())
                     if column is not None:
                         target_id = column.column_id
-                if not target_id and item.field.casefold() in measures:
-                    target_id = measures[item.field.casefold()].measure_id
+                # Имена мер в модели и в Layout различаются кавычками и
+                # ведущим «!» («!1.0 доход»): сравнивать нужно через name_key,
+                # иначе меры попадают в «Неиспользуемые».
+                field_key = name_key(item.field)
+                if not target_id and field_key in measures:
+                    target_id = measures[field_key].measure_id
+                if not target_id:
+                    column = _single_column_by_name(model, item.field)
+                    if column is not None:
+                        target_id = column.column_id
                 if target_id:
                     graph.add_edge(target_id, visual_id, RELATION_SHOWS,
                                    f"{page.name} · {item.role}")
+
+            # Фильтры визуала — тоже использование поля: без них меры и
+            # столбцы из срезов/фильтров считались неиспользуемыми.
+            for visual_filter in visual.filters:
+                target_id = _filter_target(visual_filter, columns)
+                if target_id:
+                    graph.add_edge(target_id, visual_id, RELATION_USES,
+                                   f"{page.name} · фильтр визуала")
+
+        for page_filter in page.filters:
+            target_id = _filter_target(page_filter, columns)
+            page_node = graph.add_node(f"page:{page.page_id or page.name}",
+                                       TYPE_TABLE, page.name)
+            if target_id:
+                graph.add_edge(target_id, page_node, RELATION_USES,
+                               f"{page.name} · фильтр листа")
+
+    _add_conditional_edges(result, graph, columns, measures)
+    _add_sort_edges(model, graph, columns)
+    _add_security_edges(model, graph, columns, measures, tables)
+    _add_parameter_edges(model, graph)
     return graph
+
+
+def _single_column_by_name(model: ModelDoc, name: str) -> Optional[ColumnDoc]:
+    """Столбец по имени, если оно однозначно во всей модели."""
+    key = name_key(name)
+    if not key:
+        return None
+    found = [column for column in model.all_columns
+             if name_key(column.name) == key]
+    return found[0] if len(found) == 1 else None
+
+
+def _filter_target(visual_filter: Any, columns: Dict[str, ColumnDoc]) -> str:
+    """ID столбца, на который ссылается фильтр."""
+    prop = getattr(visual_filter, "property_name", "")
+    entity = getattr(visual_filter, "entity", "")
+    if not prop:
+        return ""
+    if entity:
+        column = columns.get(f"{entity}[{prop}]".casefold())
+        if column is not None:
+            return column.column_id
+    found = [column for reference, column in columns.items()
+             if reference.endswith(f"[{prop}]".casefold())]
+    return found[0].column_id if len(found) == 1 else ""
+
+
+def _add_conditional_edges(result: AnalysisResult, graph: LineageGraph,
+                           columns: Dict[str, ColumnDoc],
+                           measures: Dict[str, MeasureDoc]) -> None:
+    """Условное форматирование — скрытое использование поля."""
+    for item in result.report.conditional_formats:
+        visual_id = f"VIS:{item.page}:{item.visual_id}"
+        if visual_id not in graph.nodes:
+            continue
+        references = [item.field]
+        references += re.findall(r"\[([^\]]+)\]", item.rule or "")
+        for name in references:
+            target_id = ""
+            key = name_key(name)
+            if key in measures:
+                target_id = measures[key].measure_id
+            else:
+                column = columns.get(key)
+                if column is None:
+                    found = [value for reference, value in columns.items()
+                             if reference.endswith(f"[{key}]")]
+                    column = found[0] if len(found) == 1 else None
+                if column is not None:
+                    target_id = column.column_id
+            if target_id:
+                graph.add_edge(target_id, visual_id, RELATION_USES,
+                               f"{item.page} · условное форматирование")
+
+
+def _add_sort_edges(model: ModelDoc, graph: LineageGraph,
+                    columns: Dict[str, ColumnDoc]) -> None:
+    """Столбец сортировки другого столбца — зависимость модели."""
+    for table in model.tables:
+        for column in table.columns:
+            if not column.sort_by.strip():
+                continue
+            source = columns.get(f"{column.table}[{column.sort_by}]".casefold())
+            if source is not None and source.column_id != column.column_id:
+                graph.add_edge(source.column_id, column.column_id,
+                               RELATION_USES, "Сортировка по столбцу")
+
+
+def _add_security_edges(model: ModelDoc, graph: LineageGraph,
+                        columns: Dict[str, ColumnDoc],
+                        measures: Dict[str, MeasureDoc],
+                        tables: Dict[str, Any]) -> None:
+    """RLS: поля из правил безопасности тоже используются."""
+    for role in model.roles:
+        for permission in role.table_permissions:
+            table = tables.get(permission.table.casefold())
+            if table is None or not (permission.filter or "").strip():
+                continue
+            ref_measures, ref_columns, ref_tables = dax_references(
+                permission.filter, model)
+            for reference in ref_columns:
+                source = columns.get(reference.casefold())
+                if source is not None:
+                    graph.add_edge(source.column_id, table.table_id,
+                                   RELATION_USES, f"RLS · {role.name}")
+            for name in ref_measures:
+                source = measures.get(name_key(name))
+                if source is not None:
+                    graph.add_edge(source.measure_id, table.table_id,
+                                   RELATION_USES, f"RLS · {role.name}")
+            for name in ref_tables:
+                source = tables.get(name.casefold())
+                if source is not None:
+                    graph.add_edge(source.table_id, table.table_id,
+                                   RELATION_USES, f"RLS · {role.name}")
+
+
+def _add_parameter_edges(model: ModelDoc, graph: LineageGraph) -> None:
+    """Параметры M, на которые ссылаются запросы таблиц."""
+    parameters = model.parameters
+    if not parameters:
+        return
+    for expression in model.power_queries:
+        text = expression.expression or ""
+        if not text.strip():
+            continue
+        used = [item for item in parameters
+                if re.search(rf"(?<![\w.]){re.escape(item.name)}(?![\w])",
+                             text, re.IGNORECASE)]
+        if not used:
+            continue
+        targets = [table for table in model.tables
+                   if any(part.expression.strip() == text.strip()
+                          for part in table.partitions)]
+        for parameter in used:
+            source_id = graph.add_node(f"SRC:param:{parameter.name}",
+                                       TYPE_SOURCE, parameter.name)
+            for table in targets:
+                graph.add_edge(source_id, table.table_id, RELATION_USES,
+                               "Параметр M")
 
 
 def lineage_section_rows(graph: LineageGraph, focus: Optional[str] = None,

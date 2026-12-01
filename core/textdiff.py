@@ -17,6 +17,11 @@ FRAGMENT_CHANGED = "Изменено"
 FRAGMENT_ADDED = "Добавлено"
 FRAGMENT_REMOVED = "Удалено"
 
+# Шаг запроса M: имя в начале строки и знак «=».
+_M_STEP = re.compile(r"(?m)^\s*([A-Za-zА-Яа-яЁё_][\w.]*)\s*=(?!=)")
+_DAX_FUNC = re.compile(r"\b([A-Za-z_][\w.]*)\s*\(")
+_DAX_REF = re.compile(r"\[([^\]]+)\]")
+
 # Токены: комментарии, строки, числа, имена и всё остальное по символу.
 _TOKEN = re.compile(
     r"//[^\n]*|--[^\n]*|/\*.*?\*/"
@@ -106,6 +111,83 @@ def semantic_changed(old: str, new: str) -> bool:
     right = "".join(token for token in tokenize(new)
                     if not token.isspace()).casefold() if new else ""
     return left != right
+
+
+def m_steps(expression: str) -> dict:
+    """Шаги ``let`` запроса M: имя → тело шага.
+
+    Сравнение по шагам читается как обычный diff кода: видно, какой шаг
+    переписан, а не какой кусок текста сдвинулся.
+    """
+    text = (expression or "").strip()
+    if not text:
+        return {}
+    body = text
+    lowered = text.casefold()
+    start = lowered.find("let")
+    end = lowered.rfind("\nin")
+    if start >= 0 and end > start:
+        body = text[start + 3:end]
+
+    steps: dict = {}
+    current = None
+    buffer = []
+    for line in body.splitlines():
+        match = _M_STEP.match(line)
+        if match and not line.lstrip().startswith("//"):
+            if current:
+                steps[current] = "\n".join(buffer).strip().rstrip(",")
+            current = match.group(1)
+            buffer = [line[match.end():].strip()]
+            continue
+        if current is not None:
+            buffer.append(line)
+    if current:
+        steps[current] = "\n".join(buffer).strip().rstrip(",")
+    return steps
+
+
+def diff_m_steps(old: str, new: str) -> List[Tuple[str, str]]:
+    """Добавленные, удалённые и изменённые шаги M."""
+    old_steps = m_steps(old)
+    new_steps = m_steps(new)
+    if not old_steps and not new_steps:
+        return []
+    result: List[Tuple[str, str]] = []
+    order = list(old_steps) + [name for name in new_steps
+                               if name not in old_steps]
+    for name in order:
+        if name not in old_steps:
+            result.append(("Шаг M добавлен", name))
+        elif name not in new_steps:
+            result.append(("Шаг M удалён", name))
+        elif "".join(old_steps[name].split()) != "".join(new_steps[name].split()):
+            result.append(("Шаг M изменён", name))
+    return result
+
+
+def dax_elements(text: str) -> Tuple[set, set]:
+    """Функции и ссылки DAX: ``{sum, divide}`` и ``{Сумма, Итог}``."""
+    functions = {match.group(1).casefold()
+                 for match in _DAX_FUNC.finditer(text or "")}
+    references = {match.group(1) for match in _DAX_REF.finditer(text or "")}
+    return functions, references
+
+
+def diff_dax(old: str, new: str) -> List[Tuple[str, str]]:
+    """Изменения дерева DAX: функции и ссылки, а не сырые токены."""
+    old_functions, old_refs = dax_elements(old)
+    new_functions, new_refs = dax_elements(new)
+    result: List[Tuple[str, str]] = []
+    for name in sorted(new_functions - old_functions):
+        result.append(("DAX · функция добавлена", name))
+    for name in sorted(old_functions - new_functions):
+        result.append(("DAX · функция удалена", name))
+    for name in sorted(new_refs - old_refs):
+        result.append(("DAX · ссылка добавлена", f"[{name}]"))
+    for name in sorted(old_refs - new_refs):
+        result.append(("DAX · ссылка удалена", f"[{name}]"))
+    return result[:8]
 
 
 def highlight_html(old: str, new: str) -> Tuple[str, str]:

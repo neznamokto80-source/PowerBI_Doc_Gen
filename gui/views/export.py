@@ -74,8 +74,8 @@ class ExportDialog(QDialog):
 
         if self.diff is not None:
             hint_text = (
-                "Выгрузка содержит разделы «Что изменилось» и полную "
-                "документацию версии «стало»: модель, отчёт и макеты листов. "
+                "Выгрузка сравнения: «Содержание» (документация версии "
+                "«стало»: модель, отчёт и макеты листов) и разделы изменений. "
                 "Параметры — в «Настройках».")
         else:
             hint_text = (
@@ -169,6 +169,27 @@ class ExportDialog(QDialog):
                 "Markdown строится только по разобранной версии «стало».")
             return
 
+        if result is not None and (excel or html_export):
+            # Формулы уходят в файл целиком: о секретах предупреждаем до
+            # записи, а не после публикации.
+            from core.leaks import HIGH, find_risks
+
+            risky = [item for item in find_risks(result)
+                     if item.level == HIGH]
+            if risky:
+                preview = "\n".join(
+                    f"• {item.rule} · {item.object}" for item in risky[:6])
+                answer = QMessageBox.warning(
+                    self, "Риски публикации",
+                    "В выражениях найдены потенциальные секреты и токены:\n\n"
+                    f"{preview}\n\nДокументация содержит формулы целиком. "
+                    "Продолжить выгрузку?",
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+                if answer != QMessageBox.Yes:
+                    self.log("Выгрузка отменена: риски публикации.",
+                             "warning")
+                    return
+
         out_dir = self.context.export_dir
         try:
             os.makedirs(out_dir, exist_ok=True)
@@ -187,46 +208,47 @@ class ExportDialog(QDialog):
         problems: List[str] = []
         try:
             if self.diff is not None:
+                # Сравнение выгружает только свои файлы: полный HTML/Markdown
+                # версии «стало» включён в документ сравнения, а отдельные
+                # копии только путали выбранный набор.
                 if excel:
-                    path = os.path.join(out_dir,
-                                        default_diff_excel_name(self.diff))
+                    path = os.path.join(
+                        out_dir, default_diff_excel_name(self.diff, title))
                     export_diff_excel(self.diff, path, mockup=mode != "none",
                                       problems=problems)
                     files.append(path)
                     self.log(f"Сравнение (Excel): {path}", "ok")
                 if html_export:
-                    path = os.path.join(out_dir, default_diff_name(self.diff))
+                    path = os.path.join(out_dir,
+                                        default_diff_name(self.diff, title))
                     export_diff_html(self.diff, path, mockup=mode,
                                      problems=problems)
                     files.append(path)
                     self.log(f"Сравнение (HTML): {path}", "ok")
-                if markdown and self.diff.new is not None:
+            else:
+                if excel:
                     path = os.path.join(out_dir,
-                                        default_markdown_name(self.diff.new))
-                    export_markdown(self.diff.new, path)
+                                        default_excel_name(result, title))
+                    export_excel(result, path, focus=focus,
+                                 mockup=mode != "none", problems=problems)
                     files.append(path)
-                    self.log(f"Markdown «стало»: {path}", "ok")
-            elif excel:
-                path = os.path.join(out_dir, default_excel_name(result))
-                export_excel(result, path, focus=focus, mockup=mode != "none",
-                             problems=problems)
-                files.append(path)
-                self.log(f"Excel: {path}", "ok")
-            if html_export:
-                path = os.path.join(out_dir, default_html_name(result))
-                export_html(result, path, focus=focus, mockup=mode, title=title,
-                            problems=problems)
-                files.append(path)
-                self.log(f"HTML: {path}", "ok")
-            if markdown:
-                path = os.path.join(out_dir, default_markdown_name(result))
-                export_markdown(result, path)
-                files.append(path)
-                self.log(f"Markdown: {path}", "ok")
-                path = os.path.join(out_dir, default_snapshot_name(result))
-                save_snapshot(result, path)
-                files.append(path)
-                self.log(f"Снапшот: {path}", "ok")
+                    self.log(f"Excel: {path}", "ok")
+                if html_export:
+                    path = os.path.join(out_dir,
+                                        default_html_name(result, title))
+                    export_html(result, path, focus=focus, mockup=mode,
+                                title=title, problems=problems)
+                    files.append(path)
+                    self.log(f"HTML: {path}", "ok")
+                if markdown:
+                    path = os.path.join(out_dir, default_markdown_name(result))
+                    export_markdown(result, path)
+                    files.append(path)
+                    self.log(f"Markdown: {path}", "ok")
+                    path = os.path.join(out_dir, default_snapshot_name(result))
+                    save_snapshot(result, path)
+                    files.append(path)
+                    self.log(f"Снапшот: {path}", "ok")
         except OSError as error:
             self.log(f"Ошибка записи: {error}", "error")
             QMessageBox.critical(self, "Не удалось записать файл", str(error))

@@ -19,10 +19,11 @@
 **Стандартная библиотека:**
 
 - `from __future__ import annotations`
+- `import hashlib`
 - `import re`
 - `from dataclasses import dataclass, field`
 - `from datetime import datetime`
-- `from typing import Any, Dict, Iterable, List, Optional`
+- `from typing import Any, Dict, Iterable, List, Optional, Tuple`
 
 ## Константы
 
@@ -34,7 +35,7 @@
 | `DATA_TYPE_LABELS` | `{'int64': 'Целое число', 'int32': 'Целое число', 'double': 'Десятичное число', '` |
 | `COLUMN_TYPE_LABELS` | `{'calculated': 'Вычисляемый столбец', 'calculatedTableColumn': 'Столбец вычисляе` |
 | `_TRANSLIT` | `{'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'e', 'ж': 'zh'` |
-| `_FIELD_ID` | `re.compile('^[AM]\\d+$')` |
+| `_FIELD_ID` | `re.compile('^[TCMV]-[0-9a-f]{8}$')` |
 
 ## `data_type_label()`
 
@@ -231,6 +232,12 @@ def state(self) -> str
 
 Статистика хранения столбца (только для PBIX).
 
+## Класс `HierarchyDoc`
+
+*Декораторы:* `@dataclass`
+
+Иерархия таблицы: уровни в порядке отображения.
+
 ## Класс `ModelDoc`
 
 *Декораторы:* `@dataclass`
@@ -257,7 +264,7 @@ def table(self, name: str) -> Optional[TableDoc]
 def column(self, table: str, name: str) -> Optional[ColumnDoc]
 ```
 
-Функция «column». Принимает: `table`, `name`. Возвращает `Optional[ColumnDoc]`. Вызывает: `table`. Вызывается из: `test_tables_and_columns`. Структура: ветвлений: 2, циклов: 1, строк: 8.
+Функция «column». Принимает: `table`, `name`. Возвращает `Optional[ColumnDoc]`. Вызывает: `table`. Вызывается из: `_filter_href`, `test_tables_and_columns`. Структура: ветвлений: 2, циклов: 1, строк: 8.
 
 #### `measure()`
 
@@ -267,7 +274,7 @@ def column(self, table: str, name: str) -> Optional[ColumnDoc]
 def measure(self, name: str) -> Optional[MeasureDoc]
 ```
 
-Функция «measure». Принимает: `name`. Возвращает `Optional[MeasureDoc]`. Вызывается из: `test_diff_excel_contains_changes_and_new_document`, `test_diff_html_export`, `test_html_is_a_source_on_either_side`, `test_html_versions_compare_by_sections`, `test_ids_are_assigned`. Структура: ветвлений: 1, циклов: 2, строк: 6.
+Функция «measure». Принимает: `name`. Возвращает `Optional[MeasureDoc]`. Вызывается из: `test_diff_excel_contains_changes_and_new_document`, `test_diff_html_export`, `test_html_is_a_source_on_either_side`, `test_html_versions_compare_by_sections`, `test_ids_are_stable_and_independent_of_order`. Структура: ветвлений: 1, циклов: 2, строк: 6.
 
 #### `all_columns()`
 
@@ -319,7 +326,23 @@ def power_queries(self) -> List[ExpressionDoc]
 
 *Декораторы:* `@dataclass`
 
-Фильтр визуала.
+Действующий фильтр отчёта, листа или визуала.
+
+``scope`` — где задан фильтр (``Отчёт``, ``Лист``, ``Визуал``), чтобы
+правило не приписывалось чужому элементу. Фильтры «все значения»
+(срез без выбора) сюда не попадают: они ничего не ограничивают.
+
+### Методы
+
+#### `field_ref()`
+
+`@property` — *Сигнатура:*
+
+```python
+def field_ref(self) -> str
+```
+
+Функция «field ref». Возвращает `str`. Структура: строк: 3.
 
 ## Класс `VisualDoc`
 
@@ -366,6 +389,40 @@ def fields_of(self, role: str) -> List[VisualFieldDoc]
 Лист отчёта.
 
 ### Методы
+
+#### `visual_by_id()`
+
+*Сигнатура:*
+
+```python
+def visual_by_id(self, visual_id: str) -> Optional['VisualDoc']
+```
+
+Функция «visual by id». Принимает: `visual_id`. Возвращает `Optional['VisualDoc']`. Вызывается из: `absolute_geometry`. Структура: ветвлений: 1, циклов: 1, строк: 5.
+
+#### `children_of()`
+
+*Сигнатура:*
+
+```python
+def children_of(self, visual_id: str) -> List['VisualDoc']
+```
+
+Функция «children of». Что делает: формирует список из `self.visuals`. Принимает: `visual_id`. Возвращает список. Вызывается из: `build_grid`, `build_sections`, `visible_visuals`. Структура: строк: 3.
+
+#### `absolute_geometry()`
+
+*Сигнатура:*
+
+```python
+def absolute_geometry(self, visual: 'VisualDoc') -> Tuple[float, float]
+```
+
+Координаты элемента на листе с учётом вложенности в группы.
+
+В Layout дочерние контейнеры хранят координаты относительно группы,
+поэтому без суммирования карточки «Доход» вставали в левый верхний
+угол листа.
 
 #### `name()`
 
@@ -559,6 +616,20 @@ def page_anchor(page: 'PageDoc') -> str
 
 Якорь листа отчёта.
 
+## `stable_id()`
+
+*Сигнатура:*
+
+```python
+def stable_id(kind: str, *parts: Any) -> str
+```
+
+Стабильный ID объекта: короткий хеш от его типа и пути.
+
+Позиционные номера (``s1``, ``A101``, ``M1``) сдвигались при вставке
+объекта, и ссылки между версиями рвались. Хеш от типа и имени/пути
+не зависит от порядка объектов в модели.
+
 ## `visual_anchor()`
 
 *Сигнатура:*
@@ -582,6 +653,26 @@ def grid_anchor(page: 'PageDoc', visual: 'VisualDoc', index: int=1) -> str
 
 Якорь визуала в структурной сетке листа («Структура»).
 
+## `mockup_box_id()`
+
+*Сигнатура:*
+
+```python
+def mockup_box_id(visual: 'VisualDoc') -> str
+```
+
+ID блока визуала на позиционном макете листа.
+
+## `mockup_page_anchor()`
+
+*Сигнатура:*
+
+```python
+def mockup_page_anchor(page: 'PageDoc') -> str
+```
+
+Якорь раздела «Макет листа: …» в HTML.
+
 ## `field_anchor()`
 
 *Сигнатура:*
@@ -598,6 +689,7 @@ def field_anchor(field_id: Any) -> str
 ## Кто использует
 
 - [`core.analyzer`](analyzer.md)
+- [`core.audit`](audit.md)
 - [`core.diff`](diff.md)
 - [`core.diff_map`](diff_map.md)
 - [`core.document`](document.md)
@@ -606,14 +698,19 @@ def field_anchor(field_id: Any) -> str
 - [`core.export_markdown`](export_markdown.md)
 - [`core.html_diff`](html_diff.md)
 - [`core.impact`](impact.md)
+- [`core.leaks`](leaks.md)
 - [`core.lineage`](lineage.md)
 - [`core.mockup_grid`](mockup_grid.md)
 - [`core.mockup_positional`](mockup_positional.md)
 - [`core.pbit_model`](pbit_model.md)
 - [`core.pbit_report`](pbit_report.md)
 - [`core.pbix_reader`](pbix_reader.md)
+- [`core.severity`](severity.md)
 - [`core.snapshot`](snapshot.md)
 - [`gui.context`](../gui/context.md)
 - [`gui.views.diff`](../gui/views/diff.md)
+- [`tests.test_analyzer`](../tests/test_analyzer.md)
 - [`tests.test_diff`](../tests/test_diff.md)
+- [`tests.test_exports`](../tests/test_exports.md)
 - [`tests.test_lineage`](../tests/test_lineage.md)
+- [`tests.test_release`](../tests/test_release.md)

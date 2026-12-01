@@ -13,36 +13,44 @@ from core.schema import (
     ModelDoc,
     PartitionDoc,
     TableDoc,
+    stable_id,
 )
+
+T_SALES = stable_id("table", "Продажи")
+C_DATE = stable_id("column", "Продажи", "Дата")
+C_SUM = stable_id("column", "Продажи", "Сумма")
+C_MARGIN = stable_id("column", "Продажи", "Маржа")
+M_TOTAL = stable_id("measure", "Итог")
+M_PCT = stable_id("measure", "Маржа %")
 
 
 def test_nodes_and_ids(sample_result):
     graph = sample_result.lineage
-    assert graph.nodes["s1"].node_type == TYPE_TABLE
-    assert graph.nodes["s1"].name == "Продажи"
-    assert graph.nodes["A101"].name == "Дата"
-    assert graph.nodes["M1"].name == "Итог"
+    assert graph.nodes[T_SALES].node_type == TYPE_TABLE
+    assert graph.nodes[T_SALES].name == "Продажи"
+    assert graph.nodes[C_DATE].name == "Дата"
+    assert graph.nodes[M_TOTAL].name == "Итог"
 
 
 def test_source_supply_edges(sample_result):
     graph = sample_result.lineage
     assert any(edge.relation == "Подача данных" for edge in graph.edges)
-    assert any(edge.relation == RELATION_CONTAINS and edge.target_id == "A102"
+    assert any(edge.relation == RELATION_CONTAINS and edge.target_id == C_SUM
                for edge in graph.edges)
 
 
 def test_calculated_column_dependency(sample_result):
     graph = sample_result.lineage
-    upstream = {edge.source_id for edge in graph.upstream("A103")}
-    assert "A102" in upstream
+    upstream = {edge.source_id for edge in graph.upstream(C_MARGIN)}
+    assert C_SUM in upstream
 
 
 def test_measure_dependencies(sample_result):
     graph = sample_result.lineage
-    upstream = {edge.source_id for edge in graph.upstream("M2")}
-    assert "M1" in upstream
-    assert "A103" in upstream
-    assert any(edge.relation == RELATION_USES for edge in graph.upstream("M2"))
+    upstream = {edge.source_id for edge in graph.upstream(M_PCT)}
+    assert M_TOTAL in upstream
+    assert C_MARGIN in upstream
+    assert any(edge.relation == RELATION_USES for edge in graph.upstream(M_PCT))
 
 
 def test_visual_edges(sample_result):
@@ -55,8 +63,9 @@ def test_visual_edges(sample_result):
 
 def test_measure_uses_table_reference(sample_result):
     graph = sample_result.lineage
-    upstream = {(edge.source_id, edge.relation) for edge in graph.upstream("M1")}
-    assert ("s1", "Зависит от") in upstream
+    upstream = {(edge.source_id, edge.relation)
+                for edge in graph.upstream(M_TOTAL)}
+    assert (T_SALES, "Зависит от") in upstream
 
 
 def test_relationship_edge(sample_result):
@@ -67,11 +76,11 @@ def test_relationship_edge(sample_result):
 
 def test_focus_rows_and_search(sample_result):
     graph = sample_result.lineage
-    rows = graph.rows("M1", "up")
-    assert rows and rows[0][0] == "M1"
+    rows = graph.rows(M_TOTAL, "up")
+    assert rows and rows[0][0] == M_TOTAL
     assert rows[0][1] == "Мера"
-    assert graph.find_id("Итог") == "M1"
-    assert graph.find_id("s1") == "s1"
+    assert graph.find_id("Итог") == M_TOTAL
+    assert graph.find_id(T_SALES) == T_SALES
     assert graph.find_id("нет такого") is None
 
 
@@ -95,14 +104,18 @@ def test_calculated_table_dependency():
     result = AnalysisResult(source_path="calendar.pbit", model=model)
     result.lineage = build_lineage(result)
 
-    edges = [edge for edge in result.lineage.upstream("s1")
+    calendar_id = stable_id("table", "calendar")
+    base_id = stable_id("table", "_РегистрБухгалтерии")
+    date_id = stable_id("column", "_РегистрБухгалтерии", "Дата")
+    edges = [edge for edge in result.lineage.upstream(calendar_id)
              if edge.relation == RELATION_DERIVES]
     sources = {(edge.source_id, edge.source_type) for edge in edges}
-    assert ("s2", "Таблица") in sources
-    assert ("A201", "Столбец") in sources
+    assert (base_id, "Таблица") in sources
+    assert (date_id, "Столбец") in sources
     assert all(edge.context == CALCULATED_CONTEXT for edge in edges)
     # Ссылка [Date] без таблицы неоднозначна (calendar и Last Refresh отсутствует)
-    assert not any(edge.source_id == "A101" for edge in edges)
+    assert not any(edge.source_id == stable_id("column", "calendar", "Date")
+                   for edge in edges)
 
 
 def test_name_key_strips_quotes_and_bang():
@@ -141,7 +154,7 @@ def test_document_measure_formula_links_are_direct(sample_result):
                for item in block.rows if item[0] == "Маржа %")
     formula = row[2]
     links = [part.href for part in formula.parts if isinstance(part, Link)]
-    assert links == ["#row-A103", "#row-M1"]
+    assert links == [f"#row-{C_MARGIN}", f"#row-{M_TOTAL}"]
 
 
 def test_focus_options_are_sorted(sample_result):

@@ -9,11 +9,14 @@ from __future__ import annotations
 import json
 import zipfile
 from dataclasses import dataclass
+from urllib.parse import unquote
 from typing import Any, Dict, Optional
 
 MODEL_PART = "datamodelschema"
 LAYOUT_PART = "report/layout"
 VERSION_PART = "version"
+DAX_PREFIX = "daxqueries/"
+DIAGRAM_PART = "diagramlayout"
 
 
 class PbitReadError(Exception):
@@ -39,6 +42,16 @@ class PbitPackage:
     def version(self) -> str:
         return str(self.parts.get("version", ""))
 
+    @property
+    def dax_queries(self) -> Dict[str, str]:
+        """Сохранённые в отчёте DAX-запросы: имя файла → текст."""
+        return self.parts.get("dax_queries", {})
+
+    @property
+    def diagram(self) -> Dict[str, Any]:
+        """``DiagramLayout`` — расположение таблиц на диаграмме модели."""
+        return self.parts.get("diagram", {})
+
 
 def decode_text(raw: bytes) -> str:
     """Декодирование части пакета: UTF-16 (BOM/без), UTF-8, затем cp1251."""
@@ -48,14 +61,24 @@ def decode_text(raw: bytes) -> str:
         return raw.decode("utf-16")
     if raw[:3] == b"\xef\xbb\xbf":
         return raw.decode("utf-8-sig")
-    # UTF-16 без BOM: каждый второй байт латинского текста — нулевой.
+    # UTF-16 без BOM: у латиницы и служебных символов каждый второй байт
+    # нулевой, у кириллицы — нет. Поэтому кодировку выбираем по числу
+    # непечатных символов, а не по доле нулей в одном из наборов байт.
     sample = raw[:64]
-    zeroes = sample[1::2].count(0)
-    if zeroes >= max(1, len(sample[1::2]) // 2):
-        try:
-            return raw.decode("utf-16-le")
-        except UnicodeDecodeError:
-            pass
+    if b"\x00" in sample:
+        best: Optional[tuple] = None
+        for encoding in ("utf-16-le", "utf-16-be"):
+            try:
+                text = raw.decode(encoding)
+            except UnicodeDecodeError:
+                continue
+            bad = sum(1 for char in text[:200]
+                      if char == "\x00"
+                      or (ord(char) < 32 and char not in "\r\n\t"))
+            if best is None or bad < best[0]:
+                best = (bad, text)
+        if best is not None and best[0] == 0:
+            return best[1]
     for encoding in ("utf-8", "utf-8-sig", "cp1251"):
         try:
             return raw.decode(encoding)
@@ -105,6 +128,23 @@ def read_package(path: str) -> PbitPackage:
             parts["layout"] = decode_json(archive.read(layout_name))
         if version_name:
             parts["version"] = decode_text(archive.read(version_name)).strip()
+
+        diagram_name = names.get(DIAGRAM_PART)
+        if diagram_name:
+            parts["diagram"] = decode_json(archive.read(diagram_name))
+
+        # Сохранённые DAX-запросы лежат отдельными файлами внутри пакета.
+        queries: Dict[str, str] = {}
+        for raw_name in archive.namelist():
+            normalized = normalize_name(raw_name)
+            if not normalized.startswith(DAX_PREFIX) or not normalized.endswith(".dax"):
+                continue
+            title = raw_name.replace("\\", "/").rsplit("/", 1)[-1]
+            # Имена сохранённых запросов лежат в ZIP в URL-кодировке.
+            title = unquote(title[:-4]).strip() or "DAX-запрос"
+            queries[title] = decode_text(archive.read(raw_name)).strip()
+        if queries:
+            parts["dax_queries"] = queries
 
     if not parts.get("model") and not parts.get("layout"):
         raise PbitReadError(

@@ -16,7 +16,18 @@
 
 - from [`core.analyzer`](../core/analyzer.md) import assign_ids
 - from [`core.lineage`](../core/lineage.md) import CALCULATED_CONTEXT, RELATION_CONTAINS, RELATION_DERIVES, RELATION_USES, TYPE_TABLE, build_lineage
-- from [`core.schema`](../core/schema.md) import AnalysisResult, ColumnDoc, ModelDoc, PartitionDoc, TableDoc
+- from [`core.schema`](../core/schema.md) import AnalysisResult, ColumnDoc, ModelDoc, PartitionDoc, TableDoc, stable_id
+
+## Константы
+
+| Имя | Значение |
+| --- | --- |
+| `T_SALES` | `stable_id('table', 'Продажи')` |
+| `C_DATE` | `stable_id('column', 'Продажи', 'Дата')` |
+| `C_SUM` | `stable_id('column', 'Продажи', 'Сумма')` |
+| `C_MARGIN` | `stable_id('column', 'Продажи', 'Маржа')` |
+| `M_TOTAL` | `stable_id('measure', 'Итог')` |
+| `M_PCT` | `stable_id('measure', 'Маржа %')` |
 
 ## `test_nodes_and_ids()`
 
@@ -76,7 +87,7 @@ def test_visual_edges(sample_result)
 def test_measure_uses_table_reference(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «measure uses table reference». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `upstream`. Структура: строк: 4.
+Тест-функция: проверяет сценарий «measure uses table reference». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `upstream`. Структура: строк: 5.
 
 ## `test_relationship_edge()`
 

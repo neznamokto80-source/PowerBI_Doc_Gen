@@ -116,7 +116,7 @@ def _summary(self) -> str
 def export_documents(self) -> None
 ```
 
-Функция «export documents»: выгружает. Возвращает `None`. Вызывает: `find_id`, `default_diff_excel_name`, `export_diff_excel`, `log`, `default_diff_name`, `export_diff_html`. Действия: пишет в лог, обновляет текст интерфейса. Структура: ветвлений: 14, циклов: 1, строк: 100.
+Функция «export documents»: выгружает. Возвращает `None`. Вызывает: `find_risks`, `log`, `find_id`, `default_diff_excel_name`, `export_diff_excel`, `default_diff_name`. Действия: пишет в лог, обновляет текст интерфейса. Структура: ветвлений: 16, циклов: 1, строк: 122.
 
 #### `_offer_open()`
 

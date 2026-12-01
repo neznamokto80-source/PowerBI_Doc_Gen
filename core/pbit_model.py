@@ -11,6 +11,7 @@ from typing import Any, Dict, List
 from core.schema import (
     ColumnDoc,
     ExpressionDoc,
+    HierarchyDoc,
     MeasureDoc,
     ModelDoc,
     PartitionDoc,
@@ -162,6 +163,24 @@ def _parse_measures(table: Dict[str, Any], table_name: str) -> List[MeasureDoc]:
     return measures
 
 
+def _parse_hierarchies(table: Dict[str, Any],
+                       table_name: str) -> List[HierarchyDoc]:
+    """Иерархии таблицы и их уровни (порядок уровней сохраняется)."""
+    hierarchies: List[HierarchyDoc] = []
+    for raw in table.get("hierarchies") or []:
+        if not isinstance(raw, dict):
+            continue
+        levels = [str(level.get("name") or "")
+                  for level in raw.get("levels") or []
+                  if isinstance(level, dict) and level.get("name")]
+        hierarchies.append(HierarchyDoc(
+            name=str(raw.get("name") or ""),
+            table=table_name,
+            levels=levels,
+        ))
+    return hierarchies
+
+
 def _parse_relationships(model: Dict[str, Any]) -> List[RelationshipDoc]:
     relationships: List[RelationshipDoc] = []
     for relation in model.get("relationships") or []:
@@ -257,6 +276,7 @@ def parse_model(schema: Dict[str, Any]) -> ModelDoc:
         name = str(raw_table.get("name") or "")
         partitions = _parse_partitions(raw_table)
         calculated = any(item.source_type == "calculated" for item in partitions)
+        model.hierarchies.extend(_parse_hierarchies(raw_table, name))
         model.tables.append(TableDoc(
             name=name,
             description=str(raw_table.get("description") or ""),

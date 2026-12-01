@@ -19,6 +19,7 @@
 **Модули проекта:**
 
 - from [`core.analyzer`](../core/analyzer.md) import AnalysisError, analyze, detect_file_kind
+- from [`core.schema`](../core/schema.md) import stable_id
 
 ## `test_detect_kind()`
 
@@ -30,15 +31,25 @@ def test_detect_kind(sample_pbit)
 
 Тест-функция: проверяет сценарий «detect kind». Принимает: `sample_pbit`. Ничего не возвращает. Вызывает: `detect_file_kind`. Структура: строк: 2.
 
-## `test_ids_are_assigned()`
+## `test_ids_are_stable_and_independent_of_order()`
 
 *Сигнатура:*
 
 ```python
-def test_ids_are_assigned(sample_result)
+def test_ids_are_stable_and_independent_of_order(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «ids are assigned». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `table`, `measure`. Структура: строк: 8.
+ID — хеш от имени, а не номер объекта в модели.
+
+## `test_ids_do_not_change_when_object_is_inserted()`
+
+*Сигнатура:*
+
+```python
+def test_ids_do_not_change_when_object_is_inserted(sample_result)
+```
+
+Вставка таблицы не сдвигает ID остальных объектов.
 
 ## `test_counters()`
 
@@ -58,7 +69,7 @@ def test_counters(sample_result)
 def test_visual_fields_resolved(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «visual fields resolved». Принимает: `sample_result`. Ничего не возвращает. Структура: строк: 6.
+Тест-функция: проверяет сценарий «visual fields resolved». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `stable_id`. Структура: строк: 6.
 
 ## `test_statistics_rows()`
 

@@ -23,7 +23,7 @@
 
 **Модули проекта:**
 
-- from [`core.schema`](schema.md) import ColumnDoc, ExpressionDoc, MeasureDoc, ModelDoc, PartitionDoc, RelationshipDoc, RoleDoc, TableDoc, TablePermissionDoc, as_multiline
+- from [`core.schema`](schema.md) import ColumnDoc, ExpressionDoc, HierarchyDoc, MeasureDoc, ModelDoc, PartitionDoc, RelationshipDoc, RoleDoc, TableDoc, TablePermissionDoc, as_multiline
 
 ## Константы
 
@@ -103,6 +103,16 @@ def _parse_measures(table: Dict[str, Any], table_name: str) -> List[MeasureDoc]
 ```
 
 Вспомогательная функция «parse measures»: разбирает. Что делает: создаёт `MeasureDoc`. Принимает: `table`, `table_name`. Возвращает `List[MeasureDoc]`. Вызывает: `_clean_name`, `as_multiline`, `_format_from_measure`, `_truthy`. Вызывается из: `parse_model`. Структура: ветвлений: 1, циклов: 1, строк: 16.
+
+## `_parse_hierarchies()`
+
+*Сигнатура:*
+
+```python
+def _parse_hierarchies(table: Dict[str, Any], table_name: str) -> List[HierarchyDoc]
+```
+
+Иерархии таблицы и их уровни (порядок уровней сохраняется).
 
 ## `_parse_relationships()`
 

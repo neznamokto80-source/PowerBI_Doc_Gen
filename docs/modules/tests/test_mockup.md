@@ -35,7 +35,7 @@ def test_grid_starts_with_zone(sample_result)
 def test_grid_marks_filters(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «grid marks filters». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_grid`. Структура: строк: 4.
+Тест-функция: проверяет сценарий «grid marks filters». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_grid`. Структура: строк: 5.
 
 ## `test_grid_links_visual_and_field()`
 
@@ -57,6 +57,16 @@ def test_boxes_are_percentages(sample_result)
 
 Тест-функция: проверяет сценарий «boxes are percentages». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `page_boxes`. Структура: строк: 9.
 
+## `test_group_is_expanded_into_children()`
+
+*Сигнатура:*
+
+```python
+def test_group_is_expanded_into_children()
+```
+
+Группа не рисуется; дети стоят по абсолютным координатам группы.
+
 ## `test_families()`
 
 *Сигнатура:*
@@ -75,7 +85,7 @@ def test_families()
 def test_positional_html_and_excel(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «positional html and excel». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `render_html`, `render_excel_blocks`. Структура: строк: 10.
+Тест-функция: проверяет сценарий «positional html and excel». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `render_html`, `render_excel_blocks`. Структура: строк: 11.
 
 ## Кто использует
 

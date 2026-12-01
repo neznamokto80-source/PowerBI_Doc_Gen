@@ -28,7 +28,7 @@
 - from [`core.diff`](../core/diff.md) import ADDED, CHANGED, REMOVED, build_diff_html, compare, default_diff_excel_name, default_diff_name, export_diff_html
 - from [`core.document`](../core/document.md) import cell_text
 - from [`core.export_excel`](../core/export_excel.md) import export_diff_excel
-- from [`core.schema`](../core/schema.md) import ColumnDoc
+- from [`core.schema`](../core/schema.md) import ColumnDoc, stable_id
 
 ## `block_rows()`
 
@@ -68,7 +68,7 @@ def test_measure_and_description_changes(sample_result)
 def test_added_and_removed_objects(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «added and removed objects». Что делает: создаёт `ColumnDoc`. Принимает: `sample_result`. Ничего не возвращает. Вызывает: `table`, `compare`, `block_rows`, `cell_text`. Структура: строк: 16.
+Тест-функция: проверяет сценарий «added and removed objects». Что делает: создаёт `ColumnDoc`. Принимает: `sample_result`. Ничего не возвращает. Вызывает: `table`, `stable_id`, `compare`, `block_rows`, `cell_text`. Структура: строк: 18.
 
 ## `test_new_page_is_reported()`
 
@@ -98,7 +98,7 @@ def test_untitled_visuals_are_matched_without_loss(tmp_path)
 def test_diff_html_export(sample_result, tmp_path)
 ```
 
-Тест-функция: проверяет сценарий «diff html export». Что делает: создаёт `Path`. Принимает: `sample_result`, `tmp_path`. Ничего не возвращает. Вызывает: `measure`, `compare`, `build_diff_html`, `export_diff_html`, `default_diff_name`. Структура: строк: 24.
+Тест-функция: проверяет сценарий «diff html export». Что делает: создаёт `Path`. Принимает: `sample_result`, `tmp_path`. Ничего не возвращает. Вызывает: `measure`, `compare`, `build_diff_html`, `export_diff_html`, `default_diff_name`. Структура: строк: 27.
 
 ## `test_diff_excel_contains_changes_and_new_document()`
 

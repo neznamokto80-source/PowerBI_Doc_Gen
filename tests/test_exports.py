@@ -2,6 +2,12 @@ from openpyxl import load_workbook
 
 from core.export_excel import default_excel_name, export_excel
 from core.export_html import build_html, export_html
+from core.schema import stable_id
+
+T_SALES = stable_id("table", "Продажи")
+COL_SUM = stable_id("column", "Продажи", "Сумма")
+COL_MARGIN = stable_id("column", "Продажи", "Маржа")
+M_TOTAL = stable_id("measure", "Итог")
 
 
 def block_row(section, anchor):
@@ -57,11 +63,12 @@ def test_column_formula_has_links(sample_result):
     from core.document import RichText, build_document
 
     sections = {section.name: section for section in build_document(sample_result)}
-    row = block_row(sections["Столбцы"], "row-A103")
+    row = block_row(sections["Столбцы"], f"row-{COL_MARGIN}")
     formula = row[6]
     assert isinstance(formula, RichText)
     links = [part for part in formula.parts if hasattr(part, "href")]
-    assert [(part.text, part.href) for part in links] == [("[Сумма]", "#row-A102")]
+    assert [(part.text, part.href) for part in links] == [
+        ("[Сумма]", f"#row-{COL_SUM}")]
 
 
 def test_service_columns_removed(sample_result):
@@ -79,7 +86,7 @@ def test_service_columns_removed(sample_result):
 def test_html_formula_links_inside_code_block(sample_result):
     """Ссылки формулы остаются внутри блока кода и не разрывают строку."""
     html = build_html(sample_result)
-    assert '<pre class="pbi-code"><a href="#row-A102">[Сумма]</a>' in html
+    assert f'<pre class="pbi-code"><a href="#row-{COL_SUM}">[Сумма]</a>' in html
     assert "</a>—" not in html and "—</a>" not in html
 
 
@@ -93,8 +100,17 @@ def test_excel_mockup_has_grid_and_positional(sample_result, tmp_path):
 
 
 def test_default_names_use_stem(sample_result):
-    assert default_excel_name(sample_result).startswith("pbi_report_sample_")
+    assert default_excel_name(sample_result).startswith("FSD_sample_")
     assert default_excel_name(sample_result).endswith(".xlsx")
+
+
+def test_default_names_use_report_title(sample_result):
+    from core.export_html import default_html_name
+
+    assert default_html_name(sample_result, "Profysoft_dds").startswith(
+        "FSD_Profysoft_dds_")
+    assert default_excel_name(sample_result, "Профи софт").startswith(
+        "FSD_Профи_софт_")
 
 
 def test_html_fragment_structure(sample_result):
@@ -102,11 +118,11 @@ def test_html_fragment_structure(sample_result):
     assert content.startswith("<style>")
     assert '<div class="pbi-wrap"' in content
     assert "<html" not in content and "<body" not in content
-    assert "<h3>Структура</h3>" in content
-    assert "<h3>Расположение</h3>" in content
+    assert "<h3>Структура · визуальных элементов: 2</h3>" in content
+    assert "<h3>Расположение · визуальных элементов: 2</h3>" in content
     assert "mockup-canvas" in content
-    assert 'id="row-s1"' in content
-    assert 'href="#row-s1"' in content
+    assert f'id="row-{T_SALES}"' in content
+    assert f'href="#row-{T_SALES}"' in content
     assert "Продажи по датам" in content
 
 
@@ -116,11 +132,12 @@ def test_html_mockup_last_and_links(sample_result):
 
     html = build_html(sample_result)
     assert html.index("<h2>Справочник таблиц") < html.index("<h2>Макет листа: Основная")
-    assert html.index("<h3>Расположение</h3>") < html.index("<h3>Структура</h3>")
+    assert (html.index("<h3>Расположение ·")
+            < html.index("<h3>Структура ·"))
     assert "Макет: структура" not in html and "Макет: расположение" not in html
     # Расположение ведёт в строку структуры, поле структуры — к столбцу или мере.
     assert 'href="#grid-' in html and 'id="grid-' in html
-    assert 'href="#row-A' in html
+    assert 'href="#row-C-' in html or 'href="#row-M-' in html
 
 
 def test_visuals_section_has_no_placement(sample_result):
@@ -130,10 +147,18 @@ def test_visuals_section_has_no_placement(sample_result):
     assert "Расположение" not in sections["Визуальные элементы"].headers
 
 
+def test_deferred_section_has_subitems(sample_result):
+    """«Дополнительно» в содержании раскрывается подпунктами разделов."""
+    html = build_html(sample_result)
+    assert 'id="sec-dopolnitelno-statistika"' in html
+    aside = html.split("<aside", 1)[1]
+    assert 'href="#sec-dopolnitelno-statistika"' in aside
+
+
 def test_html_grid_only(sample_result):
     content = build_html(sample_result, mockup="grid")
-    assert "<h3>Структура</h3>" in content
-    assert "<h3>Расположение</h3>" not in content
+    assert "<h3>Структура ·" in content
+    assert "<h3>Расположение ·" not in content
 
 
 def test_html_without_mockup(sample_result):
@@ -150,7 +175,7 @@ def test_html_file_written(sample_result, tmp_path):
 
 def test_html_focus_hides_lineage(sample_result):
     """Служебные разделы lineage в HTML не выводятся."""
-    content = build_html(sample_result, focus="M1")
+    content = build_html(sample_result, focus="Итог")
     assert "Lineage_Upstream" not in content
     assert "Lineage_Downstream" not in content
     assert "Итог" in content
@@ -163,7 +188,7 @@ def test_catalog_table_name_links_to_columns(sample_result):
     sections = {section.name: section for section in build_document(sample_result)}
     row = sections["Справочник таблиц"].rows[0]
     assert isinstance(row[0], Link)
-    assert row[0].href == "#cols-s1"
+    assert row[0].href == f"#cols-{T_SALES}"
     # Описание живёт в отдельной колонке и в названии не дублируется.
     assert row[1] == "Факты продаж"
 
@@ -194,7 +219,9 @@ def test_table_description_is_muted(sample_result):
     assert ".pbi-muted{color:#6b7280}" in html
     assert ".pbi-group-desc{color:#6b7280;font-weight:400}" in html
     assert "<summary>Лист: Основная</summary>" in html
-    assert "<summary>columnChart (Продажи по датам)</summary>" in html
+    # Название визуала — ссылка на его блок на макете листа.
+    assert ('<summary><a class="pbi-block-link" href="#mockup-box-v1">'
+            "columnChart (Продажи по датам)</a></summary>") in html
 
 
 def test_html_visibility_is_yes_no(sample_result):
@@ -243,8 +270,9 @@ def test_unused_objects_are_listed(sample_result):
 
     result = deepcopy(sample_result)
     result.model.table("Продажи").columns.append(
-        ColumnDoc(name="Скидка", table="Продажи", column_id="A999",
-                  table_id="s1"))
+        ColumnDoc(name="Скидка", table="Продажи",
+                  column_id=stable_id("column", "Продажи", "Скидка"),
+                  table_id=T_SALES))
     sections = {section.name: section for section in build_document(result)}
     rows = sections["Неиспользуемые объекты"].rows
     assert any("Скидка" in cell_text(row[0]) for row in rows)

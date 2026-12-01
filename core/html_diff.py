@@ -21,6 +21,7 @@ from core.diff import (ADDED, CHANGED, HEADERS, REMOVED, DiffResult,
                        _summary_section)
 from core.document import Section, build_document, cell_text
 from core.schema import AnalysisResult, section_anchor
+from core.severity import classify
 
 CONTENTS_NAME = "Содержание отчета"
 MOCKUP_PREFIX = "mockup-"
@@ -212,6 +213,9 @@ def _compare_section(name: str, old_tables: List[Dict[str, Any]],
         title=f"{name} · +{len(added)} / ~{len(changed)} / −{len(removed)}")
     for row in added + removed + changed:
         block.add(row)
+    for row in block.rows:
+        field_name = str(row[2]) if len(row) > 2 else ""
+        row.append(classify(str(row[1]), name, field_name, False, False))
     return section
 
 

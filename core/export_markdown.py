@@ -76,7 +76,6 @@ def build_markdown(result: AnalysisResult,
     lines: List[str] = [f"# {result.title}", ""]
     lines.append(f"- Файл: `{result.file_name}`")
     lines.append(f"- Тип: {result.file_kind}")
-    lines.append(f"- Сформировано: {result.generated_at}")
     counters = result.counters()
     lines.append(
         f"- Состав: таблиц — {counters['tables']}, столбцов — "

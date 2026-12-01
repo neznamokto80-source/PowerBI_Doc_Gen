@@ -103,7 +103,7 @@ def page_changes(diff: Any) -> List[Tuple[PageDoc, List[VisualChange]]]
 def has_changes(diff: Any) -> bool
 ```
 
-Функция «has changes»: проверяет. Принимает: `diff`. Возвращает `bool`. Вызывает: `page_changes`. Структура: строк: 2.
+Функция «has changes»: проверяет. Принимает: `diff`. Возвращает `bool`. Вызывает: `page_changes`. Вызывается из: `_on_done`. Структура: строк: 2.
 
 ## `_escape()`
 
@@ -148,4 +148,5 @@ def build_section(diff: Any)
 ## Кто использует
 
 - [`core.export_excel`](export_excel.md)
+- [`gui.views.diff`](../gui/views/diff.md)
 - [`tests.test_advanced_diff`](../tests/test_advanced_diff.md)

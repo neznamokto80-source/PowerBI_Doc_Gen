@@ -6,10 +6,11 @@
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 FILE_KIND_PBIT = "PBIT"
 FILE_KIND_PBIX = "PBIX"
@@ -230,6 +231,15 @@ class StorageStatDoc:
 
 
 @dataclass
+class HierarchyDoc:
+    """Иерархия таблицы: уровни в порядке отображения."""
+
+    name: str
+    table: str = ""
+    levels: List[str] = field(default_factory=list)
+
+
+@dataclass
 class ModelDoc:
     """Слой модели данных."""
 
@@ -240,6 +250,7 @@ class ModelDoc:
     relationships: List[RelationshipDoc] = field(default_factory=list)
     expressions: List[ExpressionDoc] = field(default_factory=list)
     roles: List[RoleDoc] = field(default_factory=list)
+    hierarchies: List[HierarchyDoc] = field(default_factory=list)
     storage: List[StorageStatDoc] = field(default_factory=list)
 
     # ------------------------------------------------------------------ #
@@ -301,12 +312,25 @@ class VisualFieldDoc:
 
 @dataclass
 class VisualFilterDoc:
-    """Фильтр визуала."""
+    """Действующий фильтр отчёта, листа или визуала.
+
+    ``scope`` — где задан фильтр (``Отчёт``, ``Лист``, ``Визуал``), чтобы
+    правило не приписывалось чужому элементу. Фильтры «все значения»
+    (срез без выбора) сюда не попадают: они ничего не ограничивают.
+    """
 
     entity: str = ""
     property_name: str = ""
     expression: str = ""
     raw: str = ""
+    scope: str = ""
+    condition: str = ""
+    values: List[str] = field(default_factory=list)
+
+    @property
+    def field_ref(self) -> str:
+        return ".".join(part for part in (self.entity, self.property_name)
+                        if part)
 
 
 @dataclass
@@ -322,6 +346,14 @@ class VisualDoc:
     height: float = 0.0
     z: int = 0
     page: str = ""
+    # Контейнер-группа (``singleVisualGroup``) — рамка для вложенных визуалов.
+    is_group: bool = False
+    group_name: str = ""
+    # Группа-владелец: координаты вложенных визуалов локальны внутри неё.
+    parent_group_id: str = ""
+    hidden: bool = False
+    sort_by: str = ""
+    sort_desc: bool = False
     fields: List[VisualFieldDoc] = field(default_factory=list)
     filters: List[VisualFilterDoc] = field(default_factory=list)
 
@@ -353,7 +385,40 @@ class PageDoc:
     width: float = 0.0
     height: float = 0.0
     hidden: bool = False
+    display_option: str = ""
     visuals: List[VisualDoc] = field(default_factory=list)
+    # Фильтры уровня листа (``section.filters``).
+    filters: List[VisualFilterDoc] = field(default_factory=list)
+
+    def visual_by_id(self, visual_id: str) -> Optional["VisualDoc"]:
+        for visual in self.visuals:
+            if visual.visual_id == visual_id:
+                return visual
+        return None
+
+    def children_of(self, visual_id: str) -> List["VisualDoc"]:
+        return [visual for visual in self.visuals
+                if visual.parent_group_id == visual_id]
+
+    def absolute_geometry(self, visual: "VisualDoc") -> Tuple[float, float]:
+        """Координаты элемента на листе с учётом вложенности в группы.
+
+        В Layout дочерние контейнеры хранят координаты относительно группы,
+        поэтому без суммирования карточки «Доход» вставали в левый верхний
+        угол листа.
+        """
+        x, y = visual.x, visual.y
+        seen = {visual.visual_id}
+        parent = visual.parent_group_id
+        while parent and parent not in seen:
+            seen.add(parent)
+            group = self.visual_by_id(parent)
+            if group is None:
+                break
+            x += group.x
+            y += group.y
+            parent = group.parent_group_id
+        return x, y
 
     @property
     def name(self) -> str:
@@ -388,6 +453,10 @@ class ReportDoc:
 
     pages: List[PageDoc] = field(default_factory=list)
     conditional_formats: List[ConditionalFormatDoc] = field(default_factory=list)
+    # Фильтры уровня отчёта (``Layout.filters``).
+    filters: List[VisualFilterDoc] = field(default_factory=list)
+    # Сохранённые DAX-запросы из пакета: пары (имя файла, текст).
+    dax_queries: List[Tuple[str, str]] = field(default_factory=list)
     has_report_layer: bool = True
     absent_reason: str = ""
 
@@ -532,7 +601,21 @@ def page_anchor(page: "PageDoc") -> str:
     return f"page-{_anchor_slug(page.page_id or page.name)}"
 
 
-_FIELD_ID = re.compile(r"^[AM]\d+$")
+_FIELD_ID = re.compile(r"^[TCMV]-[0-9a-f]{8}$")
+
+
+def stable_id(kind: str, *parts: Any) -> str:
+    """Стабильный ID объекта: короткий хеш от его типа и пути.
+
+    Позиционные номера (``s1``, ``A101``, ``M1``) сдвигались при вставке
+    объекта, и ссылки между версиями рвались. Хеш от типа и имени/пути
+    не зависит от порядка объектов в модели.
+    """
+    prefix = {"table": "T", "column": "C", "measure": "M", "visual": "V"}
+    payload = "|".join([kind] + [str(part or "").strip().casefold()
+                                for part in parts])
+    digest = hashlib.sha1(payload.encode("utf-8")).hexdigest()[:8]
+    return f"{prefix.get(kind, kind[:1].upper())}-{digest}"
 
 
 def visual_anchor(page: "PageDoc", visual: "VisualDoc", index: int = 1) -> str:
@@ -542,12 +625,24 @@ def visual_anchor(page: "PageDoc", visual: "VisualDoc", index: int = 1) -> str:
     визуала на листе входит в якорь — иначе все визуалы листа совпали бы.
     """
     label = _anchor_slug(visual.visual_id or visual.title or visual.visual_type)
+    if visual.visual_id:
+        return f"{page_anchor(page)}-vis-{label}"
     return f"{page_anchor(page)}-vis-{index}-{label}"
 
 
 def grid_anchor(page: "PageDoc", visual: "VisualDoc", index: int = 1) -> str:
     """Якорь визуала в структурной сетке листа («Структура»)."""
     return f"grid-{visual_anchor(page, visual, index)}"
+
+
+def mockup_box_id(visual: "VisualDoc") -> str:
+    """ID блока визуала на позиционном макете листа."""
+    return f"mockup-box-{_anchor_slug(visual.visual_id or visual.title)}"
+
+
+def mockup_page_anchor(page: "PageDoc") -> str:
+    """Якорь раздела «Макет листа: …» в HTML."""
+    return f"mockup-{translit(page.name)}"
 
 
 def field_anchor(field_id: Any) -> str:

@@ -175,6 +175,8 @@ def _visual(visual: VisualDoc) -> Dict[str, Any]:
         "height": visual.height,
         "z": visual.z,
         "page": visual.page,
+        "is_group": visual.is_group,
+        "group_name": visual.group_name,
         "fields": [_visual_field(item) for item in visual.fields],
         "filters": [_visual_filter(item) for item in visual.filters],
     }
@@ -190,6 +192,7 @@ def _page(page: PageDoc) -> Dict[str, Any]:
         "height": page.height,
         "hidden": page.hidden,
         "visuals": [_visual(item) for item in page.visuals],
+        "filters": [_visual_filter(item) for item in page.filters],
     }
 
 
@@ -211,10 +214,10 @@ def to_dict(result: AnalysisResult) -> Dict[str, Any]:
     return {
         "format": FORMAT,
         "version": VERSION,
-        "source_path": result.source_path,
+        # Абсолютного пути и даты в снимке нет: иначе каждый прогон
+        # даёт ложные изменения в git diff.
         "file_name": result.file_name,
         "file_kind": result.file_kind,
-        "generated_at": result.generated_at,
         "model": {
             "name": model.name,
             "compatibility_level": model.compatibility_level,
@@ -401,6 +404,8 @@ def _read_visual(data: Dict[str, Any]) -> VisualDoc:
         height=_number(data.get("height")),
         z=int(_number(data.get("z"))),
         page=_text(data.get("page")),
+        is_group=bool(data.get("is_group")),
+        group_name=_text(data.get("group_name")),
         fields=[_read_visual_field(_as_dict(item))
                 for item in _as_list(data.get("fields"))],
         filters=[_read_visual_filter(_as_dict(item))
@@ -419,6 +424,8 @@ def _read_page(data: Dict[str, Any]) -> PageDoc:
         hidden=bool(data.get("hidden")),
         visuals=[_read_visual(_as_dict(item))
                  for item in _as_list(data.get("visuals"))],
+        filters=[_read_visual_filter(_as_dict(item))
+                 for item in _as_list(data.get("filters"))],
     )
 
 
@@ -475,9 +482,9 @@ def from_dict(data: Dict[str, Any]) -> AnalysisResult:
     )
 
     result = AnalysisResult(
-        source_path=_text(data.get("source_path")),
+        source_path=(_text(data.get("source_path"))
+                     or _text(data.get("file_name"))),
         file_kind=_text(data.get("file_kind")) or "PBIT",
-        generated_at=_text(data.get("generated_at")),
         model=model,
         report=report,
         warnings=[_text(item) for item in _as_list(data.get("warnings"))],

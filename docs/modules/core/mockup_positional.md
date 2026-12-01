@@ -14,6 +14,10 @@
 размер блока считаются в процентах от размеров листа, поэтому макет
 масштабируется под любую ширину страницы.
 
+Контейнер-группа на макете не рисуется: вместо неё выводятся все вложенные
+визуалы по слоям. Координаты детей в Layout локальны внутри группы, поэтому
+перед расчётом процентов они суммируются по цепочке родителей.
+
 ## Что использует
 
 **Стандартная библиотека:**
@@ -24,7 +28,7 @@
 
 **Модули проекта:**
 
-- from [`core.schema`](schema.md) import PageDoc, grid_anchor
+- from [`core.schema`](schema.md) import PageDoc, VisualDoc, grid_anchor, mockup_box_id
 
 ## Константы
 
@@ -55,7 +59,40 @@ def visual_family(visual_type: str) -> str
 def family_label(family: str) -> str
 ```
 
-Функция «family label». Принимает: `family`. Возвращает `str`. Вызывается из: `page_boxes`, `test_families`. Структура: строк: 2.
+Функция «family label». Принимает: `family`. Возвращает `str`. Вызывается из: `test_families`. Структура: строк: 2.
+
+## `visual_label()`
+
+*Сигнатура:*
+
+```python
+def visual_label(visual: VisualDoc) -> str
+```
+
+Подпись блока: тип и заголовок (для группы — её название).
+
+## `visible_visuals()`
+
+*Сигнатура:*
+
+```python
+def visible_visuals(page: PageDoc) -> List[VisualDoc]
+```
+
+Элементы, которые рисуются на макете.
+
+Группа с детьми на макет не попадает — вместо неё рисуется каждый
+вложенный элемент. Группа без детей остаётся рамкой.
+
+## `page_visual_count()`
+
+*Сигнатура:*
+
+```python
+def page_visual_count(page: PageDoc) -> int
+```
+
+Количество визуальных элементов на макете листа.
 
 ## Класс `Box`
 
@@ -105,6 +142,9 @@ def page_boxes(page: PageDoc) -> List[Box]
 
 Блоки листа в процентах: позиция, размер, подписи.
 
+Порядок блоков — по слою (``z``): сначала фоновые фигуры, затем
+карточки и тексты поверх них; так же они рисуются в HTML и Excel.
+
 ## `render_html()`
 
 *Сигнатура:*
@@ -133,12 +173,13 @@ def _escape(text: str) -> str
 def render_excel_blocks(page: PageDoc) -> List[tuple]
 ```
 
-Блоки для Excel: (строка, колонка, строк_объединения, колонок, подпись).
+Блоки для Excel: (строка, колонка, строк, колонок, подпись, цвет, ID).
 
 ## Кто использует
 
 - [`core.diff_map`](diff_map.md)
 - [`core.export_excel`](export_excel.md)
 - [`core.export_html`](export_html.md)
+- [`core.mockup_grid`](mockup_grid.md)
 - [`gui.views.docs`](../gui/views/docs.md)
 - [`tests.test_mockup`](../tests/test_mockup.md)

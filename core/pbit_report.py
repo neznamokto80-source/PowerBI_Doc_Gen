@@ -16,6 +16,7 @@ from core.schema import (
     VisualDoc,
     VisualFieldDoc,
     VisualFilterDoc,
+    stable_id,
 )
 
 # Порядок символов сравнения в AST фильтров Power BI (приближение: точный
@@ -197,6 +198,16 @@ def _query_metadata(single: Dict[str, Any], query: Any = None) -> Dict[str, str]
     if isinstance(metadata, dict) and isinstance(metadata.get("Select"), list):
         items = [item for item in metadata["Select"] if isinstance(item, dict)]
     if not items:
+        # В части файлов рядом с проекциями лежит ``prototypeQuery`` без
+        # обёртки ``Commands``: в нём Name/Property — единственный источник
+        # настоящего имени поля (например, меры с точкой в названии).
+        for holder in (single.get("prototypeQuery"), query):
+            data = _json_obj(holder)
+            select = data.get("Select")
+            if isinstance(select, list) and select:
+                items = [item for item in select if isinstance(item, dict)]
+                break
+    if not items:
         items = _semantic_select(query)
     for item in items:
         name = _string(item.get("Name"))
@@ -249,6 +260,93 @@ def _parse_fields(config: Dict[str, Any], query: Any = None) -> List[VisualField
                 field=field,
                 field_id=kind,
             ))
+    return fields
+
+
+def _expr_fields(node: Any, role: str, out: List[VisualFieldDoc],
+                 depth: int = 0) -> None:
+    """Ссылки на меры и столбцы внутри выражения оформления.
+
+    Динамический заголовок, подзаголовок и текст — тоже использование поля:
+    без этих ссылок меры вида «! Update» попадали в «Неиспользуемые».
+    """
+    if depth > 10:
+        return
+    if isinstance(node, dict):
+        for key, kind in (("Measure", "measure"), ("Column", "column")):
+            holder = node.get(key)
+            if not isinstance(holder, dict) or not holder.get("Property"):
+                continue
+            entity = ""
+            expression = holder.get("Expression")
+            if isinstance(expression, dict):
+                source = expression.get("SourceRef")
+                if isinstance(source, dict):
+                    entity = (_string(source.get("Entity"))
+                              or _string(source.get("Source")))
+            if entity.casefold() == "measure":
+                entity = ""
+            name = _string(holder.get("Property"))
+            out.append(VisualFieldDoc(
+                role=role,
+                order=0,
+                query_ref=name,
+                display_name=name,
+                table=entity,
+                field=name,
+                field_id=kind,
+            ))
+        for value in node.values():
+            _expr_fields(value, role, out, depth + 1)
+    elif isinstance(node, list):
+        for item in node:
+            _expr_fields(item, role, out, depth + 1)
+
+
+def _dynamic_fields(config: Dict[str, Any]) -> List[VisualFieldDoc]:
+    """Поля из динамических заголовков, подзаголовков и текста визуала."""
+    found: List[VisualFieldDoc] = []
+    containers: List[Dict[str, Any]] = []
+    single = config.get("singleVisual")
+    if isinstance(single, dict):
+        containers.append(single)
+    containers.append(config)
+
+    for container in containers:
+        objects = container.get("vcObjects")
+        if isinstance(objects, dict):
+            for role, key in (("Заголовок", "title"),
+                              ("Подзаголовок", "subTitle")):
+                items = objects.get(key)
+                if not isinstance(items, list):
+                    continue
+                for item in items:
+                    properties = item.get("properties") if isinstance(item, dict) else None
+                    if isinstance(properties, dict) and "text" in properties:
+                        _expr_fields(properties["text"], role, found)
+        block = container.get("objects")
+        if not isinstance(block, dict):
+            continue
+        general = block.get("general")
+        if isinstance(general, list):
+            for item in general:
+                properties = item.get("properties") if isinstance(item, dict) else None
+                if isinstance(properties, dict) and "paragraphs" in properties:
+                    _expr_fields(properties["paragraphs"], "Текст", found)
+    return found
+
+
+def _merge_fields(fields: List[VisualFieldDoc],
+                  extra: Iterable[VisualFieldDoc]) -> List[VisualFieldDoc]:
+    """Добавить динамические поля, не повторяя уже выведенные строки."""
+    seen = {(item.role.casefold(), item.table.casefold(), item.field.casefold())
+            for item in fields}
+    for item in extra:
+        key = (item.role.casefold(), item.table.casefold(), item.field.casefold())
+        if key in seen:
+            continue
+        seen.add(key)
+        fields.append(item)
     return fields
 
 
@@ -318,23 +416,82 @@ def _summarize_filter(data: Any, entity: str, prop: str) -> str:
     return prop
 
 
-def _parse_filters(raw: Any) -> List[VisualFilterDoc]:
+def _filter_items(raw: Any) -> List[Dict[str, Any]]:
+    """Элементы списка фильтров: ``filters`` хранится JSON-строкой."""
     data = _json_any(raw)
-    if data is None:
-        return []
-    refs: List[Tuple[str, str]] = []
-    _find_column_refs(data, refs)
-    seen: List[VisualFilterDoc] = []
-    for entity, prop in refs:
-        if any(item.property_name == prop and item.entity == entity for item in seen):
+    if isinstance(data, dict):
+        return [data]
+    if isinstance(data, list):
+        return [item for item in data if isinstance(item, dict)]
+    return []
+
+
+def _filter_where(item: Dict[str, Any]) -> Any:
+    """Условие фильтра (``Where``) или ``None`` для «все значения».
+
+    У среза без выбора в ``filters`` лежит только ссылка на поле
+    (``expression``/``type``), без ``filter.Where``: такой срез ничего не
+    ограничивает и фильтром не считается.
+    """
+    payload = item.get("filter")
+    if isinstance(payload, str):
+        payload = _json_obj(payload)
+    if not isinstance(payload, dict) or not payload:
+        return None
+    where = payload.get("Where")
+    if where is None:
+        where = payload.get("where")
+    if where is not None and not _has_key(where, "Condition") and not _has_key(where, "Expression"):
+        # Пустой Where/шаблон без условий ничего не ограничивает.
+        return None
+    return where if where is not None else payload.get("Condition")
+
+
+def _parse_filters(raw: Any, scope: str = "") -> List[VisualFilterDoc]:
+    """Действующие фильтры с областью видимости.
+
+    Фильтр без условия (срез в состоянии «все значения») пропускается:
+    иначе в документе появлялись строки вида «Фильтр · Date · 4000»,
+    где 4000 — слой визуала, а не значение фильтра.
+    """
+    found: List[VisualFilterDoc] = []
+    for item in _filter_items(raw):
+        where = _filter_where(item)
+        if where is None:
             continue
-        seen.append(VisualFilterDoc(
-            entity=entity,
-            property_name=prop,
-            expression=_summarize_filter(data, entity, prop),
-            raw=_string(raw),
-        ))
-    return seen
+        refs: List[Tuple[str, str]] = []
+        _find_column_refs(item.get("expression"), refs)
+        expression = _json_obj(item.get("expression"))
+        _find_column_refs(expression, refs)
+        if not refs:
+            # Некоторые версии Layout не дублируют ссылку в ``expression``:
+            # поле есть только в AST условия.
+            _find_column_refs(where, refs)
+        if not refs:
+            continue
+        condition = _ast_text(where).strip()
+        if not condition:
+            continue
+        values: List[str] = []
+        _find_literals(where, values)
+        unique: List[str] = []
+        for value in values:
+            if value not in unique:
+                unique.append(value)
+        for entity, prop in refs:
+            if any(found_item.property_name == prop
+                   and found_item.entity == entity for found_item in found):
+                continue
+            found.append(VisualFilterDoc(
+                entity=entity,
+                property_name=prop,
+                expression=_summarize_filter(where, entity, prop),
+                raw=_string(raw),
+                scope=scope,
+                condition=condition,
+                values=unique,
+            ))
+    return found
 
 
 def _collect_conditionals(node: Any, path: Tuple[str, ...],
@@ -478,9 +635,45 @@ def _page_hidden(config: Dict[str, Any]) -> bool:
     return visibility.lower() in {"hiddeninviewmode", "hidden"}
 
 
+def _truthy(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    return _string(value).strip().lower() in {"true", "1", "yes"}
+
+
+def _parse_sort(config: Dict[str, Any],
+                single: Any) -> Tuple[str, bool]:
+    """Сортировка визуала: ``sortDefinition.sort[0]`` → (поле, по убыванию)."""
+    definition = config.get("sortDefinition")
+    if definition is None and isinstance(single, dict):
+        definition = single.get("sortDefinition")
+    if isinstance(definition, str):
+        definition = _json_obj(definition)
+    if not isinstance(definition, dict):
+        return "", False
+    items = definition.get("sort")
+    if not isinstance(items, list) or not items:
+        return "", False
+    first = items[0]
+    if not isinstance(first, dict):
+        return "", False
+    field = first.get("field") if isinstance(first.get("field"), dict) else first
+    name = ""
+    for kind in ("Column", "Measure"):
+        holder = field.get(kind) if isinstance(field, dict) else None
+        if isinstance(holder, dict) and holder.get("Property"):
+            name = _string(holder.get("Property"))
+            break
+    direction = _string(first.get("dir") or first.get("direction")).lower()
+    return name, direction in {"descending", "desc", "2"}
+
+
 def parse_report(layout: Dict[str, Any]) -> ReportDoc:
     """Разобрать ``Report/Layout`` в :class:`ReportDoc`."""
     report = ReportDoc(has_report_layer=True)
+    report.filters = _parse_filters(layout.get("filters"), "Отчёт")
     sections = layout.get("sections")
     if not isinstance(sections, list):
         sections = []
@@ -498,7 +691,13 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
             width=_number(section.get("width")),
             height=_number(section.get("height")),
             hidden=_page_hidden(section_config),
+            display_option=_string(section.get("displayOption")
+                                   or section_config.get("displayOption")),
         )
+        raw_filters = section.get("filters")
+        if raw_filters is None:
+            raw_filters = section_config.get("filters")
+        page.filters = _parse_filters(raw_filters, "Лист")
 
         containers = section.get("visualContainers")
         if not isinstance(containers, list):
@@ -508,29 +707,66 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
                 continue
             config = _json_obj(container.get("config"))
             single = config.get("singleVisual")
+            group = config.get("singleVisualGroup")
+            is_group = isinstance(group, dict)
+            group_name = _string(group.get("displayName")) if is_group else ""
             visual_type = ""
             if isinstance(single, dict):
                 visual_type = _string(single.get("visualType"))
+            if is_group:
+                visual_type = "group"
+            elif not visual_type:
+                visual_type = "unknown"
+            title = group_name if is_group else visual_title(config)
+            x = _number(container.get("x"))
+            y = _number(container.get("y"))
+            # ID контейнера — ``config.name``: на него ссылается
+            # ``parentGroupName`` дочерних визуалов.
+            visual_id = _string(config.get("name")
+                                or container.get("id")
+                                or container.get("name"))
+            if not visual_id:
+                # Хеш от пути объекта не зависит от порядка визуалов.
+                visual_id = stable_id("visual", page.name, group_name,
+                                      visual_type, title, f"{x:g}", f"{y:g}")
+            parent_group_id = _string(config.get("parentGroupName"))
+            fields: List[VisualFieldDoc] = []
+            if not is_group:
+                fields = _merge_fields(
+                    _parse_fields(config, container.get("query")),
+                    _dynamic_fields(config),
+                )
+            sort_by, sort_desc = _parse_sort(config, single)
             visual = VisualDoc(
-                visual_id=_string(container.get("id") or container.get("name")),
-                visual_type=visual_type or "unknown",
-                title=visual_title(config),
-                x=_number(container.get("x")),
-                y=_number(container.get("y")),
+                visual_id=visual_id,
+                visual_type=visual_type,
+                title=title,
+                x=x,
+                y=y,
                 width=_number(container.get("width")),
                 height=_number(container.get("height")),
                 z=int(_number(container.get("z"))),
                 page=page.name,
-                fields=_parse_fields(config, container.get("query")),
-                filters=_parse_filters(container.get("filters")),
+                is_group=is_group,
+                group_name=group_name,
+                parent_group_id=parent_group_id,
+                hidden=(_truthy(config.get("isHidden"))
+                        or (isinstance(single, dict)
+                            and _truthy(single.get("isHidden")))),
+                sort_by=sort_by,
+                sort_desc=sort_desc,
+                fields=fields,
+                filters=_parse_filters(container.get("filters"), "Визуал"),
             )
             page.visuals.append(visual)
             report.conditional_formats.extend(
                 _parse_conditional_formats(page, visual, config)
             )
 
-        page.visuals.sort(key=lambda item: (round(item.y, 2), round(item.x, 2),
-                                           item.visual_id))
+        # Порядок слоёв задаёт сам отчёт: сначала нижние элементы (shape, фон),
+        # затем карточки и тексты поверх них.
+        page.visuals.sort(key=lambda item: (item.z, round(item.y, 2),
+                                           round(item.x, 2), item.visual_id))
         pages.append(page)
 
     pages.sort(key=lambda item: (item.ordinal, item.display_name))

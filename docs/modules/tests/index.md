@@ -4,22 +4,23 @@
 
 **Назначение:** Тесты PowerBI DocGen.
 
-## Модули (15)
+## Модули (16)
 
 | Модуль | Назначение | Функций | Строк |
 | --- | --- | --- | --- |
 | [`__init__.py`](__init__.md) | Тесты PowerBI DocGen. | 0 | 1 |
 | [`conftest.py`](conftest.md) | Тестовые фикстуры: синтетический ``.pbit`` по документированной схеме. | 7 | 238 |
 | [`test_advanced_diff.py`](test_advanced_diff.md) | Новые возможности сравнения: снапшоты, семантика, переименования, | 9 | 142 |
-| [`test_analyzer.py`](test_analyzer.md) | Модуль без описания. | 10 | 82 |
-| [`test_diff.py`](test_diff.md) | Сравнение версий отчёта: «Что изменилось» и HTML-выгрузка. | 10 | 175 |
-| [`test_exports.py`](test_exports.md) | Модуль без описания. | 29 | 285 |
+| [`test_analyzer.py`](test_analyzer.md) | Модуль без описания. | 11 | 105 |
+| [`test_diff.py`](test_diff.md) | Сравнение версий отчёта: «Что изменилось» и HTML-выгрузка. | 10 | 180 |
+| [`test_exports.py`](test_exports.md) | Модуль без описания. | 31 | 313 |
 | [`test_help_links.py`](test_help_links.md) | Ссылки в «Технической документации»: относительные пути и папки. | 4 | 36 |
 | [`test_html_diff.py`](test_html_diff.md) | Сравнение двух HTML-выгрузок документации (без .pbit). | 6 | 78 |
-| [`test_lineage.py`](test_lineage.md) | Модуль без описания. | 13 | 153 |
+| [`test_lineage.py`](test_lineage.md) | Модуль без описания. | 13 | 166 |
 | [`test_linkcheck.py`](test_linkcheck.md) | Самопроверка ссылок и якорей: дубликаты id и переходы без цели. | 5 | 51 |
-| [`test_mockup.py`](test_mockup.md) | Модуль без описания. | 6 | 61 |
+| [`test_mockup.py`](test_mockup.md) | Модуль без описания. | 7 | 85 |
 | [`test_pbit_model.py`](test_pbit_model.md) | Модуль без описания. | 7 | 68 |
-| [`test_pbit_report.py`](test_pbit_report.md) | Модуль без описания. | 10 | 135 |
+| [`test_pbit_report.py`](test_pbit_report.md) | Модуль без описания. | 11 | 152 |
 | [`test_pbix_reader.py`](test_pbix_reader.md) | Проверки адаптера .pbix: понятные ошибки вместо падений. | 4 | 37 |
+| [`test_release.py`](test_release.md) | Критичность, риски публикации, аудит, карта переименований и CI-гейт. | 13 | 183 |
 | [`test_sample_integration.py`](test_sample_integration.md) | Проверка на реальном шаблоне Power BI. | 6 | 74 |

@@ -26,7 +26,8 @@
 
 **Модули проекта:**
 
-- from [`core.schema`](schema.md) import PageDoc, VisualDoc, field_anchor, grid_anchor, visual_anchor
+- from [`core.mockup_positional`](mockup_positional.md) import page_visual_count
+- from [`core.schema`](schema.md) import PageDoc, VisualDoc, field_anchor, grid_anchor, mockup_box_id, visual_anchor
 
 ## Константы
 
@@ -37,7 +38,7 @@
 | `KIND_HEADER` | `'header'` |
 | `KIND_ROW` | `'row'` |
 | `KIND_NOTE` | `'note'` |
-| `GRID_HEADERS` | `['№', 'Тип / Роль', 'Заголовок / Поле', 'Расположение', 'Роли']` |
+| `GRID_HEADERS` | `['№', 'Тип / Роль', 'Заголовок / Поле', 'Расположение', 'Роли', 'Слой', 'Группа'` |
 
 ## Класс `GridRow`
 
@@ -64,6 +65,26 @@ def _field_link(item) -> str
 ```
 
 Ссылка поля визуала на строку столбца или меры.
+
+## `_placement()`
+
+*Сигнатура:*
+
+```python
+def _placement(page: PageDoc, visual: VisualDoc) -> str
+```
+
+Координаты на листе (у вложенных в группу — абсолютные).
+
+## `_filter_cell()`
+
+*Сигнатура:*
+
+```python
+def _filter_cell(item) -> str
+```
+
+«Поле: условие» — без слоя и прочих свойств визуала.
 
 ## `_field_kind()`
 

@@ -32,7 +32,8 @@
 - from [`core.document`](document.md) import Section, cell_text
 - from [`core.linkcheck`](linkcheck.md) import check_html
 - from [`core.schema`](schema.md) import AnalysisResult, section_anchor
-- from [`core.textdiff`](textdiff.md) import diff_fragments
+- from [`core.severity`](severity.md) import BREAKING, POTENTIAL, SAFE, change_level, levels_for_row, summarize, visual_usage, worst
+- from [`core.textdiff`](textdiff.md) import diff_dax, diff_fragments, diff_m_steps
 
 ## Константы
 
@@ -42,8 +43,9 @@
 | `REMOVED` | `'Удалено'` |
 | `CHANGED` | `'Изменено'` |
 | `RENAMED` | `'Переименовано'` |
-| `HEADERS` | `['Объект', 'Изменение', 'Поле', 'Было', 'Стало']` |
+| `HEADERS` | `['Объект', 'Изменение', 'Поле', 'Было', 'Стало', 'Критичность']` |
 | `SUMMARY_NAME` | `'Сводка изменений'` |
+| `SEVERITY_NAME` | `'Критичность изменений'` |
 
 ## Класс `DiffResult`
 
@@ -84,7 +86,7 @@ def total(self) -> int
 def has_changes(self) -> bool
 ```
 
-Функция «has changes»: проверяет. Возвращает `bool`. Структура: строк: 2.
+Функция «has changes»: проверяет. Возвращает `bool`. Вызывается из: `_on_done`. Структура: строк: 2.
 
 #### `summary_line()`
 
@@ -351,7 +353,7 @@ def _semantic_detail(old_model: Any, new_model: Any) -> Callable[[Any, Any, str]
 *Сигнатура:*
 
 ```python
-def _compare_block(section: Section, title: str, old_items: Dict[Any, Any], new_items: Dict[Any, Any], fields: _Fields, label_of: Callable[[Any], Any], identity: Optional[Callable[[Any], Sequence[str]]]=None, detail: Optional[Callable[[Any, Any, str], List[List[Any]]]]=None, renames: Optional[List[Tuple[Any, Any]]]=None) -> None
+def _compare_block(section: Section, title: str, old_items: Dict[Any, Any], new_items: Dict[Any, Any], fields: _Fields, label_of: Callable[[Any], Any], identity: Optional[Callable[[Any], Sequence[str]]]=None, detail: Optional[Callable[[Any, Any, str], List[List[Any]]]]=None, renames: Optional[List[Tuple[Any, Any]]]=None, classifier: Optional[Callable[[str, str, str, str], str]]=None, rename_map: Optional[Dict[Tuple[str, str, str], bool]]=None) -> None
 ```
 
 Добавить группу строк одного типа объектов, если есть изменения.
@@ -471,10 +473,20 @@ def _aliased(items: Dict[Any, Any], alias: Dict[Any, Any]) -> Dict[Any, Any]
 *Сигнатура:*
 
 ```python
-def compare(old: AnalysisResult, new: AnalysisResult) -> DiffResult
+def compare(old: AnalysisResult, new: AnalysisResult, rename_map: Optional[Dict[Tuple[str, str, str], bool]]=None) -> DiffResult
 ```
 
 Сравнить два результата анализа и вернуть разделы «Что изменилось».
+
+## `_severity_section()`
+
+*Сигнатура:*
+
+```python
+def _severity_section(diff: DiffResult) -> Optional[Section]
+```
+
+Раздел «Критичность изменений»: только ломающее и потенциальное.
 
 ## `_summary_section()`
 
@@ -491,10 +503,10 @@ def _summary_section(diff: DiffResult) -> Section
 *Сигнатура:*
 
 ```python
-def _nav_list(entries: Sequence[Tuple[str, str, str]]) -> str
+def _nav_list(entries: Sequence[Tuple]) -> str
 ```
 
-Вспомогательная функция «nav list». Принимает: `entries`. Возвращает `str`. Вызывает: `_escape`. Вызывается из: `build_diff_html`. Структура: строк: 6.
+Плоский список содержания; у «Дополнительно» — вложенные подпункты.
 
 ## `build_diff_html()`
 
@@ -523,25 +535,35 @@ def export_diff_html(diff: DiffResult, path: str, title: str='', mockup: str='bo
 Если передан ``problems``, в него попадут найденные при самопроверке
 дефекты ссылок — так же, как у документации.
 
+## `_report_stem()`
+
+*Сигнатура:*
+
+```python
+def _report_stem(diff: DiffResult) -> str
+```
+
+Название отчёта для имени файла: версия «стало», иначе «было».
+
 ## `default_diff_name()`
 
 *Сигнатура:*
 
 ```python
-def default_diff_name(diff: DiffResult) -> str
+def default_diff_name(diff: DiffResult, title: str='') -> str
 ```
 
-Имя файла по умолчанию: ``diff_<было>_<стало>_<дата>.html``.
+Имя файла по умолчанию: ``FSD_<отчёт>_<дата>.html``.
 
 ## `default_diff_excel_name()`
 
 *Сигнатура:*
 
 ```python
-def default_diff_excel_name(diff: DiffResult) -> str
+def default_diff_excel_name(diff: DiffResult, title: str='') -> str
 ```
 
-Имя книги сравнения: ``diff_<было>_<стало>_<дата>.xlsx``.
+Имя книги сравнения: ``FSD_<отчёт>_<дата>.xlsx``.
 
 ## Вложенные функции
 
@@ -555,13 +577,27 @@ def default_diff_excel_name(diff: DiffResult) -> str
 def detail(old_item: Any, new_item: Any, label: str) -> List[List[Any]]
 ```
 
-Функция «detail». Принимает: `old_item`, `new_item`, `label`. Возвращает `List[List[Any]]`. Вызывает: `_norm`, `diff_fragments`, `_row_for`, `_dependencies`. Вызывается из: `_compare_block`. Структура: ветвлений: 2, циклов: 3, строк: 19.
+Функция «detail». Принимает: `old_item`, `new_item`, `label`. Возвращает `List[List[Any]]`. Вызывает: `_norm`, `diff_fragments`, `_row_for`, `diff_dax`, `diff_m_steps`, `_dependencies`. Вызывается из: `_compare_block`. Структура: ветвлений: 3, циклов: 5, строк: 28.
+
+*Вложена в:* `compare`
+
+### `classifier()`
+
+*Сигнатура:*
+
+```python
+def classifier(change: str, section_name: str, field_name: str, label: str) -> str
+```
+
+Функция «classifier». Принимает: `change`, `section_name`, `field_name`, `label`. Возвращает `str`. Вызывает: `change_level`. Вызывается из: `_compare_block`. Структура: строк: 4.
 
 ## Кто использует
 
+- [`core.ci_check`](ci_check.md)
 - [`core.diff_map`](diff_map.md)
 - [`core.html_diff`](html_diff.md)
 - [`core.impact`](impact.md)
+- [`gui.views.diff`](../gui/views/diff.md)
 - [`gui.views.export`](../gui/views/export.md)
 - [`gui.worker`](../gui/worker.md)
 - [`tests.test_advanced_diff`](../tests/test_advanced_diff.md)

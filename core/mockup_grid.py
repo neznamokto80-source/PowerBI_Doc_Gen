@@ -11,8 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List, Sequence
 
+from core.mockup_positional import page_visual_count
 from core.schema import (PageDoc, VisualDoc, field_anchor, grid_anchor,
-                         visual_anchor)
+                         mockup_box_id, visual_anchor)
 
 KIND_ZONE = "zone"
 KIND_SECTION = "section"
@@ -20,7 +21,8 @@ KIND_HEADER = "header"
 KIND_ROW = "row"
 KIND_NOTE = "note"
 
-GRID_HEADERS = ["№", "Тип / Роль", "Заголовок / Поле", "Расположение", "Роли"]
+GRID_HEADERS = ["№", "Тип / Роль", "Заголовок / Поле", "Расположение",
+                 "Роли", "Слой", "Группа"]
 
 
 @dataclass
@@ -44,12 +46,27 @@ def _field_link(item) -> str:
     return field_anchor(item.field_id)
 
 
+def _placement(page: PageDoc, visual: VisualDoc) -> str:
+    """Координаты на листе (у вложенных в группу — абсолютные)."""
+    x, y = page.absolute_geometry(visual)
+    return f"x:{x:g} y:{y:g} w:{visual.width:g} h:{visual.height:g}"
+
+
+def _filter_cell(item) -> str:
+    """«Поле: условие» — без слоя и прочих свойств визуала."""
+    condition = getattr(item, "condition", "") or item.expression
+    target = getattr(item, "field_ref", "") or ""
+    if target and condition:
+        return f"{target}: {condition}"
+    return condition or target
+
+
 def _field_kind(item) -> str:
     """Вид поля по его ID: мера, столбец или неразрешённое поле."""
     field_id = str(item.field_id or "")
-    if field_id.startswith("M"):
+    if field_id.startswith("M-"):
         return "мера"
-    if field_id.startswith("A"):
+    if field_id.startswith("C-"):
         return "столбец"
     return "поле"
 
@@ -60,25 +77,35 @@ def build_grid(page: PageDoc) -> List[GridRow]:
         GridRow(KIND_ZONE, [
             f"Лист: {page.name}",
             f"Размер: {page.size}",
-            f"Визуалов: {len(page.visuals)}",
+            f"Визуалов: {page_visual_count(page)}",
             f"Видимость: {page.visibility}",
         ]),
         GridRow(KIND_HEADER, list(GRID_HEADERS)),
     ]
 
+    # Фильтры листа — до визуалов: они действуют на все элементы листа.
+    for page_filter in page.filters:
+        rows.append(GridRow(KIND_NOTE, [
+            "", "Фильтр листа", _filter_cell(page_filter), "", "", "", "",
+        ]))
+
     for index, visual in enumerate(page.visuals, start=1):
+        visual_type = ("Группа" if getattr(visual, "is_group", False)
+                       else (visual.visual_type or "—"))
         rows.append(GridRow(
             KIND_SECTION,
             [
                 str(index),
-                visual.visual_type or "—",
+                visual_type,
                 visual.title or "—",
-                visual.placement,
+                _placement(page, visual),
                 _visual_roles(visual),
+                str(visual.z),
+                visual.group_name or "—",
             ],
             links=[f"#{visual_anchor(page, visual, index)}", "",
                    (f"#{visual_anchor(page, visual, index)}"
-                    if (visual.title or "").strip() else ""), "", ""],
+                    if (visual.title or "").strip() else ""), "", "", "", ""],
             visual_id=visual.visual_id,
             anchor=grid_anchor(page, visual, index),
         ))
@@ -92,16 +119,41 @@ def build_grid(page: PageDoc) -> List[GridRow]:
                     f"{label} · {_field_kind(item)}",
                     "",
                     "",
+                    str(visual.z),
+                    visual.group_name or "—",
                 ],
-                links=["", "", _field_link(item), "", ""],
+                links=["", "", _field_link(item), "", "", "", ""],
                 visual_id=visual.visual_id,
             ))
-        if visual.filters:
-            for visual_filter in visual.filters:
-                label = visual_filter.expression or visual_filter.property_name
-                rows.append(GridRow(KIND_NOTE, [
-                    "", "Фильтр", label, "", "",
-                ]))
+        for visual_filter in visual.filters:
+            rows.append(GridRow(KIND_NOTE, [
+                "", "Фильтр визуала", _filter_cell(visual_filter), "", "",
+                str(visual.z), visual.group_name or "—",
+            ]))
+        if visual.is_group:
+            members = page.children_of(visual.visual_id)
+            if not members:
+                rows.append(GridRow(
+                    KIND_NOTE,
+                    ["", "Группа", "Нет вложенных элементов", "", "",
+                     str(visual.z), visual.title or "—"],
+                    visual_id=visual.visual_id,
+                ))
+            for member in members:
+                rows.append(GridRow(
+                    KIND_ROW,
+                    [
+                        "",
+                        "в группе",
+                        member.title or member.visual_type or "—",
+                        _placement(page, member),
+                        _visual_roles(member),
+                        str(member.z),
+                        visual.title or "—",
+                    ],
+                    links=["", "", f"#{mockup_box_id(member)}", "", "", "", ""],
+                    visual_id=member.visual_id,
+                ))
     if not page.visuals:
         rows.append(GridRow(KIND_NOTE, ["", "На листе нет визуальных элементов"]))
     return rows

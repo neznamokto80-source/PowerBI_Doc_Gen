@@ -30,7 +30,7 @@ Excel и в HTML-фрагмент: расхождений между форма�
 **Модули проекта:**
 
 - from [`core.lineage`](lineage.md) import RELATION_LINK, name_key
-- from [`core.schema`](schema.md) import EMPTY, AnalysisResult, data_type_label, field_anchor, page_anchor, section_anchor, text_or_dash, visual_anchor
+- from [`core.schema`](schema.md) import EMPTY, AnalysisResult, data_type_label, field_anchor, mockup_box_id, page_anchor, section_anchor, text_or_dash, visual_anchor
 
 ## Константы
 
@@ -75,7 +75,7 @@ Excel и в HTML-фрагмент: расхождений между форма�
 def count(self) -> int
 ```
 
-Функция «count». Возвращает `int`. Вызывается из: `_add_section_tab`, `decode_text`. Структура: строк: 2.
+Функция «count». Возвращает `int`. Вызывается из: `_add_section_tab`, `focus_text`. Структура: строк: 2.
 
 #### `add()`
 
@@ -92,10 +92,10 @@ def add(self, row: Sequence[Any], anchor: str='') -> None
 *Сигнатура:*
 
 ```python
-def add_block(self, title: str='', anchor: str='', note: str='', subtitle: str='') -> 'Block'
+def add_block(self, title: str='', anchor: str='', note: str='', subtitle: str='', link: str='') -> 'Block'
 ```
 
-Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`, `subtitle`. Возвращает `'Block'`. Вызывается из: `_compare_block`, `_compare_section`, `_contents_section`, `build_contents`, `build_gaps_section`. Структура: строк: 6.
+Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`, `subtitle`, `link`. Возвращает `'Block'`. Вызывается из: `_compare_block`, `_compare_section`, `_contents_section`, `_severity_section`, `build_contents`. Структура: строк: 7.
 
 ## Класс `Section`
 
@@ -123,7 +123,7 @@ def rows(self) -> List[Sequence[Any]]
 def count(self) -> int
 ```
 
-Функция «count». Возвращает `int`. Вызывается из: `_add_section_tab`, `decode_text`. Структура: строк: 2.
+Функция «count». Возвращает `int`. Вызывается из: `_add_section_tab`, `focus_text`. Структура: строк: 2.
 
 #### `add()`
 
@@ -140,10 +140,10 @@ def add(self, row: Sequence[Any], anchor: str='') -> None
 *Сигнатура:*
 
 ```python
-def add_block(self, title: str='', anchor: str='', note: str='', subtitle: str='') -> Block
+def add_block(self, title: str='', anchor: str='', note: str='', subtitle: str='', link: str='') -> Block
 ```
 
-Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`, `subtitle`. Возвращает `Block`. Вызывается из: `_compare_block`, `_compare_section`, `_contents_section`, `build_contents`, `build_gaps_section`. Структура: строк: 6.
+Функция «add block»: добавляет. Что делает: создаёт `Block`. Принимает: `title`, `anchor`, `note`, `subtitle`, `link`. Возвращает `Block`. Вызывается из: `_compare_block`, `_compare_section`, `_contents_section`, `_severity_section`, `build_contents`. Структура: строк: 7.
 
 #### Вложенные функции
 
@@ -263,7 +263,17 @@ def _field_href(item: Any, model: Any) -> str
 def _filter_text(item: Any) -> str
 ```
 
-Вспомогательная функция «filter text». Принимает: `item`. Возвращает `str`. Вызывается из: `build_sections`. Структура: ветвлений: 1, строк: 5.
+Правило фильтра: поле и условие (без области видимости).
+
+## `_filter_href()`
+
+*Сигнатура:*
+
+```python
+def _filter_href(item: Any, model: Any) -> str
+```
+
+Ссылка поля фильтра на строку столбца документации.
 
 ## `_source_label()`
 
@@ -284,6 +294,26 @@ def build_sections(result: AnalysisResult) -> List[Section]
 ```
 
 Полный набор разделов документа.
+
+## `build_risks_section()`
+
+*Сигнатура:*
+
+```python
+def build_risks_section(result: AnalysisResult) -> Section
+```
+
+«Риски публикации»: секреты, токены, пути и PII в выражениях.
+
+## `build_audit_section()`
+
+*Сигнатура:*
+
+```python
+def build_audit_section(result: AnalysisResult) -> Section
+```
+
+«Аудит модели»: рискованные и неполные решения.
 
 ## `build_gaps_section()`
 

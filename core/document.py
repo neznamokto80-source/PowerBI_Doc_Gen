@@ -20,6 +20,7 @@ from core.schema import (
     AnalysisResult,
     data_type_label,
     field_anchor,
+    mockup_box_id,
     page_anchor,
     section_anchor,
     text_or_dash,
@@ -57,6 +58,8 @@ class Block:
     anchor: str = ""
     note: str = ""
     subtitle: str = ""
+    # Переход с заголовка группы — например, на блок макета листа.
+    link: str = ""
     rows: List[Sequence[Any]] = field(default_factory=list)
     anchors: List[str] = field(default_factory=list)
     blocks: List["Block"] = field(default_factory=list)
@@ -70,9 +73,10 @@ class Block:
         self.anchors.append(anchor)
 
     def add_block(self, title: str = "", anchor: str = "",
-                  note: str = "", subtitle: str = "") -> "Block":
+                  note: str = "", subtitle: str = "",
+                  link: str = "") -> "Block":
         block = Block(title=title, anchor=anchor, note=note,
-                      subtitle=subtitle)
+                      subtitle=subtitle, link=link)
         self.blocks.append(block)
         return block
 
@@ -111,9 +115,10 @@ class Section:
         self.blocks[0].add(row, anchor)
 
     def add_block(self, title: str = "", anchor: str = "",
-                  note: str = "", subtitle: str = "") -> Block:
+                  note: str = "", subtitle: str = "",
+                  link: str = "") -> Block:
         block = Block(title=title, anchor=anchor, note=note,
-                      subtitle=subtitle)
+                      subtitle=subtitle, link=link)
         self.blocks.append(block)
         return block
 
@@ -222,6 +227,8 @@ def visual_label(visual: Any) -> str:
     """Подпись визуала: тип, а в скобках — заголовок, если он есть."""
     visual_type = str(visual.visual_type or "").strip() or "Визуал"
     title = str(visual.title or "").strip()
+    if getattr(visual, "is_group", False):
+        return f"Группа ({title})" if title else "Группа"
     return f"{visual_type} ({title})" if title else visual_type
 
 
@@ -278,10 +285,24 @@ def _field_href(item: Any, model: Any) -> str:
 
 
 def _filter_text(item: Any) -> str:
-    target = ".".join(part for part in (item.entity, item.property_name) if part)
-    if target and item.expression:
-        return f"{target} = {item.expression}"
-    return target or item.expression or item.raw or ""
+    """Правило фильтра: поле и условие (без области видимости)."""
+    target = "".join(part for part in (item.entity, item.property_name) if part)
+    condition = getattr(item, "condition", "") or item.expression
+    if target and condition:
+        return f"{target}: {condition}"
+    return target or condition or item.raw or ""
+
+
+def _filter_href(item: Any, model: Any) -> str:
+    """Ссылка поля фильтра на строку столбца документации."""
+    column = None
+    if item.entity:
+        column = model.column(item.entity, item.property_name)
+    if column is None:
+        matches = [column for column in model.all_columns
+                   if column.name == item.property_name]
+        column = matches[0] if len(matches) == 1 else None
+    return f"#row-{column.column_id}" if column is not None else ""
 
 
 def _source_label(result: AnalysisResult, table_name: str) -> str:
@@ -354,6 +375,30 @@ def build_sections(result: AnalysisResult) -> List[Section]:
             ], anchor=f"row-{measure.measure_id}")
     sections.append(measures_section)
 
+    # 3.1 Иерархии: уровни таблиц модели ----------------------------------
+    if model.hierarchies:
+        hierarchy_section = Section("Иерархии",
+                                    ["Иерархия", "Таблица", "Уровни"])
+        for hierarchy in model.hierarchies:
+            table = model.table(hierarchy.table)
+            table_cell: Any = hierarchy.table
+            if table is not None:
+                table_cell = Link(table.name, f"#row-{table.table_id}")
+            hierarchy_section.add([
+                hierarchy.name,
+                table_cell,
+                " → ".join(hierarchy.levels) or EMPTY,
+            ])
+        sections.append(hierarchy_section)
+
+    # 3.2 Сохранённые в отчёте DAX-запросы --------------------------------
+    if result.report.dax_queries:
+        query_section = Section("Сохранённые DAX-запросы",
+                                ["Запрос", "Текст"])
+        for name, text in result.report.dax_queries:
+            query_section.add([name, text])
+        sections.append(query_section)
+
     # 4. Источники --------------------------------------------------------
     source_section = Section("Источники",
                              ["Таблица", "Тип источника", "Как создается"])
@@ -417,7 +462,7 @@ def build_sections(result: AnalysisResult) -> List[Section]:
     pages_section = Section(
         "Листы",
         ["№ листа", "Имя листа", "ID листа", "Видимость",
-         "Количество визуалов", "Размеры"])
+         "Количество визуалов", "Размеры", "Режим отображения"])
     for index, page in enumerate(result.report.pages, start=1):
         pages_section.add([
             index,
@@ -426,12 +471,62 @@ def build_sections(result: AnalysisResult) -> List[Section]:
             page.visibility,
             len(page.visuals),
             page.size,
+            text_or_dash(page.display_option),
         ], anchor=page_anchor(page))
     sections.append(pages_section)
 
-    # 9. Визуальные элементы: лист → визуал → поля ------------------------
+    # Карта «лист + визуал → строка документа»: нужна для ссылок из фильтров.
+    visual_links = {}
+    for page in result.report.pages:
+        for index, visual in enumerate(page.visuals, start=1):
+            visual_links[(page.page_id, visual.visual_id)] = (
+                f"#{visual_anchor(page, visual, index)}")
+
+    # 9. Фильтры: у отчёта, листа и визуала — свои ------------------------
+    filter_section = Section("Фильтры",
+                             ["Область", "Элемент", "Поле", "Условие"])
+    filter_rows = 0
+    for item in result.report.filters:
+        anchor = _filter_href(item, model)
+        filter_section.add([
+            "Отчёт",
+            text_or_dash(result.file_name),
+            Link(item.field_ref, anchor) if anchor else item.field_ref,
+            text_or_dash(item.condition or item.expression),
+        ])
+        filter_rows += 1
+    for page in result.report.pages:
+        for item in page.filters:
+            anchor = _filter_href(item, model)
+            filter_section.add([
+                "Лист",
+                Link(page.name, f"#{page_anchor(page)}"),
+                Link(item.field_ref, anchor) if anchor else item.field_ref,
+                text_or_dash(item.condition or item.expression),
+            ])
+            filter_rows += 1
+        for visual in page.visuals:
+            for item in visual.filters:
+                anchor = _filter_href(item, model)
+                href = visual_links.get((page.page_id, visual.visual_id), "")
+                element: Any = visual_label(visual)
+                if href:
+                    element = Link(element, href)
+                filter_section.add([
+                    "Визуал",
+                    element,
+                    Link(item.field_ref, anchor) if anchor else item.field_ref,
+                    text_or_dash(item.condition or item.expression),
+                ])
+                filter_rows += 1
+    if not filter_rows:
+        filter_section.add(["—", "Действующих фильтров нет", EMPTY, EMPTY])
+    sections.append(filter_section)
+
+    # 10. Визуальные элементы: лист → визуал → поля ------------------------
     visual_section = Section("Визуальные элементы",
-                             ["Роль", "Порядок", "Поле", "Отображаемое имя"])
+                             ["Роль", "Порядок", "Поле", "Отображаемое имя",
+                              "Слой (Z)", "Группа"])
     for page in result.report.pages:
         page_block = visual_section.add_block(
             title=f"Лист: {page.name}",
@@ -441,14 +536,31 @@ def build_sections(result: AnalysisResult) -> List[Section]:
             title = visual_label(visual)
             note = " · ".join(part for part in (
                 visual.visual_type, visual.placement) if part)
+            if visual.z:
+                note += f" · Слой: {visual.z}"
+            if visual.hidden:
+                note += " · Скрыт"
+            if visual.sort_by:
+                note += (f" · Сортировка: {visual.sort_by}"
+                         + (" (по убыванию)" if visual.sort_desc else ""))
             filters = [_filter_text(item) for item in visual.filters]
             filters = [item for item in filters if item]
             if filters:
                 note += " · Фильтры: " + "; ".join(filters)
+            # Группа на макете не рисуется: её заголовок ведёт к первому
+            # вложенному элементу, иначе ссылка осталась бы битой.
+            link_target = mockup_box_id(visual)
+            if visual.is_group:
+                members = page.children_of(visual.visual_id)
+                if members:
+                    link_target = mockup_box_id(members[0])
             block = page_block.add_block(
                 title=title,
                 anchor=visual_anchor(page, visual, visual_index),
-                note=note)
+                note=note,
+                # Заголовок ведёт на блок этого визуала на макете листа.
+                link=f"#{link_target}")
+            group = text_or_dash(visual.group_name)
             for item in visual.fields:
                 href = _field_href(item, model)
                 name = item.field or item.display_name or EMPTY
@@ -457,7 +569,23 @@ def build_sections(result: AnalysisResult) -> List[Section]:
                     item.order if item.order else "",
                     Link(name, href) if href else name,
                     text_or_dash(item.display_name),
+                    visual.z,
+                    group,
                 ])
+            if visual.is_group:
+                members = page.children_of(visual.visual_id)
+                if not members:
+                    block.add(["Группа", "", EMPTY, "Нет вложенных элементов",
+                               visual.z, group])
+                for member in members:
+                    member_href = visual_links.get(
+                        (page.page_id, member.visual_id), "")
+                    label: Any = visual_label(member)
+                    if member_href:
+                        label = Link(label, member_href)
+                    block.add(["Группа", "", label,
+                               text_or_dash(member.visual_type),
+                               member.z, text_or_dash(visual.title)])
     sections.append(visual_section)
 
     # 10. Условное форматирование: группировка по листам ------------------
@@ -528,7 +656,11 @@ def build_sections(result: AnalysisResult) -> List[Section]:
     sections.append(upstream_section)
     sections.append(downstream_section)
 
-    # 13. Статистика ------------------------------------------------------
+    # 13. Риски публикации и аудит модели --------------------------------
+    sections.append(build_risks_section(result))
+    sections.append(build_audit_section(result))
+
+    # 14. Статистика ------------------------------------------------------
     statistics = Section("Статистика", ["Параметр", "Значение"])
     for row in result.statistics_rows():
         statistics.add(row)
@@ -537,6 +669,42 @@ def build_sections(result: AnalysisResult) -> List[Section]:
     sections.append(build_gaps_section(result))
     sections.append(build_unused_section(result))
     return sections
+
+
+def build_risks_section(result: AnalysisResult) -> Section:
+    """«Риски публикации»: секреты, токены, пути и PII в выражениях."""
+    from core.leaks import find_risks
+
+    section = Section("Риски публикации",
+                      ["Уровень", "Что найдено", "Объект", "Фрагмент"])
+    risks = find_risks(result)
+    if not risks:
+        section.add(["—", "Рисков не найдено", EMPTY, EMPTY])
+        return section
+    for risk in risks:
+        label: Any = risk.object
+        if risk.href:
+            label = Link(risk.object, risk.href)
+        section.add([risk.level, risk.rule, label, risk.fragment])
+    return section
+
+
+def build_audit_section(result: AnalysisResult) -> Section:
+    """«Аудит модели»: рискованные и неполные решения."""
+    from core.audit import audit_model
+
+    section = Section("Аудит модели",
+                      ["Уровень", "Область", "Замечание", "Объект"])
+    findings = audit_model(result)
+    if not findings:
+        section.add(["—", "—", "Замечаний нет", EMPTY])
+        return section
+    for finding in findings:
+        label: Any = finding.object or EMPTY
+        if finding.object and finding.href:
+            label = Link(finding.object, finding.href)
+        section.add([finding.level, finding.area, finding.message, label])
+    return section
 
 
 def build_gaps_section(result: AnalysisResult) -> Section:

@@ -11,7 +11,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import Cell
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.chart import BarChart, Reference
+from openpyxl.styles import Alignment, Border, Font, NamedStyle, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -83,6 +84,23 @@ def sheet_title(name: str, used: set) -> str:
     return title
 
 
+def _ensure_styles(workbook: Any) -> None:
+    """Зарегистрировать именованные стили книги.
+
+    Именованные стили одинаково выглядят во всех листах и позволяют менять
+    оформление в одном месте — и в обычной книге, и в сравнении.
+    """
+    if "PBI Header" in workbook.named_styles:
+        return
+    workbook.add_named_style(NamedStyle(
+        name="PBI Header", font=HEADER_FONT, fill=HEADER_FILL,
+        border=BORDER, alignment=CENTER))
+    workbook.add_named_style(NamedStyle(
+        name="PBI Group", font=Font(bold=True, color="0B3D66"),
+        fill=PatternFill("solid", fgColor="E2EFDA"),
+        border=BORDER, alignment=WRAP))
+
+
 def _set_widths(ws: Worksheet, headers: Sequence[str],
                 rows: Sequence[Sequence[Any]]) -> None:
     for column_index, header in enumerate(headers, start=1):
@@ -126,6 +144,9 @@ def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int,
             cell.border = BORDER
         title_cell = ws.cell(row=row_index, column=1, value=block.title)
         title_cell.font = Font(bold=True, color="0B3D66")
+        if block.link:
+            # Название визуала — переход к его блоку на макете листа.
+            pending.append((title_cell, block.link))
         if block.subtitle and width > 1:
             # Описание — отдельной ячейкой и серым, чтобы не путать с названием.
             subtitle_cell = ws.cell(row=row_index, column=2,
@@ -171,12 +192,10 @@ def _write_section(ws: Worksheet, section: Section,
                    problems: Optional[List[str]] = None) -> List[Tuple[Cell, str]]:
     """Записать раздел; вернуть ячейки-ссылки для второго прохода."""
     pending: List[Tuple[Cell, str]] = []
+    _ensure_styles(ws.parent)
     for column_index, header in enumerate(section.headers, start=1):
         cell = ws.cell(row=1, column=column_index, value=str(header))
-        cell.fill = HEADER_FILL
-        cell.font = HEADER_FONT
-        cell.alignment = CENTER
-        cell.border = BORDER
+        cell.style = "PBI Header"
 
     row_index = 2
     for block in section.blocks:
@@ -184,9 +203,10 @@ def _write_section(ws: Worksheet, section: Section,
                                  pending, problems)
 
     ws.freeze_panes = "A2"
-    if section.count and not any(block.title for block in section.blocks):
+    if section.count:
+        # Автофильтр нужен и у разделов с группами (таблицы, меры, листы).
         ws.auto_filter.ref = (f"A1:{get_column_letter(len(section.headers))}"
-                              f"{section.count + 1}")
+                              f"{ws.max_row}")
     _set_widths(ws, section.headers, section.rows)
     return pending
 
@@ -226,15 +246,20 @@ def _write_grid(ws: Worksheet, start_row: int, page: PageDoc,
 
 
 def _write_positional(ws: Worksheet, start_row: int, page: PageDoc,
-                      start_column: int = POSITIONAL_COLUMN) -> int:
+                      start_column: int = POSITIONAL_COLUMN,
+                      id_cells: Optional[Dict[str, Tuple[str, int]]] = None
+                      ) -> int:
     """Расположение элементов: заливка ячеек пропорционально координатам.
 
     Макет рисуется правее структурной сетки: у сетки широкие колонки, у
     «холста» — узкие, а ширина колонки в Excel задаётся на весь лист.
     """
+    from core.mockup_positional import page_visual_count
+
     row = start_row
     title = ws.cell(row=row, column=start_column,
-                    value=f"Расположение ({page.size})")
+                    value=(f"Расположение ({page.size}) · "
+                           f"визуальных элементов: {page_visual_count(page)}"))
     title.font = TITLE_FONT
     row += 1
 
@@ -243,7 +268,8 @@ def _write_positional(ws: Worksheet, start_row: int, page: PageDoc,
     for offset in range(POSITIONAL_ROWS):
         ws.row_dimensions[row + offset].height = 15
 
-    for block_row, block_column, height, width, label, color in render_excel_blocks(page):
+    for (block_row, block_column, height, width, label, color,
+         box_id) in render_excel_blocks(page):
         fill = PatternFill("solid", fgColor=(color or "#FFFFFF").lstrip("#").upper())
         for row_offset in range(height):
             for column_offset in range(width):
@@ -253,11 +279,14 @@ def _write_positional(ws: Worksheet, start_row: int, page: PageDoc,
                 cell.fill = fill
                 cell.border = BORDER
                 cell.alignment = Alignment(vertical="center", wrap_text=True)
-        first_cell = ws.cell(row=row + block_row - 1,
+        target_row = row + block_row - 1
+        first_cell = ws.cell(row=target_row,
                              column=start_column + block_column - 1,
                              value=label)
         first_cell.font = Font(size=8, bold=True, color="1F2430")
         first_cell.alignment = Alignment(wrap_text=True, vertical="top")
+        if id_cells is not None and box_id:
+            _register(box_id, (ws.title, target_row), id_cells)
     return row + POSITIONAL_ROWS
 
 
@@ -311,8 +340,9 @@ def export_excel(result: AnalysisResult, path: str, focus: str = "",
         for page in result.report.pages:
             ws = workbook.create_sheet(sheet_title(f"Макет {page.name}", used_titles))
             next_row = _write_grid(ws, 1, page, pending)
-            _write_positional(ws, next_row, page)
+            _write_positional(ws, next_row, page, id_cells=id_cells)
 
+    _write_outline(workbook, sections, titles)
     _resolve_links(pending, id_cells, section_sheets, problems)
 
     directory = os.path.dirname(os.path.abspath(path))
@@ -322,12 +352,32 @@ def export_excel(result: AnalysisResult, path: str, focus: str = "",
     return path
 
 
-def default_excel_name(result: AnalysisResult) -> str:
-    """Имя файла по умолчанию: ``pbi_report_<файл>_<дата>.xlsx``."""
+def default_excel_name(result: AnalysisResult, title: str = "") -> str:
+    """Имя файла по умолчанию: ``FSD_<отчёт>_<дата>.xlsx``."""
+    from core.export_html import file_stem
+
     from datetime import datetime
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    return f"pbi_report_{result.stem or 'report'}_{stamp}.xlsx"
+    return f"FSD_{file_stem(result.stem, title)}_{stamp}.xlsx"
+
+
+def _write_outline(workbook: Workbook, sections: Sequence[Any],
+                   titles: Dict[int, str]) -> None:
+    """Лист «Оглавление»: номер, раздел и переход на его лист."""
+    ws = workbook.create_sheet("Оглавление", 0)
+    ws.cell(row=1, column=1, value="№").font = Font(bold=True)
+    ws.cell(row=1, column=2, value="Раздел").font = Font(bold=True)
+    for index, section in enumerate(sections, start=1):
+        ws.cell(row=index + 1, column=1, value=index)
+        cell = ws.cell(row=index + 1, column=2, value=section.name)
+        title = titles.get(id(section))
+        if title:
+            cell.hyperlink = f"#'{title}'!A1"
+            cell.font = Font(color="0078D4", underline="single")
+    ws.column_dimensions["A"].width = 5
+    ws.column_dimensions["B"].width = 48
+    ws.freeze_panes = "A2"
 
 
 # Заливка строк «Что изменилось» по виду изменения.
@@ -338,9 +388,48 @@ CHANGE_FILLS = {
     "Переименовано": PatternFill("solid", fgColor="DDEBF7"),
 }
 
+# Отдельная ячейка «Критичность»: уровень видно поверх заливки вида.
+SEVERITY_FILLS = {
+    "Ломающее": PatternFill("solid", fgColor="E06666"),
+    "Потенциально ломающее": PatternFill("solid", fgColor="F6B26B"),
+    "Безопасное": PatternFill("solid", fgColor="93C47D"),
+}
+
+
+def _add_change_chart(ws: Worksheet, diff: Any) -> None:
+    """Диаграмма «Изменения по разделам» на листе сводки."""
+    counts = [(section.name, section.count) for section in diff.sections
+              if section.name != diff.sections[0].name]
+    if not counts:
+        return
+    ws.cell(row=1, column=8, value="Раздел")
+    ws.cell(row=1, column=9, value="Изменений")
+    for index, (name, count) in enumerate(counts, start=2):
+        ws.cell(row=index, column=8, value=name)
+        ws.cell(row=index, column=9, value=count)
+    chart = BarChart()
+    chart.type = "bar"
+    chart.title = "Изменения по разделам"
+    data = Reference(ws, min_col=9, min_row=1, max_row=1 + len(counts))
+    categories = Reference(ws, min_col=8, min_row=2, max_row=1 + len(counts))
+    chart.add_data(data, titles_from_data=True)
+    chart.set_categories(categories)
+    chart.height = 7
+    chart.width = 14
+    ws.add_chart(chart, "H8")
+
+
+def _severity_column(ws: Worksheet) -> Optional[int]:
+    """Номер колонки «Критичность» по заголовку листа."""
+    for cell in ws[1]:
+        if str(cell.value or "").strip() == "Критичность":
+            return cell.column
+    return None
+
 
 def _paint_changes(ws: Worksheet) -> None:
-    """Подсветить строки изменений по значению колонки «Изменение»."""
+    """Подсветить строки по виду изменения, а ячейку — по критичности."""
+    severity_column = _severity_column(ws)
     for row in ws.iter_rows(min_row=2):
         if len(row) < 2:
             continue
@@ -349,6 +438,14 @@ def _paint_changes(ws: Worksheet) -> None:
             continue
         for cell in row:
             cell.fill = fill
+        if severity_column is None or severity_column > len(row):
+            continue
+        severity = row[severity_column - 1]
+        severity_fill = SEVERITY_FILLS.get(str(severity.value or "").strip())
+        if severity_fill is None:
+            continue
+        severity.fill = severity_fill
+        severity.font = Font(bold=True, color="FFFFFF")
 
 
 def export_diff_excel(diff, path: str, mockup: bool = True,
@@ -377,10 +474,13 @@ def export_diff_excel(diff, path: str, mockup: bool = True,
     id_cells: Dict[str, Tuple[str, int]] = {}
     pending: List[Tuple[Cell, str]] = []
 
+    summary_ws: Optional[Worksheet] = None
     for section in changes:
         ws = workbook.create_sheet(titles[id(section)])
         _write_section(ws, section, id_cells, problems)
         _paint_changes(ws)
+        if summary_ws is None:
+            summary_ws = ws
 
     map_section = build_diff_map_section(diff)
     if map_section is not None:
@@ -397,8 +497,12 @@ def export_diff_excel(diff, path: str, mockup: bool = True,
             ws = workbook.create_sheet(sheet_title(f"Макет {page.name}",
                                                    used_titles))
             next_row = _write_grid(ws, 1, page, pending)
-            _write_positional(ws, next_row, page)
+            _write_positional(ws, next_row, page, id_cells=id_cells)
 
+    if summary_ws is not None:
+        _add_change_chart(summary_ws, diff)
+    _write_outline(workbook, changes + document_sections,
+                   {**titles, **doc_titles})
     _resolve_links(pending, id_cells, section_sheets, problems)
 
     directory = os.path.dirname(os.path.abspath(path))

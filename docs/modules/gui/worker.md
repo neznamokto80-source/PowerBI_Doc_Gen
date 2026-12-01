@@ -81,10 +81,10 @@ def run(self) -> None
 *Сигнатура:*
 
 ```python
-def __init__(self, old, new_path: str, parent=None)
+def __init__(self, old, new_path: str, parent=None, rename_map=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Принимает: `old`, `new_path`, `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 5.
+Вспомогательная функция «init»: инициализирует. Принимает: `old`, `new_path`, `parent`, `rename_map`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 6.
 
 #### `run()`
 

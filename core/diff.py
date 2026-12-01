@@ -17,15 +17,18 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from core.document import Section, cell_text
 from core.linkcheck import check_html
 from core.schema import AnalysisResult, section_anchor
-from core.textdiff import diff_fragments
+from core.severity import (BREAKING, POTENTIAL, SAFE, change_level,
+                           levels_for_row, summarize, visual_usage, worst)
+from core.textdiff import diff_dax, diff_fragments, diff_m_steps
 
 ADDED = "Добавлено"
 REMOVED = "Удалено"
 CHANGED = "Изменено"
 RENAMED = "Переименовано"
 
-HEADERS = ["Объект", "Изменение", "Поле", "Было", "Стало"]
+HEADERS = ["Объект", "Изменение", "Поле", "Было", "Стало", "Критичность"]
 SUMMARY_NAME = "Сводка изменений"
+SEVERITY_NAME = "Критичность изменений"
 
 # (поле, как получить значение) — что сравнивается у каждого типа объектов.
 _Fields = Sequence[Tuple[str, Callable[[Any], Any]]]
@@ -289,6 +292,15 @@ def _semantic_detail(old_model: Any, new_model: Any
                                      f"Фрагмент · {fragment.kind}",
                                      fragment.was or "—",
                                      fragment.now or "—"))
+            # Пошаговый diff M и дерево DAX читаются быстрее сырых токенов.
+            is_dax = (hasattr(new_item, "dax")
+                      or hasattr(new_item, "column_type"))
+            if is_dax:
+                for kind, element in diff_dax(old_expr, new_expr):
+                    rows.append([label, CHANGED, kind, "", element])
+            else:
+                for kind, step in diff_m_steps(old_expr, new_expr):
+                    rows.append([label, CHANGED, kind, "", step])
         owner = getattr(new_item, "name", "") if hasattr(new_item, "dax") else ""
         was = _dependencies(old_expr, old_model, owner)
         now = _dependencies(new_expr, new_model, owner)
@@ -306,13 +318,26 @@ def _compare_block(section: Section, title: str, old_items: Dict[Any, Any],
                    label_of: Callable[[Any], Any],
                    identity: Optional[Callable[[Any], Sequence[str]]] = None,
                    detail: Optional[Callable[[Any, Any, str], List[List[Any]]]] = None,
-                   renames: Optional[List[Tuple[Any, Any]]] = None) -> None:
+                   renames: Optional[List[Tuple[Any, Any]]] = None,
+                   classifier: Optional[Callable[[str, str, str, str], str]] = None,
+                   rename_map: Optional[Dict[Tuple[str, str, str], bool]] = None
+                   ) -> None:
     """Добавить группу строк одного типа объектов, если есть изменения."""
     removed_keys = set(old_items) - set(new_items)
     added_keys = set(new_items) - set(old_items)
     if renames is None:
         renames = _match_renames(old_items, new_items, removed_keys,
                                  added_keys, identity)
+    if rename_map is not None:
+        # Карта подтверждённых переименований: отклонённые пары не
+        # склеиваются, подтверждённые — склеиваются даже без эвристики.
+        from core.rename_map import apply_to_renames, manual_renames
+
+        labels = {key: str(label_of(value))
+                  for key, value in {**old_items, **new_items}.items()}
+        renames = apply_to_renames(title, renames, rename_map, labels)
+        renames = manual_renames(title, old_items, new_items, labels,
+                                 rename_map, renames)
     renamed_old = {old_key for old_key, _ in renames}
     renamed_new = {new_key for _, new_key in renames}
 
@@ -352,6 +377,12 @@ def _compare_block(section: Section, title: str, old_items: Dict[Any, Any],
               + (f" / ⇄{len(renamed)}" if renamed else ""))
     for row in added + removed + renamed + changed:
         block.add(row)
+    if classifier is not None:
+        for row in block.rows:
+            label = str(row[0]) if row else ""
+            change = str(row[1]) if len(row) > 1 else ""
+            field = str(row[2]) if len(row) > 2 else ""
+            row.append(classifier(change, title, field, label))
 
 
 def _label_table(table: Any) -> str:
@@ -411,7 +442,9 @@ def _aliased(items: Dict[Any, Any], alias: Dict[Any, Any]) -> Dict[Any, Any]:
     return found
 
 
-def compare(old: AnalysisResult, new: AnalysisResult) -> DiffResult:
+def compare(old: AnalysisResult, new: AnalysisResult,
+            rename_map: Optional[Dict[Tuple[str, str, str], bool]] = None
+            ) -> DiffResult:
     """Сравнить два результата анализа и вернуть разделы «Что изменилось»."""
     sections: List[Section] = []
 
@@ -472,12 +505,21 @@ def compare(old: AnalysisResult, new: AnalysisResult) -> DiffResult:
         ), lambda item: item.name, None, None, None),
     )
 
+    old_used = visual_usage(old)
+    new_used = visual_usage(new)
+
+    def classifier(change: str, section_name: str, field_name: str,
+                   label: str) -> str:
+        return change_level(old, new, change, section_name, field_name, label,
+                            old_used=old_used, new_used=new_used)
+
     for (title, old_items, new_items, fields, label_of,
          identity, detail, renames) in plan:
         section = Section(title, HEADERS)
         section.anchor = section_anchor(title)
         _compare_block(section, title, old_items, new_items, fields, label_of,
-                       identity=identity, detail=detail, renames=renames)
+                       identity=identity, detail=detail, renames=renames,
+                       classifier=classifier, rename_map=rename_map)
         if section.count:
             sections.append(section)
 
@@ -488,8 +530,39 @@ def compare(old: AnalysisResult, new: AnalysisResult) -> DiffResult:
     impact = build_impact_section(diff)
     if impact is not None:
         diff.sections.append(impact)
+    severity = _severity_section(diff)
     diff.sections.insert(0, _summary_section(diff))
+    if severity is not None:
+        diff.sections.insert(1, severity)
     return diff
+
+
+def _severity_section(diff: DiffResult) -> Optional[Section]:
+    """Раздел «Критичность изменений»: только ломающее и потенциальное."""
+    rows: List[List[Any]] = []
+    for section in diff.sections:
+        if section.name in (SUMMARY_NAME, SEVERITY_NAME):
+            continue
+        for row in section.rows:
+            level = levels_for_row(row)
+            if level not in (BREAKING, POTENTIAL):
+                continue
+            rows.append([level, row[0], row[1],
+                         row[2] if len(row) > 2 else ""])
+    if not rows:
+        return None
+    rows.sort(key=lambda item: (0 if item[0] == BREAKING else 1,
+                               str(item[1]).casefold()))
+    counts = summarize(item[0] for item in rows)
+    section = Section(SEVERITY_NAME,
+                      ["Критичность", "Объект", "Изменение", "Поле"])
+    section.anchor = section_anchor(SEVERITY_NAME)
+    block = section.add_block(
+        title=f"{SEVERITY_NAME} · ломающих — {counts[BREAKING]}, "
+              f"потенциально ломающих — {counts[POTENTIAL]}")
+    for row in rows:
+        block.add(row)
+    return section
 
 
 def _summary_section(diff: DiffResult) -> Section:
@@ -506,8 +579,24 @@ def _summary_section(diff: DiffResult) -> Section:
     summary.add(["Удалено", totals[REMOVED]])
     summary.add(["Переименовано", totals[RENAMED]])
     summary.add(["Изменено", totals[CHANGED]])
+
+    levels = [levels_for_row(row) for section in diff.sections
+              if section.name not in (SUMMARY_NAME, SEVERITY_NAME)
+              for row in section.rows]
+    levels = [level for level in levels if level]
+    if levels:
+        counts = summarize(levels)
+        summary.add(["Ломающих изменений", counts[BREAKING]])
+        summary.add(["Потенциально ломающих", counts[POTENTIAL]])
+        summary.add(["Безопасных", counts[SAFE]])
     if not diff.has_changes:
         summary.add(["Итог", "Изменений нет"])
+    elif levels:
+        summary.add(["Итог", ("Есть ломающие изменения"
+                                if worst(levels) == BREAKING
+                                else "Есть потенциально ломающие изменения"
+                                if worst(levels) == POTENTIAL
+                                else "Только безопасные изменения")])
     return summary
 
 
@@ -515,12 +604,22 @@ def _summary_section(diff: DiffResult) -> Section:
 #  HTML-выгрузка сравнения
 # --------------------------------------------------------------------------- #
 
-def _nav_list(entries: Sequence[Tuple[str, str, str]]) -> str:
+def _nav_list(entries: Sequence[Tuple]) -> str:
+    """Плоский список содержания; у «Дополнительно» — вложенные подпункты."""
     from core.export_html import _escape
 
-    return "<ol>" + "".join(
-        f'<li><a href="#{_escape(anchor)}">{_escape(name)}</a></li>'
-        for anchor, name, _content in entries) + "</ol>"
+    parts: List[str] = []
+    for entry in entries:
+        anchor, name = entry[0], entry[1]
+        children = entry[3] if len(entry) > 3 else []
+        item = (f'<li><a href="#{_escape(anchor)}">{_escape(name)}</a>')
+        if children:
+            item += '<ul>' + "".join(
+                f'<li><a href="#{_escape(child_anchor)}">'
+                f"{_escape(child_name)}</a></li>"
+                for child_anchor, child_name in children) + "</ul>"
+        parts.append(item + "</li>")
+    return "<ol>" + "".join(parts) + "</ol>"
 
 
 def build_diff_html(diff: DiffResult, title: str = "",
@@ -543,24 +642,26 @@ def build_diff_html(diff: DiffResult, title: str = "",
     change_map = render_diff_map(diff)
     if change_map:
         changes.append(("changes-map", "Карта изменений на макете", change_map))
-    documentation: List[Tuple[str, str, str]] = []
+    documentation: List[Tuple] = []
     if diff.new is not None:
         documentation = document_entries(diff.new, mockup=mockup)
 
     doc_title = title or f"Что изменилось: {diff.old_stem} → {diff.new_stem}"
 
     body: List[str] = []
-    for anchor, name, content in changes + documentation:
+    # Сначала «Содержание» версии «стало», ниже — блок изменений.
+    for entry in documentation + changes:
+        anchor, name, content = entry[0], entry[1], entry[2]
         body.append(f'<section id="{_escape(anchor)}"><h2>{_escape(name)}</h2>'
                     f"{content}</section>")
 
     nav: List[str] = []
+    if documentation:
+        nav.append("      <h3>Содержание</h3>\n"
+                   f"      {_nav_list(documentation)}\n")
     if changes:
         nav.append("      <h3>Изменения</h3>\n"
                    f"      {_nav_list(changes)}\n")
-    if documentation:
-        nav.append("      <h3>Документация «стало»</h3>\n"
-                   f"      {_nav_list(documentation)}\n")
 
     totals = diff.totals
     badges = [
@@ -571,6 +672,13 @@ def build_diff_html(diff: DiffResult, title: str = "",
         f"Переименовано: {totals[RENAMED]}",
         f"Изменено: {totals[CHANGED]}",
     ]
+    levels = [levels_for_row(row) for section in diff.sections
+              for row in section.rows]
+    levels = [level for level in levels if level]
+    if levels:
+        counts = summarize(levels)
+        badges.append(f"Ломающих: {counts[BREAKING]}")
+        badges.append(f"Потенциально ломающих: {counts[POTENTIAL]}")
     if documentation:
         badges.append(f"Разделов «стало»: {len(documentation)}")
     badge_html = "".join(
@@ -621,17 +729,22 @@ def export_diff_html(diff: DiffResult, path: str, title: str = "",
     return path
 
 
-def default_diff_name(diff: DiffResult) -> str:
-    """Имя файла по умолчанию: ``diff_<было>_<стало>_<дата>.html``."""
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    old = diff.old_stem or "old"
-    new = diff.new_stem or "new"
-    return f"diff_{old}_{new}_{stamp}.html"
+def _report_stem(diff: DiffResult) -> str:
+    """Название отчёта для имени файла: версия «стало», иначе «было»."""
+    return diff.new_stem or diff.old_stem or "report"
 
 
-def default_diff_excel_name(diff: DiffResult) -> str:
-    """Имя книги сравнения: ``diff_<было>_<стало>_<дата>.xlsx``."""
+def default_diff_name(diff: DiffResult, title: str = "") -> str:
+    """Имя файла по умолчанию: ``FSD_<отчёт>_<дата>.html``."""
+    from core.export_html import file_stem
+
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    old = diff.old_stem or "old"
-    new = diff.new_stem or "new"
-    return f"diff_{old}_{new}_{stamp}.xlsx"
+    return f"FSD_{file_stem(_report_stem(diff), title)}_{stamp}.html"
+
+
+def default_diff_excel_name(diff: DiffResult, title: str = "") -> str:
+    """Имя книги сравнения: ``FSD_<отчёт>_<дата>.xlsx``."""
+    from core.export_html import file_stem
+
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    return f"FSD_{file_stem(_report_stem(diff), title)}_{stamp}.xlsx"

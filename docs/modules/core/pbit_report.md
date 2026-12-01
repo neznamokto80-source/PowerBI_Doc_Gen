@@ -24,7 +24,7 @@ Layout содержит листы (``sections``), визуальные конт
 
 **Модули проекта:**
 
-- from [`core.schema`](schema.md) import ConditionalFormatDoc, PageDoc, ReportDoc, VisualDoc, VisualFieldDoc, VisualFilterDoc
+- from [`core.schema`](schema.md) import ConditionalFormatDoc, PageDoc, ReportDoc, VisualDoc, VisualFieldDoc, VisualFilterDoc, stable_id
 
 ## Константы
 
@@ -52,7 +52,7 @@ JSON-строка (или уже объект) в словарь.
 def _json_any(value: Any) -> Any
 ```
 
-Вспомогательная функция «json any». Принимает: `value`. Возвращает `Any`. Вызывается из: `_parse_filters`. Структура: ветвлений: 2, строк: 9.
+Вспомогательная функция «json any». Принимает: `value`. Возвращает `Any`. Вызывается из: `_filter_items`. Структура: ветвлений: 2, строк: 9.
 
 ## `_number()`
 
@@ -72,7 +72,7 @@ def _number(value: Any, default: float=0.0) -> float
 def _string(value: Any) -> str
 ```
 
-Вспомогательная функция «string». Принимает: `value`. Возвращает `str`. Вызывается из: `_ast_text`, `_find_column_refs`, `_literal_text`, `_page_hidden`, `_parse_fields`. Структура: ветвлений: 1, строк: 2.
+Вспомогательная функция «string». Принимает: `value`. Возвращает `str`. Вызывается из: `_ast_text`, `_expr_fields`, `_find_column_refs`, `_literal_text`, `_page_hidden`. Структура: ветвлений: 1, строк: 2.
 
 ## `_unquote()`
 
@@ -159,6 +159,39 @@ def _parse_fields(config: Dict[str, Any], query: Any=None) -> List[VisualFieldDo
 
 Вспомогательная функция «parse fields»: разбирает. Что делает: создаёт `VisualFieldDoc`. Принимает: `config`, `query`. Возвращает `List[VisualFieldDoc]`. Вызывает: `_query_metadata`, `_string`, `_split_query_ref`. Вызывается из: `parse_report`, `test_query_metadata_restores_real_field_name`. Структура: ветвлений: 5, циклов: 2, строк: 34.
 
+## `_expr_fields()`
+
+*Сигнатура:*
+
+```python
+def _expr_fields(node: Any, role: str, out: List[VisualFieldDoc], depth: int=0) -> None
+```
+
+Ссылки на меры и столбцы внутри выражения оформления.
+
+Динамический заголовок, подзаголовок и текст — тоже использование поля:
+без этих ссылок меры вида «! Update» попадали в «Неиспользуемые».
+
+## `_dynamic_fields()`
+
+*Сигнатура:*
+
+```python
+def _dynamic_fields(config: Dict[str, Any]) -> List[VisualFieldDoc]
+```
+
+Поля из динамических заголовков, подзаголовков и текста визуала.
+
+## `_merge_fields()`
+
+*Сигнатура:*
+
+```python
+def _merge_fields(fields: List[VisualFieldDoc], extra: Iterable[VisualFieldDoc]) -> List[VisualFieldDoc]
+```
+
+Добавить динамические поля, не повторяя уже выведенные строки.
+
 ## `_find_column_refs()`
 
 *Сигнатура:*
@@ -187,7 +220,7 @@ def _find_literals(node: Any, out: List[str]) -> None
 def _has_key(node: Any, name: str) -> bool
 ```
 
-Вспомогательная функция «has key»: проверяет. Принимает: `node`, `name`. Возвращает `bool`. Вызывает: `_has_key`. Вызывается из: `_summarize_filter`. Структура: ветвлений: 2, строк: 6.
+Вспомогательная функция «has key»: проверяет. Принимает: `node`, `name`. Возвращает `bool`. Вызывает: `_has_key`. Вызывается из: `_filter_where`, `_summarize_filter`. Структура: ветвлений: 2, строк: 6.
 
 ## `_summarize_filter()`
 
@@ -199,15 +232,43 @@ def _summarize_filter(data: Any, entity: str, prop: str) -> str
 
 Короткое правило фильтра: ``use_in_dds IN (1)``.
 
+## `_filter_items()`
+
+*Сигнатура:*
+
+```python
+def _filter_items(raw: Any) -> List[Dict[str, Any]]
+```
+
+Элементы списка фильтров: ``filters`` хранится JSON-строкой.
+
+## `_filter_where()`
+
+*Сигнатура:*
+
+```python
+def _filter_where(item: Dict[str, Any]) -> Any
+```
+
+Условие фильтра (``Where``) или ``None`` для «все значения».
+
+У среза без выбора в ``filters`` лежит только ссылка на поле
+(``expression``/``type``), без ``filter.Where``: такой срез ничего не
+ограничивает и фильтром не считается.
+
 ## `_parse_filters()`
 
 *Сигнатура:*
 
 ```python
-def _parse_filters(raw: Any) -> List[VisualFilterDoc]
+def _parse_filters(raw: Any, scope: str='') -> List[VisualFilterDoc]
 ```
 
-Вспомогательная функция «parse filters»: разбирает. Что делает: создаёт `VisualFilterDoc`. Принимает: `raw`. Возвращает `List[VisualFilterDoc]`. Вызывает: `_json_any`, `_find_column_refs`, `_summarize_filter`, `_string`. Вызывается из: `parse_report`. Структура: ветвлений: 2, циклов: 1, строк: 17.
+Действующие фильтры с областью видимости.
+
+Фильтр без условия (срез в состоянии «все значения») пропускается:
+иначе в документе появлялись строки вида «Фильтр · Date · 4000»,
+где 4000 — слой визуала, а не значение фильтра.
 
 ## `_collect_conditionals()`
 
@@ -284,6 +345,26 @@ def _page_hidden(config: Dict[str, Any]) -> bool
 ```
 
 Вспомогательная функция «page hidden». Принимает: `config`. Возвращает `bool`. Вызывает: `_string`. Вызывается из: `parse_report`. Структура: строк: 3.
+
+## `_truthy()`
+
+*Сигнатура:*
+
+```python
+def _truthy(value: Any) -> bool
+```
+
+Вспомогательная функция «truthy». Принимает: `value`. Возвращает `bool`. Вызывает: `_string`. Вызывается из: `_expression_is_parameter`, `_parse_columns`, `_parse_measures`, `_parse_relationships`, `parse_model`. Структура: ветвлений: 2, строк: 6.
+
+## `_parse_sort()`
+
+*Сигнатура:*
+
+```python
+def _parse_sort(config: Dict[str, Any], single: Any) -> Tuple[str, bool]
+```
+
+Сортировка визуала: ``sortDefinition.sort[0]`` → (поле, по убыванию).
 
 ## `parse_report()`
 

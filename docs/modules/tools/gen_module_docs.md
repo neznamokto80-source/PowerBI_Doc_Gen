@@ -269,7 +269,7 @@ def top_imports(tree) -> list[tuple[str, str, list[str]]]
 def classify(module: str) -> str
 ```
 
-Функция «classify». Принимает: `module`. Возвращает `str`. Вызывается из: `build_usage`, `render_module`. Структура: ветвлений: 3, строк: 9.
+Функция «classify». Принимает: `module`. Возвращает `str`. Вызывается из: `_compare_section`, `build_usage`, `change_level`, `render_module`, `test_classify_levels`. Структура: ветвлений: 3, строк: 9.
 
 ## `constants()`
 
@@ -419,7 +419,7 @@ def remove_empty_dirs() -> None
 def main() -> None
 ```
 
-Функция «main». Возвращает `None`. Вызывает: `py_files`, `rel`, `cleanup`, `build_usage`, `_collect_callers`, `module_stats`. Структура: ветвлений: 3, циклов: 8, строк: 134.
+Функция «main». Возвращает `None`. Вызывает: `py_files`, `rel`, `cleanup`, `build_usage`, `_collect_callers`, `module_stats`. Вызывается из: `test_ci_check_exit_codes`, `test_ci_check_reports_bad_source`. Структура: ветвлений: 3, циклов: 8, строк: 134.
 
 ## Вложенные функции
 

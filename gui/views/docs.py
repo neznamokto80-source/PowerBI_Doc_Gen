@@ -170,6 +170,28 @@ class DocsPanel(QWidget):
         self._result = result
         self.refresh()
 
+    def focus_text(self, text: str) -> None:
+        """Перейти к строкам с указанным текстом (изменение → документация)."""
+        value = (text or "").strip()
+        if not value:
+            return
+        self.filter_edit.setText(value)
+        lowered = value.casefold()
+        for index in range(self.tabs.count()):
+            table = self._tables.get(id(self.tabs.widget(index)))
+            if table is None:
+                continue
+            for row in range(table.rowCount()):
+                for column in range(table.columnCount()):
+                    item = table.item(row, column)
+                    if item is None or lowered not in item.text().casefold():
+                        continue
+                    self.tabs.setCurrentIndex(index)
+                    table.setCurrentCell(row, 0)
+                    table.selectRow(row)
+                    table.scrollToItem(item)
+                    return
+
     def _add_section_tab(self, section: Section) -> None:
         table = QTableWidget()
         fill_table(table, section, max_rows=MAX_ROWS)

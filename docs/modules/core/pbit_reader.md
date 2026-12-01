@@ -22,6 +22,7 @@ BOM или в UTF-8), поэтому кодировка определяется
 - `import json`
 - `import zipfile`
 - `from dataclasses import dataclass`
+- `from urllib.parse import unquote`
 - `from typing import Any, Dict, Optional`
 
 ## Константы
@@ -31,6 +32,8 @@ BOM или в UTF-8), поэтому кодировка определяется
 | `MODEL_PART` | `'datamodelschema'` |
 | `LAYOUT_PART` | `'report/layout'` |
 | `VERSION_PART` | `'version'` |
+| `DAX_PREFIX` | `'daxqueries/'` |
+| `DIAGRAM_PART` | `'diagramlayout'` |
 
 ## Класс `PbitReadError`
 
@@ -75,6 +78,26 @@ def version(self) -> str
 ```
 
 Функция «version». Возвращает `str`. Структура: строк: 2.
+
+#### `dax_queries()`
+
+`@property` — *Сигнатура:*
+
+```python
+def dax_queries(self) -> Dict[str, str]
+```
+
+Сохранённые в отчёте DAX-запросы: имя файла → текст.
+
+#### `diagram()`
+
+`@property` — *Сигнатура:*
+
+```python
+def diagram(self) -> Dict[str, Any]
+```
+
+``DiagramLayout`` — расположение таблиц на диаграмме модели.
 
 ## `decode_text()`
 

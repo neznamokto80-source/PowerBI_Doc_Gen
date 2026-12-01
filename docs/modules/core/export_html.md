@@ -34,6 +34,7 @@
 - from [`core.document`](document.md) import Block, Link, Muted, RichText, Section, build_document, cell_text
 - from [`core.linkcheck`](linkcheck.md) import check_html
 - from [`core.mockup_grid`](mockup_grid.md) import KIND_HEADER, KIND_NOTE, KIND_ROW, KIND_SECTION, KIND_ZONE, build_grid, grid_columns
+- from [`core.mockup_positional`](mockup_positional.md) import page_visual_count
 - from [`core.mockup_positional`](mockup_positional.md) import render_html as render_positional
 - from [`core.schema`](schema.md) import AnalysisResult, PageDoc, translit
 
@@ -43,6 +44,7 @@
 | --- | --- |
 | `CONTENTS_NAME` | `'Содержание отчета'` |
 | `LINEAGE_NAMES` | `{'Линейдж', 'Lineage_Upstream', 'Lineage_Downstream'}` |
+| `DEFERRED_NAMES` | `{'Статистика', 'Что дополнить', 'Неиспользуемые объекты', 'Риски публикации', 'А` |
 | `_STYLE` | `'\n  .pbi-wrap{font-family:"Segoe UI",Arial,Calibri,sans-serif;color:#1f2937;lin` |
 | `_SCRIPT` | `'\n(function(){\n  function idFrom(hash){\n    try{return decodeURIComponent((ha` |
 | `_LAYOUT_STYLE` | `'display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:26px;align-items:sta` |
@@ -171,7 +173,7 @@ def _contents_section(entries: Sequence[Tuple[str, str, Optional[str]]]) -> Sect
 def _grid_html(page: PageDoc) -> str
 ```
 
-Вспомогательная функция «grid html». Принимает: `page`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`. Вызывается из: `_mockup_html`. Структура: ветвлений: 6, циклов: 2, строк: 28.
+Вспомогательная функция «grid html». Принимает: `page`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`. Вызывается из: `_mockup_html`. Структура: ветвлений: 6, циклов: 2, строк: 30.
 
 ## `_mockup_html()`
 
@@ -188,13 +190,15 @@ def _mockup_html(page: PageDoc, mode: str) -> str
 *Сигнатура:*
 
 ```python
-def document_entries(result: AnalysisResult, focus: str='', mockup: str='both', sections: Optional[Sequence[Section]]=None) -> List[Tuple[str, str, str]]
+def document_entries(result: AnalysisResult, focus: str='', mockup: str='both', sections: Optional[Sequence[Section]]=None) -> List[Tuple[str, str, str, List[Tuple[str, str]]]]
 ```
 
-Разделы документа для HTML: ``(anchor, имя, готовое содержимое)``.
+Разделы документа для HTML: ``(anchor, имя, содержимое, подпункты)``.
 
 Табличные разделы идут без служебного lineage, затем макеты листов;
 «Содержание отчета» получает ссылки на уже выведенные разделы.
+Справочные разделы собираются в блок «Дополнительно», и его подпункты
+(Риски, Аудит, Статистика…) выводятся в содержании вложенным списком.
 
 ## `build_html()`
 
@@ -219,15 +223,25 @@ def export_html(result: AnalysisResult, path: str, focus: str='', mockup: str='b
 Если передан ``problems``, в него попадут найденные при самопроверке
 дефекты ссылок: пустой id, дубликат id, переход без цели.
 
+## `file_stem()`
+
+*Сигнатура:*
+
+```python
+def file_stem(stem: str, title: str='') -> str
+```
+
+Часть имени файла: название отчёта из настроек или имя файла.
+
 ## `default_html_name()`
 
 *Сигнатура:*
 
 ```python
-def default_html_name(result: AnalysisResult) -> str
+def default_html_name(result: AnalysisResult, title: str='') -> str
 ```
 
-Имя файла по умолчанию: ``pbi_report_<файл>_<дата>.html``.
+Имя файла по умолчанию: ``FSD_<отчёт>_<дата>.html``.
 
 ## Кто использует
 

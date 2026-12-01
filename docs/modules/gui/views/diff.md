@@ -23,11 +23,17 @@
 
 **Внешние пакеты:**
 
-- `from PyQt5.QtWidgets import QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QTableWidget, QTabWidget, QVBoxLayout, QWidget`
+- `from PyQt5.QtCore import QRectF, Qt`
+- `from PyQt5.QtGui import QColor, QPainter, QPen`
+- `from PyQt5.QtWidgets import QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget`
 
 **Модули проекта:**
 
+- from [`core.diff`](../../core/diff.md) import ADDED, CHANGED, REMOVED, RENAMED
+- from [`core.rename_map`](../../core/rename_map.md) import default_path as default_rename_path, load as load_rename_map, pairs_from_diff, save as save_rename_map
+- from [`core.diff_map`](../../core/diff_map.md) import STATUS_COLORS, has_changes, page_changes
 - from [`core.schema`](../../core/schema.md) import AnalysisResult
+- from [`core.severity`](../../core/severity.md) import BREAKING, POTENTIAL, SAFE
 - from [`core.snapshot`](../../core/snapshot.md) import default_snapshot_name, save_snapshot
 - from [`gui.views.base`](base.md) import PATH_LABEL_WIDTH, EmptyState, PageHeader, apply_path_width, fill_table
 - from [`gui.views.docs`](docs.md) import DocsPanel
@@ -39,6 +45,92 @@
 | Имя | Значение |
 | --- | --- |
 | `FILE_FILTER` | `'Файлы Power BI, HTML и снапшоты (*.pbit *.pbix *.html *.htm *.json);;Шаблоны (*` |
+
+## Класс `RenameDialog`
+
+*Базовые классы:* `QDialog`
+
+Подтверждение переименований и сохранение карты соответствий.
+
+### Методы
+
+#### `__init__()`
+
+*Сигнатура:*
+
+```python
+def __init__(self, diff, mapping, parent=None)
+```
+
+Вспомогательная функция «init»: инициализирует. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QTableWidget`, `QTableWidgetItem`. Принимает: `diff`, `mapping`, `parent`. Ничего не возвращает. Вызывает: `__init__`, `pairs_from_diff`. Структура: ветвлений: 1, циклов: 1, строк: 47.
+
+#### `mapping()`
+
+*Сигнатура:*
+
+```python
+def mapping(self)
+```
+
+Текущее состояние: (раздел, было, стало) → подтверждено.
+
+## Класс `DiffMapCanvas`
+
+*Базовые классы:* `QWidget`
+
+Карта изменений на макете листа: блоки подсвечены по статусу.
+
+### Методы
+
+#### `__init__()`
+
+*Сигнатура:*
+
+```python
+def __init__(self, parent=None)
+```
+
+Вспомогательная функция «init»: инициализирует. Принимает: `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 5.
+
+#### `set_diff()`
+
+*Сигнатура:*
+
+```python
+def set_diff(self, diff) -> None
+```
+
+Функция «set diff»: устанавливает. Принимает: `diff`. Возвращает `None`. Вызывает: `page_changes`. Вызывается из: `_add_map_tab`. Структура: строк: 4.
+
+#### `page_names()`
+
+*Сигнатура:*
+
+```python
+def page_names(self)
+```
+
+Функция «page names». Что делает: формирует список из `self._pages`. Возвращает список. Вызывается из: `_add_map_tab`. Структура: строк: 2.
+
+#### `set_page_index()`
+
+*Сигнатура:*
+
+```python
+def set_page_index(self, index: int) -> None
+```
+
+Функция «set page index»: устанавливает. Принимает: `index`. Возвращает `None`. Структура: строк: 3.
+
+#### `paintEvent()`
+
+*Сигнатура:*
+
+```python
+def paintEvent(self, event) -> None
+```
+
+Функция «paintEvent». Что делает: создаёт `QPainter`, `QColor`, `QRectF`, `QPen`. Принимает: `event`. Возвращает `None`. Структура: ветвлений: 1, циклов: 1, строк: 31.
 
 ## Класс `DiffPage`
 
@@ -66,7 +158,7 @@ def __init__(self, context, log, parent=None)
 def _build_ui(self) -> None
 ```
 
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QCheckBox`, `QPushButton`. Возвращает `None`. Вызывает: `_file_row`. Вызывается из: `__init__`. Структура: строк: 69.
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QCheckBox`, `QPushButton`. Возвращает `None`. Вызывает: `_file_row`. Вызывается из: `__init__`. Структура: строк: 100.
 
 #### `_file_row()`
 
@@ -116,7 +208,7 @@ def _use_current(self, checked: bool) -> None
 def run_compare(self) -> None
 ```
 
-Функция «run compare»: выполняет. Что делает: создаёт `CompareWorker`. Возвращает `None`. Действия: обновляет текст интерфейса. Структура: ветвлений: 3, строк: 22.
+Функция «run compare»: выполняет. Что делает: создаёт `CompareWorker`. Возвращает `None`. Действия: обновляет текст интерфейса. Вызывается из: `review_renames`. Структура: ветвлений: 3, строк: 25.
 
 #### `_on_progress()`
 
@@ -146,7 +238,37 @@ def _on_failed(self, message: str) -> None
 def _on_done(self, diff) -> None
 ```
 
-Обработчик события «on done». Что делает: создаёт `QTableWidget`, `DocsPanel`. Принимает: `diff`. Возвращает `None`. Вызывает: `_reset_progress`, `fill_table`, `summary_line`, `log`, `status`. Действия: добавляет вкладку, обновляет текст интерфейса, пишет в лог. Структура: ветвлений: 1, циклов: 1, строк: 18.
+Обработчик события «on done». Что делает: создаёт `DocsPanel`, `QTableWidget`. Принимает: `diff`. Возвращает `None`. Вызывает: `_reset_progress`, `fill_table`, `has_changes`, `_add_map_tab`, `summary_line`, `_apply_filters`. Действия: добавляет вкладку, обновляет текст интерфейса, пишет в лог. Структура: ветвлений: 2, циклов: 1, строк: 30.
+
+#### `_add_map_tab()`
+
+*Сигнатура:*
+
+```python
+def _add_map_tab(self, diff) -> None
+```
+
+Карта изменений на макете — только когда изменения есть.
+
+#### `_open_in_docs()`
+
+*Сигнатура:*
+
+```python
+def _open_in_docs(self, table: QTableWidget, row: int) -> None
+```
+
+Двойной клик по изменению — строка в «Содержании».
+
+#### `_apply_filters()`
+
+*Сигнатура:*
+
+```python
+def _apply_filters(self) -> None
+```
+
+Скрыть строки, не подходящие под выбранные фильтры.
 
 #### `_reset_progress()`
 
@@ -157,6 +279,16 @@ def _reset_progress(self) -> None
 ```
 
 Вспомогательная функция «reset progress»: сбрасывает. Возвращает `None`. Вызывается из: `_on_done`, `_on_failed`. Структура: строк: 5.
+
+#### `review_renames()`
+
+*Сигнатура:*
+
+```python
+def review_renames(self) -> None
+```
+
+Подтвердить пары переименований и пересчитать сравнение.
 
 #### `save_current_snapshot()`
 

@@ -35,12 +35,16 @@ from core.mockup_grid import (
     build_grid,
     grid_columns,
 )
+from core.mockup_positional import page_visual_count
 from core.mockup_positional import render_html as render_positional
 from core.schema import AnalysisResult, PageDoc, translit
 
 CONTENTS_NAME = "Содержание отчета"
 # Служебные разделы lineage: в документ для Confluence не попадают.
 LINEAGE_NAMES = {"Линейдж", "Lineage_Upstream", "Lineage_Downstream"}
+# Справочные разделы уходят вниз — в блок «Дополнительно» после макетов.
+DEFERRED_NAMES = {"Статистика", "Что дополнить", "Неиспользуемые объекты",
+                  "Риски публикации", "Аудит модели"}
 
 _STYLE = """
   .pbi-wrap{font-family:"Segoe UI",Arial,Calibri,sans-serif;color:#1f2937;line-height:1.6;
@@ -85,6 +89,9 @@ _STYLE = """
     color:#00325f;background:#f3f7fb;border-radius:8px;list-style-position:inside}
   .pbi-group[open]>summary{border-bottom:1px solid #dfe3e8;border-radius:8px 8px 0 0}
   .pbi-group>summary.pbi-target{background:#fff3c4;box-shadow:inset 3px 0 0 #0078d4}
+  .pbi-block-link{color:inherit;text-decoration:none;
+    border-bottom:1px dashed #9dc3e6}
+  .pbi-block-link:hover{color:#0078d4;border-bottom-color:#0078d4}
   .pbi-group-body{padding:2px 12px 10px}
   .pbi-group .pbi-group{margin:8px 0}
   .pbi-group-note{color:#5b6472;font-size:12.5px;margin:8px 0 0}
@@ -118,6 +125,8 @@ _STYLE = """
   .pbi-toc h3{margin:14px 0 6px;font-size:12px;color:#5b6472;text-transform:uppercase;
     letter-spacing:.3px}
   .pbi-toc ol{list-style:none;margin:0;padding:0;border-top:1px solid #dfe3e8}
+  .pbi-toc ul{list-style:none;margin:0 0 6px 14px;padding:0}
+  .pbi-toc ul a{padding:4px 8px;font-size:12.5px;color:#5b6472}
   .pbi-toc a{display:block;padding:6px 9px;border-radius:6px;color:#374151;
     font-size:13px;text-decoration:none;border-left:3px solid transparent}
   .pbi-toc a:hover{background:#e7f1fa;color:#00325f}
@@ -323,6 +332,10 @@ def _block_html(section: Section, block: Block) -> str:
     if expanded:
         anchor = f' id="{_escape(block.anchor)}"' if block.anchor else ""
         summary = _escape(block.title)
+        if block.link:
+            # Название визуала ведёт к его блоку на макете листа.
+            summary = (f'<a class="pbi-block-link" href="{_escape(block.link)}">'
+                       f"{summary}</a>")
         if block.subtitle:
             summary += (' <span class="pbi-group-desc">'
                         f"({_escape(block.subtitle)})</span>")
@@ -364,8 +377,10 @@ def _grid_html(page: PageDoc) -> str:
     parts: List[str] = ['<table class="mockup-grid"><tbody>']
     for grid_row in rows:
         css = GRID_CLASSES.get(grid_row.kind, "mockup-cell")
-        if grid_row.kind in (KIND_ZONE, KIND_NOTE):
-            text = " · ".join(cell for cell in grid_row.cells if cell)
+        filled = [cell for cell in grid_row.cells if cell]
+        if grid_row.kind == KIND_ZONE or (
+                grid_row.kind == KIND_NOTE and len(filled) <= 1):
+            text = " · ".join(filled)
             parts.append(f'<tr><td class="{css}" colspan="{columns}">'
                          f"{_escape(text)}</td></tr>")
             continue
@@ -389,11 +404,12 @@ def _grid_html(page: PageDoc) -> str:
 def _mockup_html(page: PageDoc, mode: str) -> str:
     """Блоки макета: сначала расположение, затем структура."""
     parts: List[str] = []
+    count = page_visual_count(page)
     if mode in ("both", "positional"):
-        parts.append("<h3>Расположение</h3>")
+        parts.append(f"<h3>Расположение · визуальных элементов: {count}</h3>")
         parts.append(render_positional(page))
     if mode in ("both", "grid"):
-        parts.append("<h3>Структура</h3>")
+        parts.append(f"<h3>Структура · визуальных элементов: {count}</h3>")
         parts.append(_grid_html(page))
     return "".join(parts)
 
@@ -401,33 +417,49 @@ def _mockup_html(page: PageDoc, mode: str) -> str:
 def document_entries(result: AnalysisResult, focus: str = "",
                      mockup: str = "both",
                      sections: Optional[Sequence[Section]] = None
-                     ) -> List[Tuple[str, str, str]]:
-    """Разделы документа для HTML: ``(anchor, имя, готовое содержимое)``.
+                     ) -> List[Tuple[str, str, str, List[Tuple[str, str]]]]:
+    """Разделы документа для HTML: ``(anchor, имя, содержимое, подпункты)``.
 
     Табличные разделы идут без служебного lineage, затем макеты листов;
     «Содержание отчета» получает ссылки на уже выведенные разделы.
+    Справочные разделы собираются в блок «Дополнительно», и его подпункты
+    (Риски, Аудит, Статистика…) выводятся в содержании вложенным списком.
     """
     if sections is None:
         sections = build_document(result, focus)
 
-    rendered: List[Tuple[str, str, Optional[str]]] = []
+    rendered: List[Tuple[str, str, Optional[str], List[Tuple[str, str]]]] = []
+    deferred: List[Tuple[str, str, str]] = []
     for index, section in enumerate(sections, start=1):
         if section.name in LINEAGE_NAMES:
             continue
         anchor = section.anchor or f"sec-{index}"
         content = None if section.name == CONTENTS_NAME else _section_html(section)
-        rendered.append((anchor, section.name, content))
+        if section.name in DEFERRED_NAMES and content is not None:
+            deferred.append((section.name, content,
+                             f"sec-dopolnitelno-{translit(section.name)}"))
+            continue
+        rendered.append((anchor, section.name, content, []))
 
     if mockup != "none" and result.report.has_report_layer:
         # Свой префикс: анкоры разделов заняты, в том числе скрытыми lineage.
         for page in result.report.pages:
             rendered.append((f"mockup-{translit(page.name)}",
                              f"Макет листа: {page.name}",
-                             _mockup_html(page, mockup)))
+                             _mockup_html(page, mockup), []))
 
-    contents = _section_html(_contents_section(rendered))
-    return [(anchor, name, contents if content is None else content)
-            for anchor, name, content in rendered]
+    if deferred:
+        blocks = "".join(
+            f'<h3 id="{_escape(anchor)}">{_escape(name)}</h3>{content}'
+            for name, content, anchor in deferred)
+        rendered.append(("sec-dopolnitelno", "Дополнительно", blocks,
+                         [(anchor, name) for name, _content, anchor in deferred]))
+
+    contents = _section_html(
+        _contents_section([(anchor, name, content)
+                           for anchor, name, content, _children in rendered]))
+    return [(anchor, name, contents if content is None else content, children)
+            for anchor, name, content, children in rendered]
 
 
 def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = None,
@@ -441,8 +473,14 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
     stamp = result.generated_at or datetime.now().strftime("%d.%m.%Y %H:%M")
     nav: List[str] = []
     body: List[str] = []
-    for anchor, name, content in entries:
-        nav.append(f'<li><a href="#{_escape(anchor)}">{_escape(name)}</a></li>')
+    for anchor, name, content, children in entries:
+        item = f'<li><a href="#{_escape(anchor)}">{_escape(name)}</a>'
+        if children:
+            item += '<ul>' + "".join(
+                f'<li><a href="#{_escape(child_anchor)}">'
+                f"{_escape(child_name)}</a></li>"
+                for child_anchor, child_name in children) + "</ul>"
+        nav.append(item + "</li>")
         body.append(f'<section id="{_escape(anchor)}"><h2>{_escape(name)}</h2>'
                     f"{content}</section>")
 
@@ -502,7 +540,19 @@ def export_html(result: AnalysisResult, path: str, focus: str = "",
     return path
 
 
-def default_html_name(result: AnalysisResult) -> str:
-    """Имя файла по умолчанию: ``pbi_report_<файл>_<дата>.html``."""
+def file_stem(stem: str, title: str = "") -> str:
+    """Часть имени файла: название отчёта из настроек или имя файла."""
+    value = (title or "").strip()
+    fallback = (stem or "report").strip() or "report"
+    if not value:
+        return fallback
+    cleaned = "".join(char if char.isalnum() or char in "._-" else "_"
+                      for char in value)
+    cleaned = "_".join(part for part in cleaned.split("_") if part)
+    return cleaned or fallback
+
+
+def default_html_name(result: AnalysisResult, title: str = "") -> str:
+    """Имя файла по умолчанию: ``FSD_<отчёт>_<дата>.html``."""
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    return f"pbi_report_{result.stem or 'report'}_{stamp}.html"
+    return f"FSD_{file_stem(result.stem, title)}_{stamp}.html"

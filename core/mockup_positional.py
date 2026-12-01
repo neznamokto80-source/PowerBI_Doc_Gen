@@ -3,13 +3,17 @@
 Второй режим макета показывает, как элементы расположены на листе: позиция и
 размер блока считаются в процентах от размеров листа, поэтому макет
 масштабируется под любую ширину страницы.
+
+Контейнер-группа на макете не рисуется: вместо неё выводятся все вложенные
+визуалы по слоям. Координаты детей в Layout локальны внутри группы, поэтому
+перед расчётом процентов они суммируются по цепочке родителей.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Dict, List
 
-from core.schema import PageDoc, grid_anchor
+from core.schema import PageDoc, VisualDoc, grid_anchor, mockup_box_id
 
 # Цветовые семейства визуалов: (заливка, рамка, подпись)
 FAMILIES: Dict[str, tuple] = {
@@ -20,6 +24,7 @@ FAMILIES: Dict[str, tuple] = {
     "text": ("#ededed", "#bfbfbf", "Текст/фигура"),
     "filter": ("#d9e1f2", "#8ea9db", "Фильтр"),
     "image": ("#e7e6e6", "#b7b7b7", "Изображение"),
+    "group": ("#f7f7fa", "#8b93a1", "Группа"),
     "other": ("#f2f2f2", "#c9ced6", "Визуал"),
 }
 
@@ -57,6 +62,34 @@ def family_label(family: str) -> str:
     return FAMILIES.get(family, FAMILIES["other"])[2]
 
 
+def visual_label(visual: VisualDoc) -> str:
+    """Подпись блока: тип и заголовок (для группы — её название)."""
+    visual_type = (visual.visual_type or "").strip() or "Визуал"
+    title = (visual.title or "").strip()
+    if visual.is_group:
+        return f"Группа: {title}" if title else "Группа"
+    return f"{visual_type} ({title})" if title else visual_type
+
+
+def visible_visuals(page: PageDoc) -> List[VisualDoc]:
+    """Элементы, которые рисуются на макете.
+
+    Группа с детьми на макет не попадает — вместо неё рисуется каждый
+    вложенный элемент. Группа без детей остаётся рамкой.
+    """
+    result: List[VisualDoc] = []
+    for visual in page.visuals:
+        if visual.is_group and page.children_of(visual.visual_id):
+            continue
+        result.append(visual)
+    return result
+
+
+def page_visual_count(page: PageDoc) -> int:
+    """Количество визуальных элементов на макете листа."""
+    return len(visible_visuals(page))
+
+
 @dataclass
 class Box:
     """Блок макета в процентах от размеров листа."""
@@ -71,6 +104,8 @@ class Box:
     title: str = ""
     visual_id: str = ""
     anchor: str = ""
+    box_id: str = ""
+    z: int = 0
 
     @property
     def fill(self) -> str:
@@ -86,13 +121,28 @@ def _clamp(value: float, low: float = 0.0, high: float = 100.0) -> float:
 
 
 def page_boxes(page: PageDoc) -> List[Box]:
-    """Блоки листа в процентах: позиция, размер, подписи."""
+    """Блоки листа в процентах: позиция, размер, подписи.
+
+    Порядок блоков — по слою (``z``): сначала фоновые фигуры, затем
+    карточки и тексты поверх них; так же они рисуются в HTML и Excel.
+    """
     page_width = page.width or 1280.0
     page_height = page.height or 720.0
     boxes: List[Box] = []
-    for index, visual in enumerate(page.visuals, start=1):
-        left = _clamp(visual.x / page_width * 100)
-        top = _clamp(visual.y / page_height * 100)
+    ordered = sorted(
+        visible_visuals(page),
+        key=lambda item: (item.z, round(page.absolute_geometry(item)[1], 2),
+                          round(page.absolute_geometry(item)[0], 2),
+                          item.visual_id),
+    )
+    # Номер для якоря — позиция контейнера в листе (группы тоже считаются).
+    index_by_id = {visual.visual_id: number
+                   for number, visual in enumerate(page.visuals, start=1)}
+    for visual in ordered:
+        number = index_by_id.get(visual.visual_id, 1)
+        absolute_x, absolute_y = page.absolute_geometry(visual)
+        left = _clamp(absolute_x / page_width * 100)
+        top = _clamp(absolute_y / page_height * 100)
         width = _clamp(visual.width / page_width * 100)
         height = _clamp(visual.height / page_height * 100)
         # Минимальный размер, чтобы мелкие элементы оставались видны.
@@ -102,19 +152,24 @@ def page_boxes(page: PageDoc) -> List[Box]:
             width = max(100 - left, 3.0)
         if top + height > 100:
             height = max(100 - top, 2.5)
-        family = visual_family(visual.visual_type)
-        fields = ", ".join(item.display_name or item.field for item in visual.fields[:4])
+        family = ("group" if visual.is_group
+                  else visual_family(visual.visual_type))
+        fields = ", ".join(item.display_name or item.field
+                           for item in visual.fields[:4])
         boxes.append(Box(
             left=round(left, 2),
             top=round(top, 2),
             width=round(width, 2),
             height=round(height, 2),
-            label=visual.title or family_label(family),
-            sublabel=visual.visual_type or "",
+            label=visual_label(visual),
+            sublabel=("группа" if visual.is_group
+                      else (visual.visual_type or "")),
             family=family,
             title=fields,
             visual_id=visual.visual_id,
-            anchor=grid_anchor(page, visual, index),
+            anchor=grid_anchor(page, visual, number),
+            box_id=mockup_box_id(visual),
+            z=visual.z,
         ))
     return boxes
 
@@ -132,19 +187,19 @@ def render_html(page: PageDoc) -> str:
         target = f' href="#{_escape(box.anchor)}"' if box.anchor else ""
         tag = "a" if box.anchor else "div"
         parts.append(
-            f'<{tag} class="mockup-box"{target} style="left:{box.left}%;top:{box.top}%;'
+            f'<{tag} class="mockup-box" id="{_escape(box.box_id)}"{target} '
+            f'style="left:{box.left}%;top:{box.top}%;'
             f'width:{box.width}%;height:{box.height}%;background:{box.fill};'
-            f'border-color:{box.border}"{tooltip}>'
+            f'border-color:{box.border};z-index:{box.z}"{tooltip}>'
             f'<span class="mockup-box-label">{_escape(box.label)}</span>'
             f'<span class="mockup-box-type">{_escape(box.sublabel)}</span>'
             f'</{tag}>'
         )
     parts.append("</div>")
-    parts.append(
-        '<p class="mockup-note">Блоки расположены пропорционально координатам '
-        f'листа ({page.size}). Цвет — семейство визуала, подпись — заголовок. '
-        "Клик по блоку ведёт к строке в структуре листа.</p>"
-    )
+    note = ("Блоки расположены пропорционально координатам листа "
+            f"({page.size}). Цвет — семейство визуала, подпись — заголовок. "
+            "Клик по блоку ведёт к строке в структуре листа.")
+    parts.append(f'<p class="mockup-note">{_escape(note)}</p>')
     return "".join(parts)
 
 
@@ -155,7 +210,7 @@ def _escape(text: str) -> str:
 
 
 def render_excel_blocks(page: PageDoc) -> List[tuple]:
-    """Блоки для Excel: (строка, колонка, строк_объединения, колонок, подпись)."""
+    """Блоки для Excel: (строка, колонка, строк, колонок, подпись, цвет, ID)."""
     columns = 40
     rows = 26
     blocks: List[tuple] = []
@@ -168,6 +223,7 @@ def render_excel_blocks(page: PageDoc) -> List[tuple]:
             width = columns - column + 1
         if row + height - 1 > rows:
             height = rows - row + 1
-        label = box.label if box.sublabel else f"{box.label} ({box.sublabel})"
-        blocks.append((row, column, height, width, label, box.fill))
+        label = (f"{box.label} ({box.sublabel})" if box.sublabel
+                 else box.label)
+        blocks.append((row, column, height, width, label, box.fill, box.box_id))
     return blocks

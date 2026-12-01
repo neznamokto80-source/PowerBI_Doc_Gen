@@ -33,6 +33,9 @@
 | `FRAGMENT_CHANGED` | `'Изменено'` |
 | `FRAGMENT_ADDED` | `'Добавлено'` |
 | `FRAGMENT_REMOVED` | `'Удалено'` |
+| `_M_STEP` | `re.compile('(?m)^\\s*([A-Za-zА-Яа-яЁё_][\\w.]*)\\s*=(?!=)')` |
+| `_DAX_FUNC` | `re.compile('\\b([A-Za-z_][\\w.]*)\\s*\\(')` |
+| `_DAX_REF` | `re.compile('\\[([^\\]]+)\\]')` |
 | `_TOKEN` | `re.compile('//[^\\n]*\|--[^\\n]*\|/\\*.*?\\*/\|"(?:[^"]\|"")*"\|\'(?:[^\']\|\'\')*\'\|\` |
 
 ## Класс `Fragment`
@@ -84,6 +87,49 @@ def semantic_changed(old: str, new: str) -> bool
 
 Отличаются ли выражения по существу (без учёта пробелов и регистра).
 
+## `m_steps()`
+
+*Сигнатура:*
+
+```python
+def m_steps(expression: str) -> dict
+```
+
+Шаги ``let`` запроса M: имя → тело шага.
+
+Сравнение по шагам читается как обычный diff кода: видно, какой шаг
+переписан, а не какой кусок текста сдвинулся.
+
+## `diff_m_steps()`
+
+*Сигнатура:*
+
+```python
+def diff_m_steps(old: str, new: str) -> List[Tuple[str, str]]
+```
+
+Добавленные, удалённые и изменённые шаги M.
+
+## `dax_elements()`
+
+*Сигнатура:*
+
+```python
+def dax_elements(text: str) -> Tuple[set, set]
+```
+
+Функции и ссылки DAX: ``{sum, divide}`` и ``{Сумма, Итог}``.
+
+## `diff_dax()`
+
+*Сигнатура:*
+
+```python
+def diff_dax(old: str, new: str) -> List[Tuple[str, str]]
+```
+
+Изменения дерева DAX: функции и ссылки, а не сырые токены.
+
 ## `highlight_html()`
 
 *Сигнатура:*
@@ -115,3 +161,4 @@ def flush() -> None
 
 - [`core.diff`](diff.md)
 - [`tests.test_advanced_diff`](../tests/test_advanced_diff.md)
+- [`tests.test_release`](../tests/test_release.md)

@@ -42,11 +42,12 @@ class CompareWorker(QThread):
     finishedOk = pyqtSignal(object)
     failed = pyqtSignal(str)
 
-    def __init__(self, old, new_path: str, parent=None):
+    def __init__(self, old, new_path: str, parent=None, rename_map=None):
         super().__init__(parent)
         # «Было» — путь к файлу или уже разобранный отчёт из «Документировать».
         self.old = old
         self.new_path = new_path
+        self.rename_map = rename_map
 
     def run(self) -> None:  # pragma: no cover - требует запуска Qt
         try:
@@ -70,7 +71,7 @@ class CompareWorker(QThread):
                 f"Разбор «стало»: {os.path.basename(self.new_path)}…")
             new = self._load(self.new_path)
             self.progress.emit("Сравнение разделов…")
-            diff = compare(old, new)
+            diff = compare(old, new, rename_map=self.rename_map)
         except (AnalysisError, SnapshotError) as error:
             self.failed.emit(str(error))
         except Exception as error:  # непредвиденное — показываем, не падаем

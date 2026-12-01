@@ -1,20 +1,43 @@
 import pytest
 
 from core.analyzer import AnalysisError, analyze, detect_file_kind
+from core.schema import stable_id
 
 
 def test_detect_kind(sample_pbit):
     assert detect_file_kind(sample_pbit) == "PBIT"
 
 
-def test_ids_are_assigned(sample_result):
+def test_ids_are_stable_and_independent_of_order(sample_result):
+    """ID — хеш от имени, а не номер объекта в модели."""
     model = sample_result.model
-    assert model.table("Продажи").table_id == "s1"
-    assert model.table("Календарь").table_id == "s2"
+    assert model.table("Продажи").table_id == stable_id("table", "Продажи")
+    assert model.table("Календарь").table_id == stable_id("table", "Календарь")
     assert [column.column_id for column in model.table("Продажи").columns] == [
-        "A101", "A102", "A103"]
-    assert [measure.measure_id for measure in model.all_measures] == ["M1", "M2"]
-    assert model.measure("Итог").table_id == "s1"
+        stable_id("column", "Продажи", "Дата"),
+        stable_id("column", "Продажи", "Сумма"),
+        stable_id("column", "Продажи", "Маржа"),
+    ]
+    assert [measure.measure_id for measure in model.all_measures] == [
+        stable_id("measure", "Итог"),
+        stable_id("measure", "Маржа %"),
+    ]
+    assert model.measure("Итог").table_id == model.table("Продажи").table_id
+
+
+def test_ids_do_not_change_when_object_is_inserted(sample_result):
+    """Вставка таблицы не сдвигает ID остальных объектов."""
+    from copy import deepcopy
+
+    from core.schema import TableDoc
+
+    new = deepcopy(sample_result)
+    new.model.tables.insert(0, TableDoc(name="Новая"))
+    from core.analyzer import assign_ids
+
+    assign_ids(new.model)
+    assert new.model.table("Продажи").table_id == \
+        sample_result.model.table("Продажи").table_id
 
 
 def test_counters(sample_result):
@@ -31,8 +54,8 @@ def test_counters(sample_result):
 def test_visual_fields_resolved(sample_result):
     page = sample_result.report.pages[0]
     chart = page.visuals[0]
-    assert chart.fields[0].field_id == "A201"
-    assert chart.fields[1].field_id == "M1"
+    assert chart.fields[0].field_id == stable_id("column", "Календарь", "Дата")
+    assert chart.fields[1].field_id == stable_id("measure", "Итог")
     assert chart.fields[1].display_name == "Итог"
 
 

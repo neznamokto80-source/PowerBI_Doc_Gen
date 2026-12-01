@@ -12,7 +12,7 @@ from core.diff import (ADDED, CHANGED, REMOVED, build_diff_html, compare,
                        export_diff_html)
 from core.document import cell_text
 from core.export_excel import export_diff_excel
-from core.schema import ColumnDoc
+from core.schema import ColumnDoc, stable_id
 
 
 def block_rows(diff, section_name):
@@ -53,8 +53,10 @@ def test_measure_and_description_changes(sample_result):
 def test_added_and_removed_objects(sample_result):
     new = deepcopy(sample_result)
     table = new.model.table("Продажи")
-    table.columns.append(ColumnDoc(name="Скидка", table="Продажи",
-                                   column_id="A199", table_id="s1"))
+    table.columns.append(ColumnDoc(
+        name="Скидка", table="Продажи",
+        column_id=stable_id("column", "Продажи", "Скидка"),
+        table_id=stable_id("table", "Продажи")))
     table.measures.pop()  # «Маржа %»
 
     diff = compare(sample_result, new)
@@ -140,10 +142,13 @@ def test_diff_html_export(sample_result, tmp_path):
     assert "Сводка изменений" in html
     assert 'id="pbi-filter"' not in html
     assert "hashchange" in html
-    # В выгрузке есть и полная документация версии «стало».
+    # В выгрузке есть и полное «Содержание» версии «стало».
     assert 'id="sec-mery"' in html
-    assert "Документация «стало»" in html
+    assert "<h3>Содержание</h3>" in html
+    assert "Документация «стало»" not in html
     assert "Формула (DAX)" in html
+    # Сначала содержание, затем блок изменений.
+    assert html.index("<h3>Содержание</h3>") < html.index("<h3>Изменения</h3>")
     # Строки изменений подсвечены и в HTML.
     assert "background:#fff8e1" in html
 
@@ -151,7 +156,7 @@ def test_diff_html_export(sample_result, tmp_path):
     content = Path(path).read_text(encoding="utf-8")
     assert content.startswith("<style>")
     assert "Сравнение версий отчёта" in content
-    assert default_diff_name(diff).startswith("diff_sample_")
+    assert default_diff_name(diff).startswith("FSD_sample_")
 
 
 def test_diff_excel_contains_changes_and_new_document(sample_result, tmp_path):
@@ -171,5 +176,5 @@ def test_diff_excel_contains_changes_and_new_document(sample_result, tmp_path):
                     if len(row) > 2 and row[1].value == CHANGED
                     and row[2].value == "Формула"]
     assert changed_rows and changed_rows[0][0].fill.patternType == "solid"
-    assert default_diff_excel_name(diff).startswith("diff_sample_")
+    assert default_diff_excel_name(diff).startswith("FSD_sample_")
     assert default_diff_excel_name(diff).endswith(".xlsx")

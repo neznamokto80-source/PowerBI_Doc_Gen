@@ -30,7 +30,7 @@ ID-схема совпадает с принятой в документации
 - from [`core.lineage`](lineage.md) import build_lineage, name_key
 - from [`core.pbit_reader`](pbit_reader.md) import MODEL_PART, PbitReadError, normalize_name, read_package
 - from [`core.pbix_reader`](pbix_reader.md) import PbixReadError, pbix_absent_report_reason, read_pbix
-- from [`core.schema`](schema.md) import AnalysisResult, FILE_KIND_PBIT, FILE_KIND_PBIX, ModelDoc, ReportDoc
+- from [`core.schema`](schema.md) import AnalysisResult, FILE_KIND_PBIT, FILE_KIND_PBIX, ModelDoc, ReportDoc, stable_id
 
 ## Класс `AnalysisError`
 
@@ -66,7 +66,10 @@ def detect_file_kind(path: str) -> str
 def assign_ids(model: ModelDoc) -> None
 ```
 
-Присвоить сквозные ID таблицам, столбцам и мерам.
+Присвоить сквозные стабильные ID таблицам, столбцам и мерам.
+
+ID — короткий хеш от типа и имени/пути объекта, поэтому вставка таблицы
+или меры не сдвигает сотни якорей и ссылок между версиями документа.
 
 ## `_split_ref()`
 

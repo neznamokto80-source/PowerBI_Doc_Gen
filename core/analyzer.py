@@ -21,6 +21,7 @@ from core.schema import (
     FILE_KIND_PBIX,
     ModelDoc,
     ReportDoc,
+    stable_id,
 )
 
 ProgressCallback = Callable[[str], None]
@@ -58,14 +59,18 @@ def detect_file_kind(path: str) -> str:
 
 
 def assign_ids(model: ModelDoc) -> None:
-    """Присвоить сквозные ID таблицам, столбцам и мерам."""
-    for table_index, table in enumerate(model.tables, start=1):
-        table.table_id = f"s{table_index}"
-        for column_index, column in enumerate(table.columns, start=1):
+    """Присвоить сквозные стабильные ID таблицам, столбцам и мерам.
+
+    ID — короткий хеш от типа и имени/пути объекта, поэтому вставка таблицы
+    или меры не сдвигает сотни якорей и ссылок между версиями документа.
+    """
+    for table in model.tables:
+        table.table_id = stable_id("table", table.name)
+        for column in table.columns:
             column.table_id = table.table_id
-            column.column_id = f"A{table_index}{column_index:02d}"
-    for measure_index, measure in enumerate(model.all_measures, start=1):
-        measure.measure_id = f"M{measure_index}"
+            column.column_id = stable_id("column", table.name, column.name)
+    for measure in model.all_measures:
+        measure.measure_id = stable_id("measure", measure.name)
         table = model.table(measure.table)
         measure.table_id = table.table_id if table is not None else ""
 
@@ -103,26 +108,32 @@ def _resolve_field(model: ModelDoc, query_ref: str):
 
     for table, field in candidates:
         name = _split_ref(field)
-        if name.startswith("!"):
-            name = name[1:]
-        if not name:
-            continue
-        folded = name.casefold()
-        if table is not None:
-            for measure in table.measures:
-                if measure.name.casefold() == folded:
-                    return table, measure.name, measure.measure_id, measure.table_id
-            for column in table.columns:
-                if column.name.casefold() == folded:
-                    return table, column.name, column.column_id, column.table_id
-        key = name_key(name)
-        for measure in model.all_measures:
-            if name_key(measure.name) == key:
-                owner = model.table(measure.table)
-                return owner, measure.name, measure.measure_id, measure.table_id
-        for column in model.all_columns:
-            if column.name.casefold() == folded and (table is None or column.table == table.name):
-                return model.table(column.table), column.name, column.column_id, column.table_id
+        # Ведущий «!» — пометка меры в Layout, но у меры может быть своё
+        # имя «!!», поэтому сначала пробуем имя как есть.
+        variants = [name]
+        if len(name) > 1 and name.startswith("!"):
+            variants.append(name[1:])
+        for variant in variants:
+            if not variant:
+                continue
+            folded = variant.casefold()
+            if table is not None:
+                for measure in table.measures:
+                    if measure.name.casefold() == folded:
+                        return table, measure.name, measure.measure_id, measure.table_id
+                for column in table.columns:
+                    if column.name.casefold() == folded:
+                        return table, column.name, column.column_id, column.table_id
+            key = name_key(variant)
+            for measure in model.all_measures:
+                if name_key(measure.name) == key:
+                    owner = model.table(measure.table)
+                    return owner, measure.name, measure.measure_id, measure.table_id
+            for column in model.all_columns:
+                if (column.name.casefold() == folded
+                        and (table is None or column.table == table.name)):
+                    return (model.table(column.table), column.name,
+                            column.column_id, column.table_id)
 
     # queryRef иногда хранит искажённый префикс вместо настоящего имени:
     # «! Меры SQL.100.1 точка безубыточности» при мере «700.1 точка
@@ -153,7 +164,10 @@ def _enrich_visual_fields(result: AnalysisResult, warnings: List[str]) -> None:
             for item in visual.fields:
                 resolved = _resolve_field(model, item.query_ref)
                 if resolved is None:
-                    if item.query_ref:
+                    # Агрегат вида «Sum(Таблица.поле)» — не объект модели:
+                    # ID у него нет, предупреждать не о чем.
+                    aggregated = "(" in item.query_ref and ")" in item.query_ref
+                    if item.query_ref and not aggregated:
                         warnings.append(
                             f"Поле «{item.query_ref}» не найдено в модели "
                             f"(лист «{page.name}»).")
@@ -190,6 +204,7 @@ def analyze(path: str, progress: Optional[ProgressCallback] = None,
 
         _notify(progress, "Разбор слоя отчёта…")
         report = pbit_report.parse_report(package.layout)
+        report.dax_queries = list(package.dax_queries.items())
         if not package.layout:
             report.has_report_layer = False
             report.absent_reason = "В пакете нет части Report/Layout."

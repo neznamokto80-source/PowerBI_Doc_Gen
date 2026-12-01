@@ -35,6 +35,7 @@
 - from [`core.diff`](diff.md) import ADDED, CHANGED, HEADERS, REMOVED, DiffResult, _summary_section
 - from [`core.document`](document.md) import Section, build_document, cell_text
 - from [`core.schema`](schema.md) import AnalysisResult, section_anchor
+- from [`core.severity`](severity.md) import classify
 
 ## Константы
 

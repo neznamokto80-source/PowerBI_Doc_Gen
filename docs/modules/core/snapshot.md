@@ -140,7 +140,7 @@ def _visual_field(item: VisualFieldDoc) -> Dict[str, Any]
 def _visual_filter(item: VisualFilterDoc) -> Dict[str, Any]
 ```
 
-Вспомогательная функция «visual filter». Принимает: `item`. Возвращает `Dict[str, Any]`. Вызывается из: `_visual`. Структура: строк: 7.
+Вспомогательная функция «visual filter». Принимает: `item`. Возвращает `Dict[str, Any]`. Вызывается из: `_page`, `_visual`. Структура: строк: 7.
 
 ## `_visual()`
 
@@ -150,7 +150,7 @@ def _visual_filter(item: VisualFilterDoc) -> Dict[str, Any]
 def _visual(visual: VisualDoc) -> Dict[str, Any]
 ```
 
-Вспомогательная функция «visual». Принимает: `visual`. Возвращает `Dict[str, Any]`. Вызывает: `_visual_field`, `_visual_filter`. Вызывается из: `_page`. Структура: строк: 14.
+Вспомогательная функция «visual». Принимает: `visual`. Возвращает `Dict[str, Any]`. Вызывает: `_visual_field`, `_visual_filter`. Вызывается из: `_page`. Структура: строк: 16.
 
 ## `_page()`
 
@@ -160,7 +160,7 @@ def _visual(visual: VisualDoc) -> Dict[str, Any]
 def _page(page: PageDoc) -> Dict[str, Any]
 ```
 
-Вспомогательная функция «page». Принимает: `page`. Возвращает `Dict[str, Any]`. Вызывает: `_visual`. Вызывается из: `to_dict`. Структура: строк: 11.
+Вспомогательная функция «page». Принимает: `page`. Возвращает `Dict[str, Any]`. Вызывает: `_visual`, `_visual_filter`. Вызывается из: `to_dict`. Структура: строк: 12.
 
 ## `_conditional_format()`
 
@@ -320,7 +320,7 @@ def _read_visual_field(data: Dict[str, Any]) -> VisualFieldDoc
 def _read_visual_filter(data: Dict[str, Any]) -> VisualFilterDoc
 ```
 
-Вспомогательная функция «read visual filter»: читает. Что делает: создаёт `VisualFilterDoc`. Принимает: `data`. Возвращает `VisualFilterDoc`. Вызывает: `_text`. Вызывается из: `_read_visual`. Структура: строк: 7.
+Вспомогательная функция «read visual filter»: читает. Что делает: создаёт `VisualFilterDoc`. Принимает: `data`. Возвращает `VisualFilterDoc`. Вызывает: `_text`. Вызывается из: `_read_page`, `_read_visual`. Структура: строк: 7.
 
 ## `_read_visual()`
 
@@ -330,7 +330,7 @@ def _read_visual_filter(data: Dict[str, Any]) -> VisualFilterDoc
 def _read_visual(data: Dict[str, Any]) -> VisualDoc
 ```
 
-Вспомогательная функция «read visual»: читает. Что делает: создаёт `VisualDoc`. Принимает: `data`. Возвращает `VisualDoc`. Вызывает: `_text`, `_number`, `_read_visual_field`, `_as_dict`, `_as_list`, `_read_visual_filter`. Вызывается из: `_read_page`. Структура: строк: 16.
+Вспомогательная функция «read visual»: читает. Что делает: создаёт `VisualDoc`. Принимает: `data`. Возвращает `VisualDoc`. Вызывает: `_text`, `_number`, `_read_visual_field`, `_as_dict`, `_as_list`, `_read_visual_filter`. Вызывается из: `_read_page`. Структура: строк: 18.
 
 ## `_read_page()`
 
@@ -340,7 +340,7 @@ def _read_visual(data: Dict[str, Any]) -> VisualDoc
 def _read_page(data: Dict[str, Any]) -> PageDoc
 ```
 
-Вспомогательная функция «read page»: читает. Что делает: создаёт `PageDoc`. Принимает: `data`. Возвращает `PageDoc`. Вызывает: `_text`, `_number`, `_read_visual`, `_as_dict`, `_as_list`. Вызывается из: `from_dict`. Структура: строк: 12.
+Вспомогательная функция «read page»: читает. Что делает: создаёт `PageDoc`. Принимает: `data`. Возвращает `PageDoc`. Вызывает: `_text`, `_number`, `_read_visual`, `_as_dict`, `_as_list`, `_read_visual_filter`. Вызывается из: `from_dict`. Структура: строк: 14.
 
 ## `_read_conditional_format()`
 
@@ -422,3 +422,4 @@ def snapshot_stamp() -> str
 - [`gui.views.export`](../gui/views/export.md)
 - [`gui.worker`](../gui/worker.md)
 - [`tests.test_advanced_diff`](../tests/test_advanced_diff.md)
+- [`tests.test_release`](../tests/test_release.md)

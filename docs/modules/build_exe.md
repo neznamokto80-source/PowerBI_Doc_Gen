@@ -135,7 +135,7 @@ def _build_gui(onefile: bool) -> bool
 def main() -> None
 ```
 
-Функция «main». Возвращает `None`. Вызывает: `clean`, `_ensure_pyinstaller`, `_build_gui`, `_after`. Структура: ветвлений: 3, строк: 21.
+Функция «main». Возвращает `None`. Вызывает: `clean`, `_ensure_pyinstaller`, `_build_gui`, `_after`. Вызывается из: `test_ci_check_exit_codes`, `test_ci_check_reports_bad_source`. Структура: ветвлений: 3, строк: 21.
 
 ## `_after()`
 

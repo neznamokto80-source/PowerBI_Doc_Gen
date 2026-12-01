@@ -103,7 +103,7 @@ def row(self) -> Tuple[str, ...]
 def add_node(self, node_id: str, node_type: str, name: str) -> str
 ```
 
-Функция «add node»: добавляет. Что делает: создаёт `LineageNode`. Принимает: `node_id`, `node_type`, `name`. Возвращает `str`. Вызывается из: `build_lineage`. Структура: ветвлений: 1, строк: 4.
+Функция «add node»: добавляет. Что делает: создаёт `LineageNode`. Принимает: `node_id`, `node_type`, `name`. Возвращает `str`. Вызывается из: `_add_parameter_edges`, `build_lineage`. Структура: ветвлений: 1, строк: 4.
 
 #### `add_edge()`
 
@@ -113,7 +113,7 @@ def add_node(self, node_id: str, node_type: str, name: str) -> str
 def add_edge(self, source_id: str, target_id: str, relation: str, context: str='') -> None
 ```
 
-Функция «add edge»: добавляет. Что делает: создаёт `LineageEdge`. Принимает: `source_id`, `target_id`, `relation`, `context`. Возвращает `None`. Вызывается из: `build_lineage`. Структура: ветвлений: 2, строк: 20.
+Функция «add edge»: добавляет. Что делает: создаёт `LineageEdge`. Принимает: `source_id`, `target_id`, `relation`, `context`. Возвращает `None`. Вызывается из: `_add_conditional_edges`, `_add_parameter_edges`, `_add_security_edges`, `_add_sort_edges`, `build_lineage`. Структура: ветвлений: 2, строк: 20.
 
 #### `_neighbours()`
 
@@ -255,6 +255,66 @@ def build_lineage(result: AnalysisResult) -> LineageGraph
 
 Построить граф зависимостей по результату анализа.
 
+## `_single_column_by_name()`
+
+*Сигнатура:*
+
+```python
+def _single_column_by_name(model: ModelDoc, name: str) -> Optional[ColumnDoc]
+```
+
+Столбец по имени, если оно однозначно во всей модели.
+
+## `_filter_target()`
+
+*Сигнатура:*
+
+```python
+def _filter_target(visual_filter: Any, columns: Dict[str, ColumnDoc]) -> str
+```
+
+ID столбца, на который ссылается фильтр.
+
+## `_add_conditional_edges()`
+
+*Сигнатура:*
+
+```python
+def _add_conditional_edges(result: AnalysisResult, graph: LineageGraph, columns: Dict[str, ColumnDoc], measures: Dict[str, MeasureDoc]) -> None
+```
+
+Условное форматирование — скрытое использование поля.
+
+## `_add_sort_edges()`
+
+*Сигнатура:*
+
+```python
+def _add_sort_edges(model: ModelDoc, graph: LineageGraph, columns: Dict[str, ColumnDoc]) -> None
+```
+
+Столбец сортировки другого столбца — зависимость модели.
+
+## `_add_security_edges()`
+
+*Сигнатура:*
+
+```python
+def _add_security_edges(model: ModelDoc, graph: LineageGraph, columns: Dict[str, ColumnDoc], measures: Dict[str, MeasureDoc], tables: Dict[str, Any]) -> None
+```
+
+RLS: поля из правил безопасности тоже используются.
+
+## `_add_parameter_edges()`
+
+*Сигнатура:*
+
+```python
+def _add_parameter_edges(model: ModelDoc, graph: LineageGraph) -> None
+```
+
+Параметры M, на которые ссылаются запросы таблиц.
+
 ## `lineage_section_rows()`
 
 *Сигнатура:*
@@ -270,4 +330,5 @@ def lineage_section_rows(graph: LineageGraph, focus: Optional[str]=None, directi
 - [`core.analyzer`](analyzer.md)
 - [`core.document`](document.md)
 - [`core.impact`](impact.md)
+- [`core.severity`](severity.md)
 - [`tests.test_lineage`](../tests/test_lineage.md)

@@ -91,6 +91,23 @@ def test_filters_summary():
     assert visual_filter.entity == "Календарь"
     assert visual_filter.property_name == "Дата"
     assert visual_filter.expression == "Дата IN (1, 2)"
+    assert visual_filter.scope == "Визуал"
+    assert "1" in visual_filter.condition and "2" in visual_filter.condition
+
+
+def test_slicer_without_condition_is_not_a_filter():
+    """Срез «все значения» (без ``filter.Where``) — не фильтр."""
+    from core.pbit_report import _parse_filters
+
+    raw = json.dumps([{
+        "name": "filterConfig",
+        "expression": {"Column": {
+            "Expression": {"SourceRef": {"Entity": "calendar"}},
+            "Property": "Date"}},
+        "type": "Categorical",
+        "isHiddenInViewMode": False,
+    }], ensure_ascii=False)
+    assert _parse_filters(raw, "Визуал") == []
 
 
 def test_conditional_formatting():

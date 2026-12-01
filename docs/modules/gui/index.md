@@ -14,7 +14,7 @@
 | [`shell.py`](shell.md) | Единое окно PowerBI DocGen. | 9 | 185 |
 | [`themes.py`](themes.md) | Темы GUI: тёмная (Catppuccin Mocha) и светлая (Catppuccin Latte). | 1 | 176 |
 | [`version.py`](version.md) | Версия приложения — единственный источник для pyproject и заголовков. | 1 | 13 |
-| [`worker.py`](worker.md) | Фоновые задачи: анализ файла и сравнение двух версий. | 5 | 86 |
+| [`worker.py`](worker.md) | Фоновые задачи: анализ файла и сравнение двух версий. | 5 | 87 |
 
 ## Подпакеты
 

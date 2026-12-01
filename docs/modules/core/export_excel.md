@@ -26,7 +26,8 @@
 
 - `from openpyxl import Workbook`
 - `from openpyxl.cell.cell import Cell`
-- `from openpyxl.styles import Alignment, Border, Font, PatternFill, Side`
+- `from openpyxl.chart import BarChart, Reference`
+- `from openpyxl.styles import Alignment, Border, Font, NamedStyle, PatternFill, Side`
 - `from openpyxl.utils import get_column_letter`
 - `from openpyxl.worksheet.worksheet import Worksheet`
 
@@ -59,6 +60,7 @@
 | `POSITIONAL_COLUMNS` | `40` |
 | `POSITIONAL_ROWS` | `26` |
 | `CHANGE_FILLS` | `{'Добавлено': PatternFill('solid', fgColor='D9EAD3'), 'Удалено': PatternFill('so` |
+| `SEVERITY_FILLS` | `{'Ломающее': PatternFill('solid', fgColor='E06666'), 'Потенциально ломающее': Pa` |
 
 ## `sheet_title()`
 
@@ -69,6 +71,19 @@ def sheet_title(name: str, used: set) -> str
 ```
 
 Безопасное уникальное имя листа Excel.
+
+## `_ensure_styles()`
+
+*Сигнатура:*
+
+```python
+def _ensure_styles(workbook: Any) -> None
+```
+
+Зарегистрировать именованные стили книги.
+
+Именованные стили одинаково выглядят во всех листах и позволяют менять
+оформление в одном месте — и в обычной книге, и в сравнении.
 
 ## `_set_widths()`
 
@@ -125,7 +140,7 @@ def _write_grid(ws: Worksheet, start_row: int, page: PageDoc, pending: Optional[
 *Сигнатура:*
 
 ```python
-def _write_positional(ws: Worksheet, start_row: int, page: PageDoc, start_column: int=POSITIONAL_COLUMN) -> int
+def _write_positional(ws: Worksheet, start_row: int, page: PageDoc, start_column: int=POSITIONAL_COLUMN, id_cells: Optional[Dict[str, Tuple[str, int]]]=None) -> int
 ```
 
 Расположение элементов: заливка ячеек пропорционально координатам.
@@ -161,10 +176,40 @@ def export_excel(result: AnalysisResult, path: str, focus: str='', mockup: bool=
 *Сигнатура:*
 
 ```python
-def default_excel_name(result: AnalysisResult) -> str
+def default_excel_name(result: AnalysisResult, title: str='') -> str
 ```
 
-Имя файла по умолчанию: ``pbi_report_<файл>_<дата>.xlsx``.
+Имя файла по умолчанию: ``FSD_<отчёт>_<дата>.xlsx``.
+
+## `_write_outline()`
+
+*Сигнатура:*
+
+```python
+def _write_outline(workbook: Workbook, sections: Sequence[Any], titles: Dict[int, str]) -> None
+```
+
+Лист «Оглавление»: номер, раздел и переход на его лист.
+
+## `_add_change_chart()`
+
+*Сигнатура:*
+
+```python
+def _add_change_chart(ws: Worksheet, diff: Any) -> None
+```
+
+Диаграмма «Изменения по разделам» на листе сводки.
+
+## `_severity_column()`
+
+*Сигнатура:*
+
+```python
+def _severity_column(ws: Worksheet) -> Optional[int]
+```
+
+Номер колонки «Критичность» по заголовку листа.
 
 ## `_paint_changes()`
 
@@ -174,7 +219,7 @@ def default_excel_name(result: AnalysisResult) -> str
 def _paint_changes(ws: Worksheet) -> None
 ```
 
-Подсветить строки изменений по значению колонки «Изменение».
+Подсветить строки по виду изменения, а ячейку — по критичности.
 
 ## `export_diff_excel()`
 

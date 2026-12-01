@@ -14,7 +14,8 @@ def test_grid_starts_with_zone(sample_result):
 def test_grid_marks_filters(sample_result):
     page = sample_result.report.pages[0]
     rows = build_grid(page)
-    assert any("Фильтр" in row.cells for row in rows)
+    assert any(any(str(cell).startswith("Фильтр") for cell in row.cells)
+               for row in rows)
 
 
 def test_grid_links_visual_and_field(sample_result):
@@ -41,6 +42,28 @@ def test_boxes_are_percentages(sample_result):
     assert boxes[1].family == "table"
 
 
+def test_group_is_expanded_into_children():
+    """Группа не рисуется; дети стоят по абсолютным координатам группы."""
+    from core.schema import PageDoc, VisualDoc
+
+    page = PageDoc(page_id="p1", display_name="Лист", width=1000, height=500)
+    page.visuals = [
+        VisualDoc(visual_id="g1", visual_type="group", title="Доход",
+                  is_group=True, x=100, y=50, width=400, height=200, z=10),
+        VisualDoc(visual_id="c1", visual_type="multiRowCard", title="Доход",
+                  x=0, y=0, width=400, height=100, z=0,
+                  parent_group_id="g1"),
+        VisualDoc(visual_id="c2", visual_type="multiRowCard",
+                  x=0, y=100, width=400, height=100, z=1,
+                  parent_group_id="g1"),
+    ]
+    boxes = page_boxes(page)
+    assert [box.visual_id for box in boxes] == ["c1", "c2"]
+    assert (boxes[0].left, boxes[0].top) == (10.0, 10.0)
+    assert boxes[1].top == 30.0
+    assert boxes[0].box_id == "mockup-box-c1"
+
+
 def test_families():
     assert visual_family("columnChart") == "chart"
     assert visual_family("pivotTable") == "table"
@@ -56,6 +79,7 @@ def test_positional_html_and_excel(sample_result):
     assert 'class="mockup-box"' in html
     blocks = render_excel_blocks(page)
     assert len(blocks) == 2
-    row, column, height, width, label, color = blocks[0]
+    row, column, height, width, label, color, box_id = blocks[0]
+    assert box_id.startswith("mockup-box-")
     assert row >= 1 and column >= 1 and height >= 1 and width >= 2
     assert label

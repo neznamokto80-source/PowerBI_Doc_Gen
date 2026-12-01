@@ -79,7 +79,17 @@ def test_visual_fields_roles()
 def test_filters_summary()
 ```
 
-Тест-функция: проверяет сценарий «filters summary». Ничего не возвращает. Вызывает: `parse_report`, `layout`. Структура: строк: 8.
+Тест-функция: проверяет сценарий «filters summary». Ничего не возвращает. Вызывает: `parse_report`, `layout`. Структура: строк: 10.
+
+## `test_slicer_without_condition_is_not_a_filter()`
+
+*Сигнатура:*
+
+```python
+def test_slicer_without_condition_is_not_a_filter()
+```
+
+Срез «все значения» (без ``filter.Where``) — не фильтр.
 
 ## `test_conditional_formatting()`
 

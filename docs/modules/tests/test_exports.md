@@ -20,6 +20,16 @@
 
 - from [`core.export_excel`](../core/export_excel.md) import default_excel_name, export_excel
 - from [`core.export_html`](../core/export_html.md) import build_html, export_html
+- from [`core.schema`](../core/schema.md) import stable_id
+
+## Константы
+
+| Имя | Значение |
+| --- | --- |
+| `T_SALES` | `stable_id('table', 'Продажи')` |
+| `COL_SUM` | `stable_id('column', 'Продажи', 'Сумма')` |
+| `COL_MARGIN` | `stable_id('column', 'Продажи', 'Маржа')` |
+| `M_TOTAL` | `stable_id('measure', 'Итог')` |
 
 ## `block_row()`
 
@@ -111,6 +121,16 @@ def test_default_names_use_stem(sample_result)
 
 Тест-функция: проверяет сценарий «default names use stem». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `default_excel_name`. Структура: строк: 3.
 
+## `test_default_names_use_report_title()`
+
+*Сигнатура:*
+
+```python
+def test_default_names_use_report_title(sample_result)
+```
+
+Тест-функция: проверяет сценарий «default names use report title». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `default_html_name`, `default_excel_name`. Структура: строк: 7.
+
 ## `test_html_fragment_structure()`
 
 *Сигнатура:*
@@ -140,6 +160,16 @@ def test_visuals_section_has_no_placement(sample_result)
 ```
 
 Тест-функция: проверяет сценарий «visuals section has no placement». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `build_document`. Структура: строк: 5.
+
+## `test_deferred_section_has_subitems()`
+
+*Сигнатура:*
+
+```python
+def test_deferred_section_has_subitems(sample_result)
+```
+
+«Дополнительно» в содержании раскрывается подпунктами разделов.
 
 ## `test_html_grid_only()`
 
@@ -269,7 +299,7 @@ def test_all_objects_are_used_by_default(sample_result)
 def test_unused_objects_are_listed(sample_result)
 ```
 
-Тест-функция: проверяет сценарий «unused objects are listed». Что делает: создаёт `ColumnDoc`. Принимает: `sample_result`. Ничего не возвращает. Вызывает: `table`, `build_document`, `cell_text`. Структура: строк: 13.
+Тест-функция: проверяет сценарий «unused objects are listed». Что делает: создаёт `ColumnDoc`. Принимает: `sample_result`. Ничего не возвращает. Вызывает: `table`, `stable_id`, `build_document`, `cell_text`. Структура: строк: 14.
 
 ## `test_section_anchors_are_stable()`
 
