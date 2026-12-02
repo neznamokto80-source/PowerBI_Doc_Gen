@@ -27,7 +27,7 @@ def test_grid_links_visual_and_field(sample_result):
 
     measure_row = next(row for row in rows
                        if any("Итог" in cell for cell in row.cells))
-    assert "мера" in measure_row.cells[2]
+    assert "Σ" in measure_row.cells[2]  # значок меры вместо слова «мера»
     assert measure_row.links[2].startswith("#row-M")
 
 

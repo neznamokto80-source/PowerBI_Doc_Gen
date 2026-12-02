@@ -192,19 +192,25 @@ def render_html(page: PageDoc, grid: bool = True) -> str:
         target = (f' href="#{_escape(box.anchor)}"'
                   if box.anchor and grid else "")
         tag = "a" if target else "div"
+        # Кнопка поднимает блок над соседями: наложения слоёв в макете
+        # иначе не разобрать, а в GUI такой подъём уже есть.
         parts.append(
             f'<{tag} class="mockup-box" id="{_escape(box.box_id)}"{target} '
+            f'data-z="{box.z}" '
             f'style="left:{box.left}%;top:{box.top}%;'
             f'width:{box.width}%;height:{box.height}%;background:{box.fill};'
             f'border-color:{box.border};z-index:{box.z}"{tooltip}>'
             f'<span class="mockup-box-label">{_escape(box.label)}</span>'
+            '<span class="mockup-raise" role="button" tabindex="0" '
+            'title="На передний план" aria-label="На передний план">⤒</span>'
             f'</{tag}>'
         )
     parts.append("</div>")
     note = ("Блоки расположены пропорционально координатам листа "
             f"({page.size}). Цвет — семейство визуала, номер — как в структуре. "
-            + ("Клик по блоку ведёт к строке в структуре листа."
-               if grid else ""))
+            + ("Клик по блоку ведёт к строке в структуре листа. "
+               if grid else "")
+            + "Кнопка ⤒ в углу блока поднимает его на передний план.")
     parts.append(f'<p class="mockup-note">{_escape(note)}</p>')
     return "".join(parts)
 

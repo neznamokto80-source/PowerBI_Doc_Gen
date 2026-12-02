@@ -41,17 +41,18 @@ def test_relationship_type_and_direction_are_filled(sample_result):
                                "Направление фильтра"]
     row = section.rows[0]
     assert row[2] == "Активна"
-    assert row[3] == "многие к 1"
+    assert row[3] == "*:1"
     assert row[4] == "Односторонняя"
 
 
 def test_relationship_labels_default_when_missing():
     # Power BI не пишет кардинальности связи «многие к 1»: они по умолчанию.
-    assert RelationshipDoc().type_label == "многие к 1"
+    assert RelationshipDoc().type_label == "*:1"
     assert RelationshipDoc(from_cardinality="one",
-                           to_cardinality="one").type_label == "1 к 1"
-    assert RelationshipDoc(to_cardinality="many").type_label \
-        == "многие ко многим"
+                           to_cardinality="one").type_label == "1:1"
+    assert RelationshipDoc(to_cardinality="many").type_label == "*:*"
+    assert RelationshipDoc(from_cardinality="one",
+                           to_cardinality="many").type_label == "1:*"
     assert RelationshipDoc().direction_label == "Односторонняя"
     assert RelationshipDoc(cross_filter="bothDirections").direction_label \
         == "Двунаправленная"
@@ -123,8 +124,9 @@ def test_grid_field_shows_table_and_field(sample_result):
     """Поле в структуре записано как в модели: ``Таблица[Поле]``."""
     rows = build_grid(sample_result.report.pages[0])
     texts = [row.cells[2] for row in rows if row.kind == "row"]
-    assert "Календарь[Дата] · столбец" in texts
-    assert "Продажи[Итог] · мера" in texts
+    # Вид поля — значок, а не слово «· столбец».
+    assert "Календарь[Дата] ▦" in texts
+    assert "Продажи[Итог] Σ" in texts
 
 
 def test_parameter_field_in_y_is_shown(tmp_path):
@@ -146,7 +148,7 @@ def test_parameter_field_in_y_is_shown(tmp_path):
     rows = build_grid(result.report.pages[0])
     roles = {row.cells[1]: row.cells[2] for row in rows
              if row.visual_id == "v4" and row.kind == "row"}
-    assert roles["Y"] == "Параметр[Параметр] · поле"
+    assert roles["Y"] == "Параметр[Параметр] •"
 
 
 def test_dax_number_suffix_removed(tmp_path):

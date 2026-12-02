@@ -13,9 +13,11 @@
 """
 from __future__ import annotations
 
+import base64
 import html
 import os
 import re
+import sys
 from datetime import datetime
 from typing import Any, List, Optional, Sequence, Tuple
 
@@ -56,8 +58,11 @@ _STYLE = """
   .pbi-wrap{font-family:"Segoe UI",Arial,Calibri,sans-serif;color:#1f2937;line-height:1.6;
     max-width:none;width:100%;margin:0;padding:0;background:#fff}
   .pbi-wrap *{box-sizing:border-box}
-  .pbi-header{background:#001a3d;background:linear-gradient(120deg,#001a3d,#004b8f);
-    color:#fff;padding:26px 28px;border-radius:10px;margin-bottom:18px}
+  .pbi-header{position:relative;background:#001a3d;
+    background:linear-gradient(120deg,#001a3d,#004b8f);
+    color:#fff;padding:26px 96px 26px 28px;border-radius:10px;margin-bottom:18px}
+  .pbi-logo{position:absolute;right:26px;top:50%;transform:translateY(-50%);
+    width:52px;height:52px}
   .pbi-header h1{margin:0 0 6px;font-size:25px;color:#fff}
   .pbi-header p{margin:0;color:#cfe0f2;font-size:14px}
   .pbi-badge{display:inline-block;background:rgba(255,255,255,.16);
@@ -135,9 +140,10 @@ _STYLE = """
   .pbi-diagram-link.is-active .pbi-link-line{stroke:#0078d4;stroke-width:2.4}
   .pbi-diagram-link.is-active .pbi-link-arrow{fill:#0078d4}
   .pbi-rel-label.is-active{fill:#00325f}
-  .pbi-rel-field .pbi-field-bg{fill:transparent}
-  .pbi-rel-field.is-active .pbi-field-bg{fill:#dbeafe}
-  .pbi-rel-field.is-active text{fill:#00325f;font-weight:600}
+  .pbi-rel-field .pbi-field-bg{fill:#dbeafe}
+  .pbi-rel-field.is-active .pbi-field-bg{fill:#bfdbfe}
+  .pbi-rel-field.is-active .pbi-field-accent{fill:#00325f}
+  .pbi-rel-field.is-active text{fill:#00325f;font-weight:700}
   .pbi-wrap .mockup-zone{background:#e2efda;color:#0b3d66;font-weight:600}
   .pbi-wrap .mockup-section{background:#f2f2f2;color:#1f2430;font-weight:600}
   .pbi-wrap .mockup-h{background:#bdd7ee;color:#0b3d66;font-weight:600}
@@ -155,6 +161,14 @@ _STYLE = """
     box-shadow:0 0 0 2px rgba(0,120,212,.25);z-index:2}
   .mockup-box-label{display:block;font-weight:600;color:#1f2430;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis}
+  .mockup-raise{position:absolute;top:0;right:0;width:14px;height:14px;
+    line-height:12px;text-align:center;font-size:10px;font-weight:700;
+    border-radius:0 0 0 3px;background:rgba(0,120,212,.85);color:#fff;
+    cursor:pointer;display:none;user-select:none}
+  .mockup-box:hover .mockup-raise,.mockup-raise:focus{display:block}
+  .mockup-raise:hover{background:#0078d4}
+  .mockup-box.is-front{border-color:#00325f;
+    box-shadow:0 0 0 2px rgba(0,50,95,.35)}
   .mockup-box-type{display:block;color:#5b6472;font-size:8px;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis}
   .pbi-toc{background:#fff;border:1px solid #dfe3e8;border-radius:10px;padding:16px 14px;
@@ -267,6 +281,55 @@ _TOOLS_SCRIPT = """
   });}
 })();
 """.strip("\n")
+
+# Макет листа: кнопка ⤒ поднимает блок над соседями (наложения слоёв).
+_MOCKUP_SCRIPT = """
+(function(){
+  document.addEventListener('click',function(event){
+    var target=event.target;
+    var button=target&&target.closest?target.closest('.mockup-raise'):null;
+    if(!button){return;}
+    event.preventDefault();
+    event.stopPropagation();
+    var box=button.closest('.mockup-box');
+    var canvas=box&&box.parentElement;
+    if(!box||!canvas){return;}
+    var top=0;
+    canvas.querySelectorAll('.mockup-box').forEach(function(item){
+      top=Math.max(top,parseInt(item.style.zIndex||'0',10)||0);
+    });
+    box.style.zIndex=top+10;
+    box.classList.add('is-front');
+  });
+})();
+""".strip("\n")
+
+# Логотип в шапке документа: PNG в base64, чтобы фрагмент был самодостаточным.
+_LOGO_HTML: Optional[str] = None
+
+
+def _logo_html() -> str:
+    """Иконка приложения в шапке HTML (пусто, если файла нет)."""
+    global _LOGO_HTML
+    if _LOGO_HTML is None:
+        _LOGO_HTML = ""
+        roots: List[str] = [os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "assets")]
+        bundle = getattr(sys, "_MEIPASS", "")
+        if bundle:
+            roots.insert(0, os.path.join(bundle, "assets"))
+        for root in roots:
+            path = os.path.join(root, "PowerBI_DocGen_icon_64.png")
+            if not os.path.isfile(path):
+                continue
+            with open(path, "rb") as handle:
+                data = base64.b64encode(handle.read()).decode("ascii")
+            _LOGO_HTML = (f'<img class="pbi-logo" alt="" '
+                          f'src="data:image/png;base64,{data}">')
+            break
+    return _LOGO_HTML
+
 
 # Подсветка связи схемы модели: линия и оба поля связи в блоках таблиц.
 _DIAGRAM_SCRIPT = """
@@ -668,6 +731,7 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
         "<style>" + _STYLE + "</style>\n\n"
         '<div class="pbi-wrap" id="pbi-top" lang="ru">\n\n'
         '  <div class="pbi-header">\n'
+        f"    {_logo_html()}\n"
         f"    <h1>{_escape(doc_title)}</h1>\n"
         "    <p>Документация по отчёту · PowerBI DocGen</p>\n"
         f"    <div>{badges}</div>\n"
@@ -690,7 +754,8 @@ def build_html(result: AnalysisResult, sections: Optional[Sequence[Section]] = N
         f'  <div class="pbi-footer">{_escape(footer)}</div>\n\n'
         f"  <script>{_SCRIPT}</script>\n"
         f"  <script>{_TOOLS_SCRIPT}</script>\n"
-        f"  <script>{_DIAGRAM_SCRIPT}</script>\n\n"
+        f"  <script>{_DIAGRAM_SCRIPT}</script>\n"
+        f"  <script>{_MOCKUP_SCRIPT}</script>\n\n"
         "</div>\n"
     )
 

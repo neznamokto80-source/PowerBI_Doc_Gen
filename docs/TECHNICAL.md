@@ -5,7 +5,7 @@
 Подробное описание архитектуры — в
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Модулей: **65**, функций и методов: **845**, из них без докстринга в коде (описание строится по коду): **444**.
+Модулей: **66**, функций и методов: **867**, из них без докстринга в коде (описание строится по коду): **446**.
 
 ## Как обновлять
 
@@ -36,7 +36,7 @@ python tools/gen_module_docs.py
 - [`gui/`](modules/gui/index.md) — 7
   - [`gui/views/`](modules/gui/views/index.md) — 10
 - [`tests/`](modules/tests/index.md) — 17
-- [`tools/`](modules/tools/index.md) — 1
+- [`tools/`](modules/tools/index.md) — 2
 
 ## Архитектура
 
@@ -62,7 +62,7 @@ python tools/gen_module_docs.py
 | `core` | 28 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
 | `gui` | 17 | Интерфейс PowerBI DocGen (PyQt5). |
 | `tests` | 17 | Тесты PowerBI DocGen. |
-| `tools` | 1 | Пакет проекта |
+| `tools` | 2 | Пакет проекта |
 
 ## Покрытие докстрингами
 
@@ -149,4 +149,5 @@ python tools/gen_module_docs.py
 | [`tests/test_release.py`](modules/tests/test_release.md) | Критичность, риски публикации, аудит, карта переименований и CI-гейт. |
 | [`tests/test_sample_integration.py`](modules/tests/test_sample_integration.md) | Проверка на реальном шаблоне Power BI. |
 | [`tests/test_sections.py`](modules/tests/test_sections.md) | Разделы документа после объединения источников и связей. |
+| [`tools/gen_app_icon.py`](modules/tools/gen_app_icon.md) | Иконки приложения из ``assets/PowerBI_Doc_Gen_icon.svg``. |
 | [`tools/gen_module_docs.py`](modules/tools/gen_module_docs.md) | Генератор технической документации по всем Python-модулям проекта. |

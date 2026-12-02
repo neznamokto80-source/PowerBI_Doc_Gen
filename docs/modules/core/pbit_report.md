@@ -410,6 +410,20 @@ def _transform_filters(container: Dict[str, Any], scope: str='Визуал') -> 
 
 Фильтры из ``dataTransforms`` (выбор среза, диапазон дат).
 
+## `_slicer_object_filters()`
+
+*Сигнатура:*
+
+```python
+def _slicer_object_filters(single: Dict[str, Any]) -> List[VisualFilterDoc]
+```
+
+Фильтр среза, записанный в его оформлении (``objects.general``).
+
+У скрытого срезa-ползунка нет выбора в ``dataTransforms``: условие лежит
+в ``objects.general[].properties.filter.filter.Where``. Без разбора этого
+места фильтр скрытого срезa приписывался листу.
+
 ## `_transform_selection()`
 
 *Сигнатура:*
@@ -523,6 +537,20 @@ def _parse_conditional_formats(page: PageDoc, visual: VisualDoc, config: Dict[st
 
 Вспомогательная функция «parse conditional formats»: разбирает. Что делает: создаёт `ConditionalFormatDoc`. Принимает: `page`, `visual`, `config`. Возвращает `List[ConditionalFormatDoc]`. Вызывает: `_collect_conditionals`, `_condition_cases`, `element_label`. Вызывается из: `parse_report`. Структура: ветвлений: 2, циклов: 2, строк: 23.
 
+## `_slicer_hidden()`
+
+*Сигнатура:*
+
+```python
+def _slicer_hidden(single: Any) -> bool
+```
+
+Срез без шапки и ползунка: на листе его не видно.
+
+Power BI хранит такой фильтр-ползунок полноценным визуалом, но с
+``header.show`` и ``slider.show`` в ``false``. Пользователь не видит его
+в отчёте, а условие при этом действует — документ должен это сказать.
+
 ## `_page_hidden()`
 
 *Сигнатура:*
@@ -541,7 +569,7 @@ def _page_hidden(config: Dict[str, Any]) -> bool
 def _truthy(value: Any) -> bool
 ```
 
-Вспомогательная функция «truthy». Принимает: `value`. Возвращает `bool`. Вызывает: `_string`. Вызывается из: `_expression_is_parameter`, `_parse_columns`, `_parse_measures`, `_parse_relationships`, `parse_model`. Структура: ветвлений: 2, строк: 6.
+Вспомогательная функция «truthy». Принимает: `value`. Возвращает `bool`. Вызывает: `_string`. Вызывается из: `_expression_is_parameter`, `_parse_columns`, `_parse_measures`, `_parse_relationships`, `_slicer_hidden`. Структура: ветвлений: 2, строк: 6.
 
 ## `_parse_sort()`
 
@@ -563,6 +591,16 @@ def _parse_appearance(layout: Dict[str, Any], report: ReportDoc) -> None
 
 Тема, версия Layout и настройки отчёта из ``Layout.config``.
 
+## `_filter_key()`
+
+*Сигнатура:*
+
+```python
+def _filter_key(item: VisualFilterDoc) -> Tuple[str, str, str]
+```
+
+Ключ фильтра для сравнения: поле и условие без учёта регистра.
+
 ## `_promote_page_filters()`
 
 *Сигнатура:*
@@ -576,6 +614,10 @@ def _promote_page_filters(page: PageDoc) -> None
 Power BI вставляет выбор срезов в запрос каждого визуала, поэтому без
 такого переноса «Фильтры» дублировали бы один и тот же срез на каждом
 элементе. Уникальные для визуала условия остаются у него.
+
+Скрытый срез (без шапки и ползунка) — исключение: он сам не виден на
+листе, но его условие действует, поэтому фильтр остаётся у среза с
+пометкой «скрытый срез», а не превращается в фильтр листа.
 
 ## `parse_report()`
 

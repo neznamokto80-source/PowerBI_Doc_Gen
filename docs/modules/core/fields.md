@@ -20,6 +20,12 @@
 - `from __future__ import annotations`
 - `from typing import Any, List`
 
+## Константы
+
+| Имя | Значение |
+| --- | --- |
+| `FIELD_KIND_ICONS` | `{'столбец': '▦', 'мера': 'Σ', 'уровень': '↳', 'агрегат': 'ƒ', 'поле': '•'}` |
+
 ## `field_kind()`
 
 *Сигнатура:*

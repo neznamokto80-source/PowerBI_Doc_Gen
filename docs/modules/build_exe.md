@@ -44,6 +44,7 @@
 | `DIST_DIR` | `os.path.join(PROJECT_ROOT, 'dist')` |
 | `BUILD_DIR` | `os.path.join(PROJECT_ROOT, 'build')` |
 | `DIST_NAME` | `f'PowerBI_DocGen_GUI_v{APP_VERSION}'` |
+| `ICON_PATH` | `os.path.join(PROJECT_ROOT, 'assets', 'PowerBI_Doc_Gen.ico')` |
 | `HIDDEN_IMPORTS` | `['PyQt5', 'PyQt5.QtCore', 'PyQt5.QtGui', 'PyQt5.QtWidgets', 'PyQt5.sip', 'openpy` |
 | `DATAS` | `[('README.md', '.'), ('docs', 'docs'), ('assets', 'assets')]` |
 
@@ -85,7 +86,7 @@ def _filter_datas(items: list[tuple[str, str]]) -> list[tuple[str, str]]
 def _command_gui(onefile: bool) -> list[str]
 ```
 
-Вспомогательная функция «command gui». Принимает: `onefile`. Возвращает `list[str]`. Вызывает: `_collect_hn`. Вызывается из: `_build_gui`. Структура: ветвлений: 2, строк: 18.
+Вспомогательная функция «command gui». Принимает: `onefile`. Возвращает `list[str]`. Вызывает: `_collect_hn`. Вызывается из: `_build_gui`. Структура: ветвлений: 3, строк: 22.
 
 ## `_name_orig()`
 

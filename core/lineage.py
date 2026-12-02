@@ -399,6 +399,18 @@ def build_lineage(result: AnalysisResult) -> LineageGraph:
                     graph.add_edge(target_id, visual_id, RELATION_SHOWS,
                                    f"{page.name} · {item.role}")
 
+            # Поле-параметр роли: в визуале стоит конкретная мера, а сама
+            # таблица-параметр (``Параметр[Параметр]``) в проекции не видна.
+            # Без этого ребра параметр попадал в «Неиспользуемые объекты»,
+            # хотя именно он подменяет поле в визуале.
+            for item in visual.fields:
+                for reference in _parameter_refs(item.parameter):
+                    column = columns.get(reference.casefold())
+                    if column is None:
+                        continue
+                    graph.add_edge(column.column_id, visual_id, RELATION_SHOWS,
+                                   f"{page.name} · поле-параметр {item.role}")
+
             # Фильтры визуала — тоже использование поля: без них меры и
             # столбцы из срезов/фильтров считались неиспользуемыми.
             for visual_filter in visual.filters:
@@ -420,6 +432,16 @@ def build_lineage(result: AnalysisResult) -> LineageGraph:
     _add_security_edges(model, graph, columns, measures, tables)
     _add_parameter_edges(model, graph)
     return graph
+
+
+def _parameter_refs(parameter: str) -> List[str]:
+    """Ссылки поля-параметра: ``Параметр[Параметр], Параметр[Другое]``."""
+    result: List[str] = []
+    for part in str(parameter or "").split(","):
+        reference = part.strip()
+        if reference.endswith("]") and "[" in reference:
+            result.append(reference)
+    return result
 
 
 def _single_column_by_name(model: ModelDoc, name: str) -> Optional[ColumnDoc]:

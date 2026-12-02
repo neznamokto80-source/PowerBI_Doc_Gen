@@ -49,7 +49,7 @@ def source_type_label(source_type: Any, table_is_calculated: bool=False) -> str
 def _truthy(value: Any) -> bool
 ```
 
-Вспомогательная функция «truthy». Принимает: `value`. Возвращает `bool`. Вызывается из: `_expression_is_parameter`, `_parse_columns`, `_parse_measures`, `_parse_relationships`, `parse_model`. Структура: ветвлений: 2, строк: 6.
+Вспомогательная функция «truthy». Принимает: `value`. Возвращает `bool`. Вызывается из: `_expression_is_parameter`, `_parse_columns`, `_parse_measures`, `_parse_relationships`, `_slicer_hidden`. Структура: ветвлений: 2, строк: 6.
 
 ## `_clean_name()`
 

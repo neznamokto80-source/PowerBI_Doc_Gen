@@ -197,25 +197,22 @@ class RelationshipDoc:
 
     @property
     def type_label(self) -> str:
-        """Тип связи по кардинальностям: «1 к 1», «многие к 1» и т. п.
+        """Тип связи в записи Power BI: ``1:1``, ``1:*``, ``*:1``, ``*:*``.
 
-        Power BI для связи «многие к 1» не пишет кардинальности в файл: они
+        Power BI для связи «*:1» не пишет кардинальности в файл: они
         действуют по умолчанию, а явно сохраняются только отличные от
         ``many``/``one``. Поэтому отсутствующая сторона читается как сторона
         по умолчанию, иначе у обычной связи звезды тип всегда был бы «Не
-        указан».
+        указан». Запись ``*:1`` короче текста «многие к 1» и совпадает
+        с обозначениями на схеме модели.
         """
         left = str(self.from_cardinality or "").strip().casefold() or "many"
         right = str(self.to_cardinality or "").strip().casefold() or "one"
-        if left == "one" and right == "one":
-            return "1 к 1"
-        if left == "one" and right == "many":
-            return "1 ко многим"
-        if left == "many" and right == "one":
-            return "многие к 1"
-        if left == "many" and right == "many":
-            return "многие ко многим"
-        return "Не указан"
+        left_card = "1" if left == "one" else "*"
+        right_card = "1" if right == "one" else "*"
+        if left_card == "*" and right_card == "*":
+            return "*:*"
+        return f"{left_card}:{right_card}"
 
     @property
     def direction_label(self) -> str:
@@ -444,6 +441,11 @@ class VisualDoc:
     active_items: List[str] = field(default_factory=list)
     # Режим выбора среза: ``Basic``, ``Between`` и т. п.
     selection_mode: str = ""
+    # Срез без шапки и ползунка не виден на листе, но его выбор фильтрует
+    # данные: так Power BI хранит скрытые фильтры-ползунки.
+    hidden_slicer: bool = False
+    # Правила условного форматирования визуала (короткая запись для строки).
+    conditional_formats: List[str] = field(default_factory=list)
 
     @property
     def placement(self) -> str:

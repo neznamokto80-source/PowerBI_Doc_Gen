@@ -327,3 +327,46 @@ def test_ast_text_operators():
     node = {"Comparison": {"ComparisonKind": 5, "Left": {"Column": {"Property": "A"}},
                            "Right": {"Literal": {"Value": "1"}}}}
     assert _ast_text(node) == "A <> 1"
+
+
+def test_hidden_slider_filter_stays_on_visual():
+    """Фильтр скрытого срезa-ползунка — фильтр визуала, а не фильтр листа."""
+    report = layout()
+    config = {"singleVisual": {
+        "visualType": "slicer",
+        "objects": {
+            "header": [{"properties": {"show": {"expr": {
+                "Literal": {"Value": "false"}}}}}],
+            "slider": [{"properties": {"show": {"expr": {
+                "Literal": {"Value": "false"}}}}}],
+            "general": [{"properties": {"filter": {"filter": {
+                "From": [{"Name": "c", "Entity": "calendar"}],
+                "Where": [{"Condition": {"Comparison": {
+                    "ComparisonKind": 3,
+                    "Left": {"Column": {
+                        "Expression": {"SourceRef": {"Source": "c"}},
+                        "Property": "Date"}},
+                    "Right": {"Literal": {
+                        "Value": "datetime'2022-04-30T00:00:00'"}}}}}]}}}}],
+        },
+    }}
+    report["sections"][0]["visualContainers"].append(
+        {"id": "v3", "x": 0, "y": 400, "z": 5, "width": 200,
+         "height": 100, "config": json.dumps(config)})
+
+    page = parse_report(report).pages[0]
+    slicer = next(item for item in page.visuals
+                  if item.visual_type == "slicer")
+    assert slicer.hidden_slicer
+    assert [item.condition for item in slicer.filters] == ["Date < 30.04.2022"]
+    # Копия в фильтрах листа не появляется.
+    assert not [item for item in page.filters if item.property_name == "Date"]
+
+
+def test_conditional_format_marked_on_visual():
+    """Правило УФ видно и в строке визуала, а не только отдельным разделом."""
+    page = parse_report(layout()).pages[0]
+    marked = [visual for visual in page.visuals
+              if visual.conditional_formats]
+    assert marked
+    assert all(rule for rule in marked[0].conditional_formats)

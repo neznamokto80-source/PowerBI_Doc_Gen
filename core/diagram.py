@@ -22,6 +22,10 @@ BORDER = "#8fa9c9"
 LINE = "#a9b6c9"
 INACTIVE_LINE = "#c9a3a0"
 ARROW = "#7f8a99"
+# Поле, участвующее в связи: заливка строки, акцентная полоса и текст.
+REL_FIELD_FILL = "#dbeafe"
+REL_FIELD_ACCENT = "#0078d4"
+REL_FIELD_TEXT = "#0b3d66"
 
 # Геометрия блока: шапка с именем таблицы и строка на каждое поле связи.
 HEADER_H = 30.0
@@ -388,16 +392,25 @@ def _node_html(node: _Node, facts: set, href: str) -> str:
         top = node.y + HEADER_H + index * ROW_H
         rel = " ".join(f"r{number}" for number in numbers)
         parts.append(f'<g class="pbi-rel-field" data-rel="{rel}">')
+        # Поле связи выделено и без наведения: заливка строки, акцентная
+        # полоса и жирный текст. Раньше подсветка появлялась только при
+        # наведении на линию, и поля связей терялись среди остальных.
         parts.append(
             f'<rect class="pbi-field-bg" x="{node.x + 1:.0f}" y="{top:.0f}" '
-            f'width="{node.width - 2:.0f}" height="{ROW_H:.0f}" fill="none"/>')
+            f'width="{node.width - 2:.0f}" height="{ROW_H:.0f}" rx="2" '
+            f'fill="{REL_FIELD_FILL}"/>')
         parts.append(
-            f'<rect x="{node.x + 8:.0f}" y="{top + 5:.0f}" width="8" '
-            'height="8" rx="1.5" fill="#f4f7fb" stroke="#a9b6c9" '
+            f'<rect class="pbi-field-accent" x="{node.x + 2:.0f}" '
+            f'y="{top + 2:.0f}" width="3" height="{ROW_H - 4:.0f}" rx="1.5" '
+            f'fill="{REL_FIELD_ACCENT}"/>')
+        parts.append(
+            f'<rect x="{node.x + 9:.0f}" y="{top + 5:.0f}" width="8" '
+            'height="8" rx="1.5" fill="#dbeafe" stroke="#0078d4" '
             'stroke-width="1"/>')
         parts.append(
-            f'<text x="{node.x + 22:.0f}" y="{top + ROW_H / 2 + 4:.0f}" '
-            'font-size="11" font-family="Segoe UI, Arial" fill="#33475b">'
+            f'<text x="{node.x + 23:.0f}" y="{top + ROW_H / 2 + 4:.0f}" '
+            'font-size="11" font-family="Segoe UI, Arial" font-weight="600" '
+            f'fill="{REL_FIELD_TEXT}">'
             f"{_escape(_cut(name, limit))}</text>")
         parts.append("</g>")
     parts.append(tag_close)

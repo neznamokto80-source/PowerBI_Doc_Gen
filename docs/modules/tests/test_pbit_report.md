@@ -221,6 +221,26 @@ def test_ast_text_operators()
 
 Тест-функция: проверяет сценарий «ast text operators». Ничего не возвращает. Вызывает: `_ast_text`. Структура: строк: 4.
 
+## `test_hidden_slider_filter_stays_on_visual()`
+
+*Сигнатура:*
+
+```python
+def test_hidden_slider_filter_stays_on_visual()
+```
+
+Фильтр скрытого срезa-ползунка — фильтр визуала, а не фильтр листа.
+
+## `test_conditional_format_marked_on_visual()`
+
+*Сигнатура:*
+
+```python
+def test_conditional_format_marked_on_visual()
+```
+
+Правило УФ видно и в строке визуала, а не только отдельным разделом.
+
 ## Кто использует
 
 Модуль не импортируется другими модулями проекта.

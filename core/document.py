@@ -570,11 +570,16 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
                 element: Any = visual_label(visual)
                 if href:
                     element = Link(element, href)
+                condition = text_or_dash(item.condition or item.expression)
+                if visual.hidden_slicer:
+                    # Срез не виден на листе, но его условие действует:
+                    # без пометки фильтр выглядел чужим или потерянным.
+                    condition = f"{condition} · скрытый срез"
                 filter_section.add([
                     "Визуал",
                     element,
                     Link(item.field_ref, anchor) if anchor else item.field_ref,
-                    text_or_dash(item.condition or item.expression),
+                    condition,
                     text_or_dash(", ".join(item.values)),
                 ])
                 filter_rows += 1
@@ -814,6 +819,23 @@ def build_gaps_section(result: AnalysisResult) -> Section:
     return section
 
 
+def _field_parameter_columns(model: Any) -> set:
+    """Служебные столбцы параметра поля: ``Поля: Параметр``.
+
+    Таблица-параметр поля (вычисляемая таблица с ``NAMEOF``) хранит рядом
+    с подписью служебный столбец со ссылками на поля. В визуалах он не
+    используется, но и неиспользуемым объектом модели не является.
+    """
+    result = set()
+    for table in model.tables:
+        if not table.is_calculated or "NAMEOF" not in (table.source_expression or "").upper():
+            continue
+        for column in table.columns:
+            if column.name.casefold().startswith("поля:"):
+                result.add((table.name, column.name))
+    return result
+
+
 def build_unused_section(result: AnalysisResult) -> Section:
     """«Неиспользуемые объекты»: нет рёбер — значит нигде не участвует."""
     section = Section("Неиспользуемые объекты",
@@ -831,10 +853,12 @@ def build_unused_section(result: AnalysisResult) -> Section:
 
     model = result.model
     hidden_tables = {table.name for table in model.tables if table.is_hidden}
+    helpers = _field_parameter_columns(model)
     columns = [(f"{column.table}[{column.name}]", column.column_id)
                for table in model.tables for column in table.columns
                if column.column_id not in used
-               and column.table not in hidden_tables]
+               and column.table not in hidden_tables
+               and (column.table, column.name) not in helpers]
     measures = [(measure.name, measure.measure_id)
                 for table in model.tables for measure in table.measures
                 if measure.measure_id not in used

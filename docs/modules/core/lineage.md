@@ -255,6 +255,16 @@ def build_lineage(result: AnalysisResult) -> LineageGraph
 
 Построить граф зависимостей по результату анализа.
 
+## `_parameter_refs()`
+
+*Сигнатура:*
+
+```python
+def _parameter_refs(parameter: str) -> List[str]
+```
+
+Ссылки поля-параметра: ``Параметр[Параметр], Параметр[Другое]``.
+
 ## `_single_column_by_name()`
 
 *Сигнатура:*

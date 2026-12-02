@@ -59,7 +59,7 @@ def test_relationship_type_and_direction_are_filled(sample_result)
 def test_relationship_labels_default_when_missing()
 ```
 
-Тест-функция: проверяет сценарий «relationship labels default when missing». Что делает: создаёт `RelationshipDoc`. Ничего не возвращает. Структура: строк: 10.
+Тест-функция: проверяет сценарий «relationship labels default when missing». Что делает: создаёт `RelationshipDoc`. Ничего не возвращает. Структура: строк: 11.
 
 ## `test_pages_link_to_mockup()`
 

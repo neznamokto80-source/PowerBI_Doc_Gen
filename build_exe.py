@@ -28,6 +28,9 @@ sys.path.insert(0, PROJECT_ROOT)
 from gui.version import APP_VERSION  # noqa: E402
 
 DIST_NAME = f"PowerBI_DocGen_GUI_v{APP_VERSION}"
+# Иконка EXE и окна: собирается из assets/PowerBI_Doc_Gen_icon.svg
+# скриптом tools/gen_app_icon.py.
+ICON_PATH = os.path.join(PROJECT_ROOT, "assets", "PowerBI_Doc_Gen.ico")
 
 
 # Подключаемые модули; скрытый импорт нужен только если модуль установлен.
@@ -97,6 +100,10 @@ def _command_gui(onefile: bool) -> list[str]:
         cmd.append("--collect-all PyQt5")
     if _collect_hn("pbixray"):
         cmd.extend(["--collect-all pbixray"])
+    if os.path.exists(ICON_PATH):
+        cmd.extend(["--icon", ICON_PATH])
+    else:
+        print(f"  [пропуск иконки] {ICON_PATH} — нет файла")
     cmd.extend(["--add-data", "run_gui.py;."])
     cmd.extend(["run_gui.py"])
     return cmd

@@ -21,7 +21,7 @@
 **Внешние пакеты:**
 
 - `from PyQt5.QtCore import Qt`
-- `from PyQt5.QtGui import QFont`
+- `from PyQt5.QtGui import QFont, QIcon`
 - `from PyQt5.QtWidgets import QApplication`
 
 **Модули проекта:**
@@ -43,7 +43,7 @@
 def main() -> int
 ```
 
-Функция «main». Что делает: создаёт `QApplication`, `QFont`, `AppContext`, `ShellWindow`. Возвращает `int`. Вызывает: `show`. Вызывается из: `test_ci_check_exit_codes`, `test_ci_check_reports_bad_source`. Структура: строк: 12.
+Функция «main». Что делает: создаёт `QApplication`, `QFont`, `QIcon`, `AppContext`. Возвращает `int`. Вызывает: `show`. Вызывается из: `test_ci_check_exit_codes`, `test_ci_check_reports_bad_source`. Структура: ветвлений: 1, строк: 17.
 
 ## Кто использует
 

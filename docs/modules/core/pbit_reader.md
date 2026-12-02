@@ -67,7 +67,7 @@ def model_schema(self) -> Dict[str, Any]
 def layout(self) -> Dict[str, Any]
 ```
 
-Функция «layout». Возвращает `Dict[str, Any]`. Вызывается из: `_fit_to_content`, `sample_pbit`, `test_conditional_formatting`, `test_dax_number_suffix_removed`, `test_filters_summary`. Структура: строк: 2.
+Функция «layout». Возвращает `Dict[str, Any]`. Вызывается из: `_fit_to_content`, `sample_pbit`, `test_conditional_format_marked_on_visual`, `test_conditional_formatting`, `test_dax_number_suffix_removed`. Структура: строк: 2.
 
 #### `version()`
 

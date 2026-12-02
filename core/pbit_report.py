@@ -834,6 +834,37 @@ def _transform_filters(container: Dict[str, Any], scope: str = "Визуал"
     return found
 
 
+def _slicer_object_filters(single: Dict[str, Any]) -> List[VisualFilterDoc]:
+    """Фильтр среза, записанный в его оформлении (``objects.general``).
+
+    У скрытого срезa-ползунка нет выбора в ``dataTransforms``: условие лежит
+    в ``objects.general[].properties.filter.filter.Where``. Без разбора этого
+    места фильтр скрытого срезa приписывался листу.
+    """
+    found: List[VisualFilterDoc] = []
+    for block_name in ("objects", "vcObjects"):
+        block = single.get(block_name)
+        if not isinstance(block, dict):
+            continue
+        for entry in block.get("general") or []:
+            properties = (entry.get("properties")
+                          if isinstance(entry, dict) else None)
+            if not isinstance(properties, dict):
+                continue
+            payload = properties.get("filter")
+            if isinstance(payload, dict):
+                payload = payload.get("filter")
+            query = _json_obj(payload)
+            if not query:
+                continue
+            aliases = {_string(item.get("Name")): _string(item.get("Entity"))
+                       for item in query.get("From") or []
+                       if isinstance(item, dict)}
+            found.extend(_filters_from_where(query.get("Where"), aliases,
+                                             "Визуал"))
+    return found
+
+
 def _transform_selection(container: Dict[str, Any]) -> Tuple[str, List[str]]:
     """Режим среза и его активные элементы из ``dataTransforms``.
 
@@ -1057,6 +1088,40 @@ def _parse_conditional_formats(page: PageDoc, visual: VisualDoc,
     return formats
 
 
+def _slicer_hidden(single: Any) -> bool:
+    """Срез без шапки и ползунка: на листе его не видно.
+
+    Power BI хранит такой фильтр-ползунок полноценным визуалом, но с
+    ``header.show`` и ``slider.show`` в ``false``. Пользователь не видит его
+    в отчёте, а условие при этом действует — документ должен это сказать.
+    """
+    if not isinstance(single, dict):
+        return False
+    # Скрытая шапка у обычного среза лишь убирает заголовок: плитки выбора
+    # остаются видны. Невидим именно ползунок с выключенным ``slider``.
+    for block_name in ("objects", "vcObjects"):
+        block = single.get(block_name)
+        if not isinstance(block, dict):
+            continue
+        for entry in block.get("slider") or []:
+            if not isinstance(entry, dict):
+                continue
+            properties = entry.get("properties")
+            if not isinstance(properties, dict):
+                continue
+            show = properties.get("show")
+            if isinstance(show, bool):
+                if not show:
+                    return True
+                continue
+            expr = show.get("expr") if isinstance(show, dict) else None
+            literal = (expr.get("Literal")
+                       if isinstance(expr, dict) else None)
+            if isinstance(literal, dict) and not _truthy(literal.get("Value")):
+                return True
+    return False
+
+
 def _page_hidden(config: Dict[str, Any]) -> bool:
     visibility = _string(config.get("visibility"))
     return visibility.lower() in {"hiddeninviewmode", "hidden"}
@@ -1127,22 +1192,42 @@ def _parse_appearance(layout: Dict[str, Any], report: ReportDoc) -> None:
                 report.resources.append(name)
 
 
+def _filter_key(item: VisualFilterDoc) -> Tuple[str, str, str]:
+    """Ключ фильтра для сравнения: поле и условие без учёта регистра."""
+    return (item.entity.casefold(), item.property_name.casefold(),
+            item.condition.casefold())
+
+
 def _promote_page_filters(page: PageDoc) -> None:
     """Фильтр, повторяющийся у двух и более визуалов, — фильтр листа.
 
     Power BI вставляет выбор срезов в запрос каждого визуала, поэтому без
     такого переноса «Фильтры» дублировали бы один и тот же срез на каждом
     элементе. Уникальные для визуала условия остаются у него.
+
+    Скрытый срез (без шапки и ползунка) — исключение: он сам не виден на
+    листе, но его условие действует, поэтому фильтр остаётся у среза с
+    пометкой «скрытый срез», а не превращается в фильтр листа.
     """
     if len(page.visuals) < 2:
         return
+    hidden_keys = {_filter_key(item)
+                   for visual in page.visuals if visual.hidden_slicer
+                   for item in visual.filters}
+    if hidden_keys:
+        # Копии условия в запросах других визуалов — от того же скрытого
+        # среза: без чистки фильтр повторился бы у каждого элемента.
+        for visual in page.visuals:
+            if visual.hidden_slicer:
+                continue
+            visual.filters = [item for item in visual.filters
+                              if _filter_key(item) not in hidden_keys]
     counts: Dict[Tuple[str, str, str], int] = {}
     for visual in page.visuals:
         seen: set = set()
         for item in visual.filters:
-            key = (item.entity.casefold(), item.property_name.casefold(),
-                   item.condition.casefold())
-            if key in seen:
+            key = _filter_key(item)
+            if key in seen or key in hidden_keys:
                 continue
             seen.add(key)
             counts[key] = counts.get(key, 0) + 1
@@ -1152,8 +1237,7 @@ def _promote_page_filters(page: PageDoc) -> None:
     for visual in page.visuals:
         kept: List[VisualFilterDoc] = []
         for item in visual.filters:
-            key = (item.entity.casefold(), item.property_name.casefold(),
-                   item.condition.casefold())
+            key = _filter_key(item)
             if key in common:
                 if not any(existing.entity == item.entity
                            and existing.property_name == item.property_name
@@ -1266,17 +1350,26 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
                     _parse_filters(container.get("filters"), "Визуал"),
                     _query_filters(container.get("query"), "Визуал"),
                     _transform_filters(container, "Визуал"),
+                    (_slicer_object_filters(single)
+                     if visual_type == "slicer" else []),
                 ),
                 field_parameters=field_parameters,
                 expanded_levels=(_parse_expansion(single)
                                  if isinstance(single, dict) else []),
                 active_items=_transform_selection(container)[1],
                 selection_mode=_transform_selection(container)[0],
+                # Срез без шапки и ползунка на листе не виден, но его выбор
+                # продолжает фильтровать визуалы — это важно показать.
+                hidden_slicer=(visual_type == "slicer"
+                               and _slicer_hidden(single)),
             )
+            formats = _parse_conditional_formats(page, visual, config)
+            visual.conditional_formats = [
+                f"{item.element}: {item.rule}" if item.element else item.rule
+                for item in formats
+            ]
             page.visuals.append(visual)
-            report.conditional_formats.extend(
-                _parse_conditional_formats(page, visual, config)
-            )
+            report.conditional_formats.extend(formats)
 
         # Порядок слоёв задаёт сам отчёт: сначала нижние элементы (shape, фон),
         # затем карточки и тексты поверх них.

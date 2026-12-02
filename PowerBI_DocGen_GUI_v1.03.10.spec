@@ -28,7 +28,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='PowerBI_DocGen_GUI_v1.03.05',
+    name='PowerBI_DocGen_GUI_v1.03.10',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -39,6 +39,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon=['assets/PowerBI_Doc_Gen.ico'],
 )
 coll = COLLECT(
     exe,
@@ -47,5 +48,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='PowerBI_DocGen_GUI_v1.03.05',
+    name='PowerBI_DocGen_GUI_v1.03.10',
 )

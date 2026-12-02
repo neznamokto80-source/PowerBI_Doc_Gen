@@ -8,6 +8,17 @@ from __future__ import annotations
 from typing import Any, List
 
 
+# Значки вида поля вместо слов «· столбец»: одинаково читаются в Excel,
+# HTML и GUI и не растягивают ячейку.
+FIELD_KIND_ICONS = {
+    "столбец": "▦",
+    "мера": "Σ",
+    "уровень": "↳",
+    "агрегат": "ƒ",
+    "поле": "•",
+}
+
+
 def field_kind(item: Any) -> str:
     """Вид поля: мера, столбец, уровень иерархии или агрегат."""
     if getattr(item, "is_level", False):
@@ -60,10 +71,11 @@ def field_cell(item: Any) -> str:
     """
     text = field_text(item)
     kind = field_kind(item)
+    icon = FIELD_KIND_ICONS.get(kind, "")
     parameter = str(getattr(item, "parameter", "") or "").strip()
     if parameter and text:
-        return f"{parameter} → {text} · {kind}"
-    return f"{text} · {kind}" if text else kind
+        return f"{parameter} → {text} {icon}".rstrip()
+    return f"{text} {icon}".rstrip() if text else kind
 
 
 def visual_extras(visual: Any) -> List[str]:

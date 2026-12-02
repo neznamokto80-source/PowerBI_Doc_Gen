@@ -110,7 +110,7 @@ def page_visual_count(page: PageDoc) -> int
 def fill(self) -> str
 ```
 
-Функция «fill»: заполняет. Возвращает `str`. Вызывается из: `_rounded_pixmap`. Структура: строк: 2.
+Функция «fill»: заполняет. Возвращает `str`. Вызывается из: `_rounded_pixmap`, `render_png`. Структура: строк: 2.
 
 #### `border()`
 

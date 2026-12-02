@@ -26,9 +26,11 @@
 **Стандартная библиотека:**
 
 - `from __future__ import annotations`
+- `import base64`
 - `import html`
 - `import os`
 - `import re`
+- `import sys`
 - `from datetime import datetime`
 - `from typing import Any, List, Optional, Sequence, Tuple`
 
@@ -52,6 +54,9 @@
 | `_STYLE` | `'\n  .pbi-wrap{font-family:"Segoe UI",Arial,Calibri,sans-serif;color:#1f2937;lin` |
 | `_SCRIPT` | `'\n(function(){\n  function idFrom(hash){\n    try{return decodeURIComponent((ha` |
 | `_TOOLS_SCRIPT` | `"\n(function(){\n  var all=function(){return document.querySelectorAll('.pbi-con` |
+| `_MOCKUP_SCRIPT` | `"\n(function(){\n  document.addEventListener('click',function(event){\n    var t` |
+| `_LOGO_HTML` | `None` |
+| `_DIAGRAM_SCRIPT` | `'\n(function(){\n  function toggle(rel,on){\n    if(!rel){return;}\n    document` |
 | `MOCKUP_LEGEND` | `(('Диаграмма', '#cfe2f3'), ('Таблица', '#fbe5d6'), ('Срез', '#e2efda'), ('Текст'` |
 | `_LAYOUT_STYLE` | `'display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:26px;align-items:sta` |
 | `_TOC_STYLE` | `'position:sticky;top:14px;background:#fff;border:1px solid #dfe3e8;border-radius` |
@@ -61,6 +66,16 @@
 | `GRID_WIDTHS` | `('4%', '11%', '25%', '13%', '9%', '5%', '11%', '22%')` |
 | `GRID_CLASSES` | `{KIND_ZONE: 'mockup-zone', KIND_SECTION: 'mockup-section', KIND_HEADER: 'mockup-` |
 | `DIFF_ROW_TINTS` | `{'Добавлено': '#eef7e9', 'Удалено': '#fdecea', 'Изменено': '#fff8e1', 'Переимено` |
+
+## `_logo_html()`
+
+*Сигнатура:*
+
+```python
+def _logo_html() -> str
+```
+
+Иконка приложения в шапке HTML (пусто, если файла нет).
 
 ## `_escape()`
 

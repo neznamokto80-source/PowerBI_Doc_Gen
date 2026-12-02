@@ -81,6 +81,11 @@ def _visual_note(visual: VisualDoc) -> str:
     parts: List[str] = []
     if visual.hidden:
         parts.append("Скрыт")
+    if visual.hidden_slicer:
+        parts.append("Скрытый срез: на листе не виден, условие действует")
+    if visual.conditional_formats:
+        parts.append("Условное форматирование: "
+                     + "; ".join(visual.conditional_formats))
     if visual.sort_by:
         parts.append(f"Сортировка: {visual.sort_by}"
                      + (" (по убыванию)" if visual.sort_desc else ""))
