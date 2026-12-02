@@ -28,7 +28,8 @@ from core.mockup_grid import (
     KIND_ZONE,
     build_grid,
 )
-from core.mockup_positional import render_excel_blocks
+from core.mockup_positional import (excel_block, page_boxes,
+                                    render_excel_blocks)
 from core.schema import AnalysisResult, PageDoc, mockup_page_anchor
 
 HEADER_FILL = PatternFill("solid", fgColor="001A3D")
@@ -81,6 +82,12 @@ def _color_value(value: Any) -> str:
         red, green, blue = (int(match.group(index)) for index in (1, 2, 3))
         return f"#{red:02X}{green:02X}{blue:02X}"
     return ""
+
+
+def _fill_color(value: Any, default: str = "FFFFFFFF") -> str:
+    """Цвет заливки для openpyxl: ``AARRGGBB`` из hex, rgb() или rgba()."""
+    color = _color_value(value)
+    return "FF" + color.lstrip("#") if color else default
 
 
 def _contrast_text(color: str) -> str:
@@ -220,8 +227,7 @@ def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int,
                 # но пишется контрастным цветом.
                 color = _color_value(cell_text(value))
                 if color:
-                    cell.fill = PatternFill("solid",
-                                            fgColor="FF" + color.lstrip("#"))
+                    cell.fill = PatternFill("solid", fgColor=_fill_color(color))
                     cell.font = Font(bold=True,
                                      color="FF" + _contrast_text(color))
         row_index += 1
@@ -323,7 +329,7 @@ def _write_positional(ws: Worksheet, start_row: int, page: PageDoc,
 
     for (block_row, block_column, height, width, label, color,
          box_id) in render_excel_blocks(page):
-        fill = PatternFill("solid", fgColor=(color or "#FFFFFF").lstrip("#").upper())
+        fill = PatternFill("solid", fgColor=_fill_color(color))
         for row_offset in range(height):
             for column_offset in range(width):
                 cell = ws.cell(
@@ -340,6 +346,14 @@ def _write_positional(ws: Worksheet, start_row: int, page: PageDoc,
         first_cell.alignment = Alignment(wrap_text=True, vertical="top")
         if id_cells is not None and box_id:
             _register(box_id, (ws.title, target_row), id_cells)
+    # Скрытые визуалы на холсте не рисуются, но ссылки из структуры ведут
+    # на их место: без регистрации переходы в Excel были бы битыми.
+    if id_cells is not None:
+        for box in page_boxes(page, include_hidden=True):
+            if box.hidden and box.box_id:
+                block_row, _column, _height, _width = excel_block(box)
+                _register(box.box_id, (ws.title, row + block_row - 1),
+                          id_cells)
     return row + POSITIONAL_ROWS
 
 

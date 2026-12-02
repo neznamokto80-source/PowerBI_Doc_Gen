@@ -249,6 +249,7 @@ class ExportDialog(QDialog):
         try:
             os.makedirs(out_dir, exist_ok=True)
         except OSError as error:
+            self.log(f"Ошибка папки выгрузки: {error}", "error")
             QMessageBox.critical(self, "Папка недоступна", str(error))
             return
 
@@ -307,6 +308,10 @@ class ExportDialog(QDialog):
         except OSError as error:
             self.log(f"Ошибка записи: {error}", "error")
             QMessageBox.critical(self, "Не удалось записать файл", str(error))
+            return
+        except Exception as error:  # неожиданный сбой выгрузки — тоже в журнал
+            self.log(f"Ошибка выгрузки: {error}", "error")
+            QMessageBox.critical(self, "Ошибка выгрузки", str(error))
             return
 
         self.result_label.setText("Готово:\n" + "\n".join(files))

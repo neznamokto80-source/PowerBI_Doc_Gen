@@ -23,7 +23,12 @@ class ActionLog:
         self.path = (os.path.join(self.directory, LOG_NAME)
                      if self.directory else "")
         if self.directory:
-            os.makedirs(self.directory, exist_ok=True)
+            try:
+                os.makedirs(self.directory, exist_ok=True)
+            except OSError:
+                # Лог не должен мешать работе: без папки просто не пишем.
+                self.directory = ""
+                self.path = ""
 
     @property
     def enabled(self) -> bool:

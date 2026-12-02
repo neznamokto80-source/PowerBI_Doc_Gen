@@ -883,20 +883,26 @@ def render_html(page: PageDoc, grid: bool = True) -> str:
     return "".join(parts)
 
 
-def render_excel_blocks(page: PageDoc) -> List[tuple]:
-    """Блоки для Excel: (строка, колонка, строк, колонок, подпись, цвет, ID)."""
+def excel_block(box: Box) -> tuple:
+    """Блок на «холсте» Excel: строка, колонка, высота, ширина."""
     columns = 40
     rows = 26
+    column = 1 + int(box.left / 100 * columns)
+    row = 1 + int(box.top / 100 * rows)
+    width = max(2, int(box.width / 100 * columns))
+    height = max(1, int(box.height / 100 * rows))
+    if column + width - 1 > columns:
+        width = columns - column + 1
+    if row + height - 1 > rows:
+        height = rows - row + 1
+    return row, column, height, width
+
+
+def render_excel_blocks(page: PageDoc) -> List[tuple]:
+    """Блоки для Excel: (строка, колонка, строк, колонок, подпись, цвет, ID)."""
     blocks: List[tuple] = []
     for box in page_boxes(page):
-        column = 1 + int(box.left / 100 * columns)
-        row = 1 + int(box.top / 100 * rows)
-        width = max(2, int(box.width / 100 * columns))
-        height = max(1, int(box.height / 100 * rows))
-        if column + width - 1 > columns:
-            width = columns - column + 1
-        if row + height - 1 > rows:
-            height = rows - row + 1
+        row, column, height, width = excel_block(box)
         blocks.append((row, column, height, width, box.label, box.fill,
                        box.box_id))
     return blocks

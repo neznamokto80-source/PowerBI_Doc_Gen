@@ -148,7 +148,7 @@ def edit_risks(self) -> None
 def export_documents(self) -> None
 ```
 
-Функция «export documents»: выгружает. Возвращает `None`. Вызывает: `risks_for`, `log`, `find_id`, `default_diff_excel_name`, `export_diff_excel`, `default_diff_name`. Действия: пишет в лог, обновляет текст интерфейса. Структура: ветвлений: 16, циклов: 1, строк: 122.
+Функция «export documents»: выгружает. Возвращает `None`. Вызывает: `risks_for`, `log`, `find_id`, `default_diff_excel_name`, `export_diff_excel`, `default_diff_name`. Действия: пишет в лог, обновляет текст интерфейса. Структура: ветвлений: 16, циклов: 1, строк: 127.
 
 #### `_offer_open()`
 

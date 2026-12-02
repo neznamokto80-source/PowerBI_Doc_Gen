@@ -38,7 +38,7 @@
 - from [`core.diff_map`](diff_map.md) import build_section as build_diff_map_section
 - from [`core.document`](document.md) import Block, Link, RichText, Section, build_document, cell_text
 - from [`core.mockup_grid`](mockup_grid.md) import KIND_HEADER, KIND_NOTE, KIND_ROW, KIND_SECTION, KIND_ZONE, build_grid
-- from [`core.mockup_positional`](mockup_positional.md) import render_excel_blocks
+- from [`core.mockup_positional`](mockup_positional.md) import excel_block, page_boxes, render_excel_blocks
 - from [`core.schema`](schema.md) import AnalysisResult, PageDoc, mockup_page_anchor
 
 ## Константы
@@ -74,6 +74,16 @@ def _color_value(value: Any) -> str
 ```
 
 Цвет правила в виде ``#RRGGBB`` или пустая строка.
+
+## `_fill_color()`
+
+*Сигнатура:*
+
+```python
+def _fill_color(value: Any, default: str='FFFFFFFF') -> str
+```
+
+Цвет заливки для openpyxl: ``AARRGGBB`` из hex, rgb() или rgba().
 
 ## `_contrast_text()`
 
