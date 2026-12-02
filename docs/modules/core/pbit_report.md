@@ -452,10 +452,10 @@ def _merge_filters(*groups: Iterable[VisualFilterDoc]) -> List[VisualFilterDoc]
 *Сигнатура:*
 
 ```python
-def _collect_conditionals(node: Any, path: Tuple[str, ...], out: List[Tuple[Tuple[str, ...], Dict[str, Any]]]) -> None
+def _collect_conditionals(node: Any, path: Tuple[str, ...], out: List[Tuple[Tuple[str, ...], Dict[str, Any], str]], metadata: str='') -> None
 ```
 
-Вспомогательная функция «collect conditionals»: собирает. Принимает: `node`, `path`, `out`. Возвращает `None`. Вызывает: `_collect_conditionals`. Вызывается из: `_parse_conditional_formats`. Структура: ветвлений: 3, циклов: 2, строк: 11.
+Вспомогательная функция «collect conditionals»: собирает. Принимает: `node`, `path`, `out`, `metadata`. Возвращает `None`. Вызывает: `_collect_conditionals`. Вызывается из: `_parse_conditional_formats`. Структура: ветвлений: 4, циклов: 2, строк: 19.
 
 ## `_literal_text()`
 
@@ -527,6 +527,19 @@ def element_label(path: Iterable[str]) -> str
 Сначала ищутся конкретные свойства (фон/шрифт), потому что у цвета путь
 заканчивается общим ключом ``color``.
 
+## `_field_doc_ref()`
+
+*Сигнатура:*
+
+```python
+def _field_doc_ref(item: VisualFieldDoc) -> str
+```
+
+Поле визуала в записи ``Таблица[Поле]``.
+
+``queryRef`` в Layout бывает коротким (``Менеджер``): для документа
+нужна полная ссылка, иначе неясно, из какой таблицы поле.
+
 ## `_visual_field_ref()`
 
 *Сигнатура:*
@@ -535,10 +548,31 @@ def element_label(path: Iterable[str]) -> str
 def _visual_field_ref(visual: VisualDoc) -> str
 ```
 
-Поле визуала в записи ``Таблица[Поле]``.
+Первое поле визуала — только запасной вариант для УФ.
 
-``queryRef`` в Layout бывает коротким (``Менеджер``): для документа
-нужна полная ссылка, иначе неясно, из какой таблицы поле.
+## `_metadata_ref()`
+
+*Сигнатура:*
+
+```python
+def _metadata_ref(metadata: str) -> str
+```
+
+Поле из ``selector.metadata``: ``Sum(Продажи.Прибыль)`` →
+``Продажи[Прибыль]``.
+
+## `_condition_field_ref()`
+
+*Сигнатура:*
+
+```python
+def _condition_field_ref(conditional: Dict[str, Any], visual: VisualDoc) -> str
+```
+
+Поле из AST условия правила: ``Measure``/``Column`` → ссылка.
+
+В условии есть только ``Property`` (``Прибыль``), поэтому имя
+сопоставляется с полями визуала и берётся их ``Таблица[Поле]``.
 
 ## `_parse_conditional_formats()`
 
@@ -548,7 +582,7 @@ def _visual_field_ref(visual: VisualDoc) -> str
 def _parse_conditional_formats(page: PageDoc, visual: VisualDoc, config: Dict[str, Any]) -> List[ConditionalFormatDoc]
 ```
 
-Вспомогательная функция «parse conditional formats»: разбирает. Что делает: создаёт `ConditionalFormatDoc`. Принимает: `page`, `visual`, `config`. Возвращает `List[ConditionalFormatDoc]`. Вызывает: `_collect_conditionals`, `_visual_field_ref`, `_condition_cases`, `element_label`. Вызывается из: `parse_report`. Структура: ветвлений: 1, циклов: 2, строк: 23.
+Вспомогательная функция «parse conditional formats»: разбирает. Что делает: создаёт `ConditionalFormatDoc`. Принимает: `page`, `visual`, `config`. Возвращает `List[ConditionalFormatDoc]`. Вызывает: `_collect_conditionals`, `_visual_field_ref`, `_metadata_ref`, `_condition_field_ref`, `_condition_cases`, `element_label`. Вызывается из: `parse_report`. Структура: ветвлений: 1, циклов: 2, строк: 26.
 
 ## `_slicer_hidden()`
 
@@ -641,6 +675,20 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc
 ```
 
 Разобрать ``Report/Layout`` в :class:`ReportDoc`.
+
+## Вложенные функции
+
+*Вложена в:* `_condition_field_ref`
+
+### `walk()`
+
+*Сигнатура:*
+
+```python
+def walk(node: Any) -> None
+```
+
+Функция «walk». Принимает: `node`. Возвращает `None`. Вызывает: `walk`. Вызывается из: `_block_rows`, `_body_actions`, `_condition_field_ref`, `_result_tables`, `collect_nested`. Структура: ветвлений: 3, циклов: 3, строк: 11.
 
 ## Кто использует
 

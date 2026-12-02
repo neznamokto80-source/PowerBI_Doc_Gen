@@ -444,8 +444,10 @@ class VisualDoc:
     # Срез без шапки и ползунка не виден на листе, но его выбор фильтрует
     # данные: так Power BI хранит скрытые фильтры-ползунки.
     hidden_slicer: bool = False
-    # Правила условного форматирования визуала (короткая запись для строки).
-    conditional_formats: List[str] = field(default_factory=list)
+    # Правила условного форматирования визуала — с полем, к которому они
+    # применены: в структуре правило стоит у своего поля, а не у первого.
+    conditional_formats: List["ConditionalFormatDoc"] = field(
+        default_factory=list)
 
     @property
     def placement(self) -> str:

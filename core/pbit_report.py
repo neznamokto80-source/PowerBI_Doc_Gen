@@ -919,16 +919,24 @@ def _merge_filters(*groups: Iterable[VisualFilterDoc]
 
 
 def _collect_conditionals(node: Any, path: Tuple[str, ...],
-                          out: List[Tuple[Tuple[str, ...], Dict[str, Any]]]) -> None:
+                          out: List[Tuple[Tuple[str, ...], Dict[str, Any],
+                                         str]], metadata: str = "") -> None:
     if isinstance(node, dict):
+        # ``selector.metadata`` записи оформления говорит, к какому полю
+        # относится правило (``Sum(Продажи.Прибыль)``); он ближе к истине,
+        # чем первое поле визуала.
+        selector = node.get("selector")
+        if isinstance(selector, dict) and selector.get("metadata"):
+            metadata = str(selector["metadata"])
         for key, value in node.items():
             if key == "Conditional" and isinstance(value, dict):
-                out.append((path, value))
+                out.append((path, value, metadata))
             else:
-                _collect_conditionals(value, path + (str(key),), out)
+                _collect_conditionals(value, path + (str(key),), out,
+                                      metadata)
     elif isinstance(node, list):
         for index, item in enumerate(node):
-            _collect_conditionals(item, path + (str(index),), out)
+            _collect_conditionals(item, path + (str(index),), out, metadata)
 
 
 def _literal_text(value: Any) -> str:
@@ -1063,15 +1071,12 @@ def element_label(path: Iterable[str]) -> str:
     return "Значение"
 
 
-def _visual_field_ref(visual: VisualDoc) -> str:
+def _field_doc_ref(item: VisualFieldDoc) -> str:
     """Поле визуала в записи ``Таблица[Поле]``.
 
     ``queryRef`` в Layout бывает коротким (``Менеджер``): для документа
     нужна полная ссылка, иначе неясно, из какой таблицы поле.
     """
-    if not visual.fields:
-        return ""
-    item = visual.fields[0]
     table = str(item.table or "").strip()
     field = str(item.field or "").strip()
     if table and field:
@@ -1079,9 +1084,61 @@ def _visual_field_ref(visual: VisualDoc) -> str:
     return str(item.query_ref or field).strip()
 
 
+def _visual_field_ref(visual: VisualDoc) -> str:
+    """Первое поле визуала — только запасной вариант для УФ."""
+    return _field_doc_ref(visual.fields[0]) if visual.fields else ""
+
+
+def _metadata_ref(metadata: str) -> str:
+    """Поле из ``selector.metadata``: ``Sum(Продажи.Прибыль)`` →
+    ``Продажи[Прибыль]``."""
+    text = str(metadata or "").strip()
+    if "(" in text and text.endswith(")"):
+        text = text[text.index("(") + 1:-1].strip()
+    if "." not in text:
+        return ""
+    table, field = text.rsplit(".", 1)
+    table, field = table.strip(), field.strip()
+    if not table or not field:
+        return ""
+    return f"{table}[{field}]"
+
+
+def _condition_field_ref(conditional: Dict[str, Any],
+                         visual: VisualDoc) -> str:
+    """Поле из AST условия правила: ``Measure``/``Column`` → ссылка.
+
+    В условии есть только ``Property`` (``Прибыль``), поэтому имя
+    сопоставляется с полями визуала и берётся их ``Таблица[Поле]``.
+    """
+    names: List[str] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            for key in ("Measure", "Column"):
+                item = node.get(key)
+                if isinstance(item, dict) and item.get("Property"):
+                    names.append(str(item["Property"]))
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(conditional)
+    for name in names:
+        for item in visual.fields:
+            if str(item.field or "").casefold() != name.casefold():
+                continue
+            reference = _field_doc_ref(item)
+            if reference:
+                return reference
+    return ""
+
+
 def _parse_conditional_formats(page: PageDoc, visual: VisualDoc,
                                config: Dict[str, Any]) -> List[ConditionalFormatDoc]:
-    found: List[Tuple[Tuple[str, ...], Dict[str, Any]]] = []
+    found: List[Tuple[Tuple[str, ...], Dict[str, Any], str]] = []
     single = config.get("singleVisual")
     if isinstance(single, dict):
         _collect_conditionals(single.get("vcObjects"), ("vcObjects",), found)
@@ -1091,12 +1148,15 @@ def _parse_conditional_formats(page: PageDoc, visual: VisualDoc,
 
     field_name = _visual_field_ref(visual)
     formats: List[ConditionalFormatDoc] = []
-    for path, conditional in found:
+    for path, conditional, metadata in found:
+        reference = (_metadata_ref(metadata)
+                     or _condition_field_ref(conditional, visual)
+                     or field_name)
         for rule, color in _condition_cases(conditional):
             formats.append(ConditionalFormatDoc(
                 page=page.name,
                 visual_id=visual.visual_id,
-                field=field_name,
+                field=reference,
                 element=element_label(path),
                 rule=rule,
                 color=color,
@@ -1380,10 +1440,7 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
                                and _slicer_hidden(single)),
             )
             formats = _parse_conditional_formats(page, visual, config)
-            visual.conditional_formats = [
-                f"{item.element}: {item.rule}" if item.element else item.rule
-                for item in formats
-            ]
+            visual.conditional_formats = formats
             page.visuals.append(visual)
             report.conditional_formats.extend(formats)
 

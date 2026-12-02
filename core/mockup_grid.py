@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Sequence
+from typing import Dict, List, Sequence
 
 from core.fields import FIELD_KIND_LEGEND, field_cell, visual_extras
 from core.mockup_positional import page_visual_count
@@ -74,6 +74,20 @@ def _field_cell(item) -> str:
     неявная агрегация выводятся своим видом (см. ``core.fields``).
     """
     return field_cell(item)
+
+
+def _field_ref(item) -> str:
+    """Поле визуала в записи ``Таблица[Поле]`` — ключ для УФ."""
+    table = str(getattr(item, "table", "") or "").strip()
+    name = str(getattr(item, "field", "") or "").strip()
+    if table and name:
+        return f"{table}[{name}]"
+    return str(getattr(item, "query_ref", "") or name).strip()
+
+
+def _format_text(item) -> str:
+    """Короткая запись правила для примечания в структуре."""
+    return f"{item.element}: {item.rule}" if item.element else item.rule
 
 
 def _visual_note(visual: VisualDoc) -> str:
@@ -153,6 +167,17 @@ def build_grid(page: PageDoc,
     index_by_id = {visual.visual_id: number
                    for number, visual in enumerate(page.visuals, start=1)}
     for index, visual in enumerate(page.visuals, start=1):
+        # Правило УФ привязывается к полю из условия: одно правило может
+        # относиться к мере, а первым в визуале стоять совсем другое поле.
+        known = {_field_ref(item).casefold() for item in visual.fields}
+        notes_by_field: Dict[str, List[str]] = {}
+        unmatched: List[str] = []
+        for fmt in visual.conditional_formats:
+            key = str(getattr(fmt, "field", "") or "").casefold()
+            if key and key in known:
+                notes_by_field.setdefault(key, []).append(_format_text(fmt))
+            else:
+                unmatched.append(_format_text(fmt))
         visual_type = ("Группа" if getattr(visual, "is_group", False)
                        else (visual.visual_type or "—"))
         target = visual_link(page, visual, index, positional)
@@ -177,12 +202,13 @@ def build_grid(page: PageDoc,
             # Поле без ссылки, не уровень и не агрегат — не найдено в модели.
             unresolved = (not href and not item.is_level
                           and not (item.aggregation or ""))
-            # Условное форматирование относится к полю, а не к визуалу:
-            # комментарий стоит в строке того объекта, который раскрашен.
-            note = ""
-            if field_index == 0 and visual.conditional_formats:
-                note = ("Условное форматирование: "
-                        + "; ".join(visual.conditional_formats))
+            # Комментарий стоит в строке того поля, к которому относится
+            # правило; если поле не найдено среди полей визуала — у первого.
+            parts = list(notes_by_field.get(_field_ref(item).casefold(), []))
+            if field_index == 0:
+                parts.extend(unmatched)
+            note = ("Условное форматирование: " + "; ".join(parts)
+                    if parts else "")
             rows.append(GridRow(
                 KIND_ROW,
                 [

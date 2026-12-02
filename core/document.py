@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, List, NamedTuple, Sequence
 
-from core.fields import FIELD_KIND_ICONS, field_text, visual_extras
+from core.fields import FIELD_KIND_ICONS, field_kind, field_text, visual_extras
 from core.lineage import RELATION_LINK, name_key
 from core.schema import (
     EMPTY,
@@ -365,26 +365,45 @@ def _conditional_anchor(result: AnalysisResult, item: Any,
     return ""
 
 
-def _conditional_field_value(result: AnalysisResult, reference: str) -> str:
+def _conditional_field_icon(result: AnalysisResult, item: Any) -> str:
+    """Значок вида поля из визуала: агрегат, мера или столбец."""
+    reference = str(item.field or "").strip().casefold()
+    for page in result.report.pages:
+        if page.name != item.page:
+            continue
+        for visual in page.visuals:
+            if visual.visual_id != item.visual_id:
+                continue
+            for visual_field in visual.fields:
+                table = str(visual_field.table or "").strip()
+                name = str(visual_field.field or "").strip()
+                if table and name and \
+                        f"{table}[{name}]".casefold() == reference:
+                    return FIELD_KIND_ICONS.get(field_kind(visual_field), "")
+    return ""
+
+
+def _conditional_field_value(result: AnalysisResult, item: Any) -> str:
     """Поле условного форматирования с значком вида: ``Таблица[Поле] ▦``."""
-    text = str(reference or "").strip()
+    text = str(item.field or "").strip()
     if not text:
         return ""
-    icon = ""
-    match = re.match(r"^(.*)\[([^\]]+)\]$", text)
-    if match:
-        table_name = match.group(1).strip().casefold()
-        field_name = match.group(2).strip().casefold()
-        for table in result.model.tables:
-            if table.name.casefold() != table_name:
-                continue
-            if any(column.name.casefold() == field_name
-                   for column in table.columns):
-                icon = FIELD_KIND_ICONS["столбец"]
-            elif any(measure.name.casefold() == field_name
-                     for measure in table.measures):
-                icon = FIELD_KIND_ICONS["мера"]
-            break
+    icon = _conditional_field_icon(result, item)
+    if not icon:
+        match = re.match(r"^(.*)\[([^\]]+)\]$", text)
+        if match:
+            table_name = match.group(1).strip().casefold()
+            field_name = match.group(2).strip().casefold()
+            for table in result.model.tables:
+                if table.name.casefold() != table_name:
+                    continue
+                if any(column.name.casefold() == field_name
+                       for column in table.columns):
+                    icon = FIELD_KIND_ICONS["столбец"]
+                elif any(measure.name.casefold() == field_name
+                         for measure in table.measures):
+                    icon = FIELD_KIND_ICONS["мера"]
+                break
     return f"{text} {icon}".strip()
 
 
@@ -722,7 +741,7 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
             # Поле ведёт к самому визуалу на макете листа: по названию
             # правила иначе не найти, к какому элементу оно применено.
             href = _conditional_anchor(result, item, mockup)
-            value = _conditional_field_value(result, item.field)
+            value = _conditional_field_value(result, item)
             field_cell: Any = Link(value, href) if (href and value) else value
             block.add([
                 field_cell if field_cell else EMPTY,

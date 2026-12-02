@@ -20,7 +20,7 @@
 | [`test_linkcheck.py`](test_linkcheck.md) | Самопроверка ссылок и якорей: дубликаты id и переходы без цели. | 5 | 51 |
 | [`test_mockup.py`](test_mockup.md) | Модуль без описания. | 7 | 85 |
 | [`test_pbit_model.py`](test_pbit_model.md) | Модуль без описания. | 7 | 68 |
-| [`test_pbit_report.py`](test_pbit_report.md) | Модуль без описания. | 22 | 372 |
+| [`test_pbit_report.py`](test_pbit_report.md) | Модуль без описания. | 22 | 375 |
 | [`test_pbix_reader.py`](test_pbix_reader.md) | Проверки адаптера .pbix: понятные ошибки вместо падений. | 4 | 37 |
 | [`test_release.py`](test_release.md) | Критичность, риски публикации, аудит, карта переименований и CI-гейт. | 13 | 183 |
 | [`test_sample_integration.py`](test_sample_integration.md) | Проверка на реальном шаблоне Power BI. | 6 | 74 |

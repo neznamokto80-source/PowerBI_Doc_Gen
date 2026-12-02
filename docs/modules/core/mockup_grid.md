@@ -24,7 +24,7 @@
 
 - `from __future__ import annotations`
 - `from dataclasses import dataclass, field`
-- `from typing import List, Sequence`
+- `from typing import Dict, List, Sequence`
 
 **Модули проекта:**
 
@@ -102,6 +102,26 @@ def _field_cell(item) -> str
 Полное имя нужно для полей-параметров и одноимённых столбцов: в
 ``Параметр[Параметр]`` видно и таблицу, и поле. Уровень иерархии и
 неявная агрегация выводятся своим видом (см. ``core.fields``).
+
+## `_field_ref()`
+
+*Сигнатура:*
+
+```python
+def _field_ref(item) -> str
+```
+
+Поле визуала в записи ``Таблица[Поле]`` — ключ для УФ.
+
+## `_format_text()`
+
+*Сигнатура:*
+
+```python
+def _format_text(item) -> str
+```
+
+Короткая запись правила для примечания в структуре.
 
 ## `_visual_note()`
 

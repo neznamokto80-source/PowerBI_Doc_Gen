@@ -15,7 +15,7 @@
 | [`diagram.py`](diagram.md) | Схема модели: расположение таблиц из ``DiagramLayout``. | 22 | 506 |
 | [`diff.py`](diff.md) | Сравнение двух версий отчёта: раздел «Что изменилось». | 51 | 752 |
 | [`diff_map.py`](diff_map.md) | Карта изменений на макете листа. | 10 | 195 |
-| [`document.py`](document.md) | Разделы документации — общий слой для Excel и HTML. | 34 | 984 |
+| [`document.py`](document.md) | Разделы документации — общий слой для Excel и HTML. | 35 | 1003 |
 | [`export_excel.py`](export_excel.md) | Выгрузка документации в Excel. | 18 | 572 |
 | [`export_html.py`](export_html.md) | Выгрузка документации в HTML-фрагмент для Confluence. | 23 | 891 |
 | [`export_markdown.py`](export_markdown.md) | Документация как код: Markdown-выгрузка в репозиторий. | 7 | 110 |
@@ -25,14 +25,14 @@
 | [`leaks.py`](leaks.md) | Риски публикации: секреты, токены, локальные пути и PII. | 6 | 147 |
 | [`lineage.py`](lineage.md) | Граф зависимостей документации: источники, таблицы, столбцы, меры, визуалы. | 26 | 570 |
 | [`linkcheck.py`](linkcheck.md) | Самопроверка ссылок и якорей выгруженного документа. | 3 | 52 |
-| [`mockup_grid.py`](mockup_grid.md) | Макет листа отчёта: структурная сетка блоков. | 10 | 242 |
+| [`mockup_grid.py`](mockup_grid.md) | Макет листа отчёта: структурная сетка блоков. | 12 | 268 |
 | [`mockup_positional.py`](mockup_positional.md) | Позиционный макет листа: блоки пропорционально координатам Layout. | 12 | 242 |
 | [`pbit_model.py`](pbit_model.md) | Разбор слоя модели ``.pbit`` — ``DataModelSchema``. | 17 | 367 |
 | [`pbit_reader.py`](pbit_reader.md) | Чтение пакета ``.pbit``. | 12 | 175 |
-| [`pbit_report.py`](pbit_report.md) | Разбор слоя отчёта ``.pbit`` — часть ``Report/Layout``. | 52 | 1402 |
+| [`pbit_report.py`](pbit_report.md) | Разбор слоя отчёта ``.pbit`` — часть ``Report/Layout``. | 56 | 1459 |
 | [`pbix_reader.py`](pbix_reader.md) | Адаптер ``.pbix`` → :class:`ModelDoc` на основе ``pbixray``. | 13 | 282 |
 | [`rename_map.py`](rename_map.md) | Постоянная карта подтверждённых переименований. | 7 | 129 |
-| [`schema.py`](schema.md) | Единый контракт результата анализа Power BI. | 53 | 772 |
+| [`schema.py`](schema.md) | Единый контракт результата анализа Power BI. | 53 | 774 |
 | [`severity.py`](severity.md) | Классификация изменений по критичности. | 9 | 161 |
 | [`snapshot.py`](snapshot.md) | Снапшот разбора в JSON: хранение модели и сравнение версий по файлам. | 37 | 555 |
 | [`textdiff.py`](textdiff.md) | Семантический diff выражений DAX и M. | 10 | 218 |

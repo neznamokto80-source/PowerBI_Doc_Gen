@@ -29,7 +29,7 @@ Excel и в HTML-фрагмент: расхождений между форма�
 
 **Модули проекта:**
 
-- from [`core.fields`](fields.md) import FIELD_KIND_ICONS, field_text, visual_extras
+- from [`core.fields`](fields.md) import FIELD_KIND_ICONS, field_kind, field_text, visual_extras
 - from [`core.lineage`](lineage.md) import RELATION_LINK, name_key
 - from [`core.schema`](schema.md) import EMPTY, AnalysisResult, data_type_label, field_anchor, grid_anchor, mockup_box_id, mockup_page_anchor, page_anchor, section_anchor, text_or_dash, visual_anchor
 
@@ -159,7 +159,7 @@ def add_block(self, title: str='', anchor: str='', note: str='', subtitle: str='
 def walk(block: Block) -> None
 ```
 
-Функция «walk». Принимает: `block`. Возвращает `None`. Вызывает: `walk`. Вызывается из: `_block_rows`, `_body_actions`, `_result_tables`, `collect_nested`, `main`. Структура: циклов: 1, строк: 4.
+Функция «walk». Принимает: `block`. Возвращает `None`. Вызывает: `walk`. Вызывается из: `_block_rows`, `_body_actions`, `_condition_field_ref`, `_result_tables`, `collect_nested`. Структура: циклов: 1, строк: 4.
 
 ## `cell_text()`
 
@@ -313,12 +313,22 @@ def _conditional_anchor(result: AnalysisResult, item: Any, mockup: str) -> str
 
 Якорь визуала, к которому применено условное форматирование.
 
+## `_conditional_field_icon()`
+
+*Сигнатура:*
+
+```python
+def _conditional_field_icon(result: AnalysisResult, item: Any) -> str
+```
+
+Значок вида поля из визуала: агрегат, мера или столбец.
+
 ## `_conditional_field_value()`
 
 *Сигнатура:*
 
 ```python
-def _conditional_field_value(result: AnalysisResult, reference: str) -> str
+def _conditional_field_value(result: AnalysisResult, item: Any) -> str
 ```
 
 Поле условного форматирования с значком вида: ``Таблица[Поле] ▦``.

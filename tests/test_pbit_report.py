@@ -370,3 +370,6 @@ def test_conditional_format_marked_on_visual():
               if visual.conditional_formats]
     assert marked
     assert all(rule for rule in marked[0].conditional_formats)
+    # Правило привязано к полю из условия (Measure → Маржа %), а не к
+    # первому полю визуала.
+    assert marked[0].conditional_formats[0].field.endswith("[Маржа %]")
