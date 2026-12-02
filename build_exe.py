@@ -98,7 +98,7 @@ def _command_gui(onefile: bool) -> list[str]:
         "--add-data", "assets;assets",
     ]
     if _collect_hn("PyQt5.sip"):
-        cmd.append("--collect-all PyQt5")
+        cmd.extend(["--collect-all", "PyQt5"])
     if _collect_hn("pbixray"):
         cmd.extend(["--collect-all pbixray"])
     if os.path.exists(ICON_PATH):
