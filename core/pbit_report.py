@@ -10,6 +10,7 @@ import json
 from typing import Any, Dict, Iterable, List, Tuple
 
 from core.schema import (
+    BookmarkDoc,
     ConditionalFormatDoc,
     PageDoc,
     ReportDoc,
@@ -1164,6 +1165,134 @@ def _parse_conditional_formats(page: PageDoc, visual: VisualDoc,
     return formats
 
 
+def _split_top(text: str) -> List[str]:
+    """Разделить строку по запятым верхнего уровня.
+
+    Кавычки и вложенные вызовы (``NAMEOF('Measure'[Выручка])``) не
+    разрезаются: иначе строки таблицы-параметра распались бы на части.
+    """
+    parts: List[str] = []
+    current: List[str] = []
+    depth = 0
+    quote = ""
+    for char in text:
+        if quote:
+            current.append(char)
+            if char == quote:
+                quote = ""
+            continue
+        if char in "'\"":
+            quote = char
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth = max(0, depth - 1)
+        if char == "," and depth == 0:
+            parts.append("".join(current).strip())
+            current = []
+            continue
+        current.append(char)
+    tail = "".join(current).strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def _parameter_rows(expression: str) -> List[List[str]]:
+    """Строки вычисляемой таблицы-параметра: ``{(...), (...)}``."""
+    start = expression.find("{")
+    end = expression.rfind("}")
+    if start < 0 or end <= start:
+        return []
+    rows: List[List[str]] = []
+    for chunk in _split_top(expression[start + 1:end]):
+        chunk = chunk.strip()
+        if chunk.startswith("(") and chunk.endswith(")"):
+            chunk = chunk[1:-1]
+        args = _split_top(chunk)
+        if args:
+            rows.append(args)
+    return rows
+
+
+def _parameter_items(model: Any, table: str, column: str) -> List[str]:
+    """Подписи значений параметра для плиток среза.
+
+    Таблица-параметр — вычисляемая таблица из кортежей
+    ``("Выручка", NAMEOF('Measure'[Выручка]), 0, "Выручка")``: номер
+    элемента берётся из ``source_column`` столбца (``[Value4]`` → 4-й).
+    """
+    if model is None:
+        return []
+    table_doc = model.table(table)
+    if table_doc is None:
+        return []
+    expression = (table_doc.source_expression or "").strip()
+    if not expression:
+        return []
+    column_doc = model.column(table, column)
+    index = 0
+    source = (column_doc.source_column if column_doc else "").strip("[]")
+    digits = ""
+    for char in reversed(source):
+        if not char.isdigit():
+            break
+        digits = char + digits
+    if digits:
+        index = max(int(digits) - 1, 0)
+    items: List[str] = []
+    for row in _parameter_rows(expression):
+        if index >= len(row):
+            continue
+        value = row[index].strip().strip("'\"")
+        if value and "NAMEOF" not in value.upper() and value not in items:
+            items.append(value)
+    return items
+
+
+def _slicer_style(config: Dict[str, Any]) -> Dict[str, Any]:
+    """Режим, ориентация и диапазон дат среза из ``objects``."""
+    general = _style_props(config, "general")
+    data = _style_props(config, "data")
+    orientation = _number_prop(general.get("orientation"), -1)
+    style: Dict[str, Any] = {
+        "slicer_mode": "",
+        "slicer_orientation": ("horizontal" if orientation == 1
+                               else "vertical" if orientation == 0 else ""),
+        "slicer_start": "",
+        "slicer_end": "",
+        "slicer_values": [],
+        "slicer_items": [],
+    }
+    mode = data.get("mode")
+    if mode:
+        style["slicer_mode"] = _literal_text(_expr_value(mode))
+    start = data.get("startDate")
+    if start:
+        style["slicer_start"] = _literal_text(_expr_value(start))
+    end = data.get("endDate")
+    if end:
+        style["slicer_end"] = _literal_text(_expr_value(end))
+    return style
+
+
+def _visual_hidden(config: Dict[str, Any], single: Any) -> bool:
+    """Визуал скрыт: ``isHidden`` или ``display.mode = hidden``.
+
+    Power BI хранит невидимые элементы (кнопки навигации и т. п.) в двух
+    видах: флагом ``isHidden`` и режимом отображения ``hidden``.
+    """
+    if _truthy(config.get("isHidden")):
+        return True
+    if not isinstance(single, dict):
+        return False
+    if _truthy(single.get("isHidden")):
+        return True
+    display = single.get("display")
+    return (isinstance(display, dict)
+            and _string(display.get("mode")).casefold() == "hidden")
+
+
 def _slicer_hidden(single: Any) -> bool:
     """Срез без шапки и ползунка: на листе его не видно.
 
@@ -1172,6 +1301,11 @@ def _slicer_hidden(single: Any) -> bool:
     в отчёте, а условие при этом действует — документ должен это сказать.
     """
     if not isinstance(single, dict):
+        return False
+    # Диапазон дат с сохранёнными датами виден и без шапки с ползунком:
+    # на листе остаются поля начала и конца периода.
+    data = _style_props(single, "data")
+    if data.get("startDate") or data.get("endDate"):
         return False
     # Скрытая шапка у обычного среза лишь убирает заголовок: плитки выбора
     # остаются видны. Невидим именно ползунок с выключенным ``slider``.
@@ -1292,7 +1426,9 @@ def _runs_text(node: Any, depth: int = 0) -> str:
         if isinstance(runs, list):
             return "".join(_runs_text(item, depth + 1) for item in runs)
         if "value" in node:
-            value = _expr_value(node["value"])
+            value = node["value"]
+            if isinstance(value, dict):
+                value = _expr_value(value)
             return _unquote(value) if isinstance(value, str) else ""
         return ""
     if isinstance(node, list):
@@ -1312,6 +1448,50 @@ def _text_prop(properties: Dict[str, Any]) -> str:
             if text.strip():
                 return text
     return ""
+
+
+def _text_align(properties: Dict[str, Any]) -> str:
+    """Выравнивание текста из абзацев или самого объекта."""
+    paragraphs = properties.get("paragraphs")
+    if isinstance(paragraphs, list):
+        for item in paragraphs:
+            if isinstance(item, dict):
+                value = item.get("horizontalTextAlignment")
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
+    value = properties.get("horizontalTextAlignment")
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _text_run_size(properties: Dict[str, Any]) -> float:
+    """Размер шрифта первого текстового прогона; ``24pt`` → 32px."""
+    paragraphs = properties.get("paragraphs")
+    runs: List[Any] = []
+    if isinstance(paragraphs, list):
+        for item in paragraphs:
+            if isinstance(item, dict) and isinstance(item.get("textRuns"),
+                                                    list):
+                runs.extend(item["textRuns"])
+    for run in runs:
+        if not isinstance(run, dict):
+            continue
+        text_style = run.get("textStyle")
+        if not isinstance(text_style, dict):
+            continue
+        size = text_style.get("fontSize")
+        if isinstance(size, (int, float)):
+            return float(size)
+        if isinstance(size, str):
+            number = "".join(char for char in size
+                             if char.isdigit() or char == ".")
+            try:
+                value = float(number)
+            except ValueError:
+                continue
+            if size.strip().lower().endswith("pt"):
+                return value * 4 / 3
+            return value
+    return 0.0
 
 
 def _style_containers(config: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -1370,6 +1550,7 @@ def _visual_style(config: Dict[str, Any]) -> Dict[str, Any]:
         "border_color": "", "border_show": True, "border_radius": 0.0,
         "title_color": "", "title_align": "", "title_size": 0.0,
         "show_title": True, "body_text": "", "text_size": 0.0,
+        "body_align": "",
         "fill_color": "",
         "outline_color": "", "palette": [],
     }
@@ -1405,7 +1586,9 @@ def _visual_style(config: Dict[str, Any]) -> Dict[str, Any]:
     text = _style_props(config, "text") or _style_props(config, "general")
     if text:
         style["body_text"] = _text_prop(text)
-        style["text_size"] = _number_prop(text.get("fontSize"))
+        style["body_align"] = _text_align(text)
+        style["text_size"] = (_number_prop(text.get("fontSize"))
+                              or _text_run_size(text))
     style["palette"] = _data_colors(config)
     return style
 
@@ -1531,7 +1714,95 @@ def _promote_page_filters(page: PageDoc) -> None:
         visual.filters = kept
 
 
-def parse_report(layout: Dict[str, Any]) -> ReportDoc:
+def _bookmark_filters(node: Any) -> int:
+    """Сколько фильтров хранит закладка в узле ``filters``."""
+    if not isinstance(node, dict):
+        return 0
+    by_name = node.get("byName")
+    by_expr = node.get("byExpr")
+    return ((len(by_name) if isinstance(by_name, dict) else 0)
+            + (len(by_expr) if isinstance(by_expr, list) else 0))
+
+
+def _parse_bookmarks(layout: Dict[str, Any], report: ReportDoc) -> None:
+    """Закладки отчёта: лист, видимость визуалов и фильтры.
+
+    В legacy-Layout они лежат в ``Layout.config.bookmarks``. Визуал в
+    закладке адресуется ``config.name`` контейнера, лист — ``section.name``;
+    ``display.mode`` равен ``hidden`` или ``visible`` только у тех визуалов,
+    чью видимость закладка меняет.
+    """
+    config = _json_obj(layout.get("config"))
+    raw = config.get("bookmarks")
+    if not isinstance(raw, list):
+        return
+    pages = {page.page_id: page for page in report.pages}
+    visuals = {visual.internal_id: visual
+               for page in report.pages for visual in page.visuals
+               if visual.internal_id}
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        state = _json_obj(item.get("explorationState"))
+        options = _json_obj(item.get("options"))
+        page_id = _string(state.get("activeSection"))
+        page = pages.get(page_id)
+        hidden: List[str] = []
+        shown: List[str] = []
+        filters = _bookmark_filters(state.get("filters"))
+        sections = state.get("sections")
+        if isinstance(sections, dict):
+            for section in sections.values():
+                if not isinstance(section, dict):
+                    continue
+                filters += _bookmark_filters(section.get("filters"))
+                containers = section.get("visualContainers")
+                if not isinstance(containers, dict):
+                    continue
+                for visual_id, entry in containers.items():
+                    if not isinstance(entry, dict):
+                        continue
+                    single = entry.get("singleVisual")
+                    mode = ""
+                    if isinstance(single, dict):
+                        display = single.get("display")
+                        if isinstance(display, dict):
+                            mode = _string(display.get("mode")).casefold()
+                    if mode == "hidden":
+                        hidden.append(_string(visual_id))
+                    elif mode == "visible":
+                        shown.append(_string(visual_id))
+        raw_targets = options.get("targetVisualNames")
+        targets = ([_string(value) for value in raw_targets]
+                   if isinstance(raw_targets, list) else [])
+        bookmark = BookmarkDoc(
+            name=_string(item.get("name")),
+            display_name=(_string(item.get("displayName"))
+                          or _string(item.get("name"))),
+            page_id=page_id,
+            page_name=page.display_name if page is not None else "",
+            targets=targets,
+            hidden_visuals=hidden,
+            shown_visuals=shown,
+            changes_page=bool(page_id),
+            filter_count=filters,
+            suppress_data=_truthy(options.get("suppressData")),
+            suppress_display=_truthy(options.get("suppressDisplay")),
+            suppress_active_section=_truthy(
+                options.get("suppressActiveSection")),
+        )
+        report.bookmarks.append(bookmark)
+        if page is not None:
+            page.bookmarks.append(bookmark)
+        for visual_id in hidden + shown:
+            visual = visuals.get(visual_id)
+            if visual is not None:
+                if bookmark.display_name not in visual.bookmarks:
+                    visual.bookmarks.append(bookmark.display_name)
+
+
+def parse_report(layout: Dict[str, Any],
+                 model: Any = None) -> ReportDoc:
     """Разобрать ``Report/Layout`` в :class:`ReportDoc`."""
     report = ReportDoc(has_report_layer=True)
     _parse_appearance(layout, report)
@@ -1606,8 +1877,38 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
                 _attach_parameters(fields, field_parameters)
             sort_by, sort_desc = _parse_sort(config, single)
             style = ({} if is_group else _visual_style(config))
+            visual_filters = _merge_filters(
+                _parse_filters(container.get("filters"), "Визуал"),
+                _query_filters(container.get("query"), "Визуал"),
+                _transform_filters(container, "Визуал"),
+                (_slicer_object_filters(single)
+                 if visual_type == "slicer" else []),
+            )
+            slicer_style: Dict[str, Any] = {}
+            if visual_type == "slicer":
+                slicer_style = _slicer_style(config)
+                if not slicer_style["slicer_mode"]:
+                    slicer_style["slicer_mode"] = _transform_selection(
+                        container)[0]
+                field_source = next(
+                    (field for field in fields
+                     if field.table and field.field), None)
+                for item in visual_filters:
+                    if field_source is not None and (
+                            item.entity.casefold()
+                            != field_source.table.casefold()
+                            or item.property_name.casefold()
+                            != field_source.field.casefold()):
+                        continue
+                    for value in item.values:
+                        if value and value not in slicer_style["slicer_values"]:
+                            slicer_style["slicer_values"].append(value)
+                if field_source is not None:
+                    slicer_style["slicer_items"] = _parameter_items(
+                        model, field_source.table, field_source.field)
             visual = VisualDoc(
                 visual_id=visual_id,
+                internal_id=_string(config.get("name")),
                 visual_type=visual_type,
                 title=title,
                 x=x,
@@ -1619,19 +1920,11 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
                 is_group=is_group,
                 group_name=group_name,
                 parent_group_id=parent_group_id,
-                hidden=(_truthy(config.get("isHidden"))
-                        or (isinstance(single, dict)
-                            and _truthy(single.get("isHidden")))),
+                hidden=_visual_hidden(config, single),
                 sort_by=sort_by,
                 sort_desc=sort_desc,
                 fields=fields,
-                filters=_merge_filters(
-                    _parse_filters(container.get("filters"), "Визуал"),
-                    _query_filters(container.get("query"), "Визуал"),
-                    _transform_filters(container, "Визуал"),
-                    (_slicer_object_filters(single)
-                     if visual_type == "slicer" else []),
-                ),
+                filters=visual_filters,
                 field_parameters=field_parameters,
                 expanded_levels=(_parse_expansion(single)
                                  if isinstance(single, dict) else []),
@@ -1641,6 +1934,7 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
                 # продолжает фильтровать визуалы — это важно показать.
                 hidden_slicer=(visual_type == "slicer"
                                and _slicer_hidden(single)),
+                **slicer_style,
                 **style,
             )
             formats = _parse_conditional_formats(page, visual, config)
@@ -1657,6 +1951,7 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
 
     pages.sort(key=lambda item: (item.ordinal, item.display_name))
     report.pages = pages
+    _parse_bookmarks(layout, report)
     if not pages:
         report.has_report_layer = False
         report.absent_reason = "В файле нет листов отчёта."

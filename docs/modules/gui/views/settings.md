@@ -52,7 +52,7 @@ def __init__(self, context, log, parent=None)
 def _build_ui(self) -> None
 ```
 
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QGroupBox`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 87.
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QGroupBox`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 79.
 
 #### `browse_dir()`
 
@@ -72,7 +72,7 @@ def browse_dir(self) -> None
 def _applied(self) -> None
 ```
 
-Вспомогательная функция «applied». Возвращает `None`. Вызывает: `status`. Вызывается из: `_apply_excel`, `_apply_focus`, `_apply_html`, `_apply_markdown`, `_apply_mockup`. Структура: строк: 2.
+Вспомогательная функция «applied». Возвращает `None`. Вызывает: `status`. Вызывается из: `_apply_excel`, `_apply_html`, `_apply_markdown`, `_apply_mockup`. Структура: строк: 2.
 
 #### `_apply_dir()`
 
@@ -134,16 +134,6 @@ def _apply_mockup(self, _index: int) -> None
 
 Вспомогательная функция «apply mockup»: применяет. Принимает: `_index`. Возвращает `None`. Вызывает: `set_mockup_mode`, `_applied`. Структура: ветвлений: 1, строк: 6.
 
-#### `_apply_focus()`
-
-*Сигнатура:*
-
-```python
-def _apply_focus(self, _index: int) -> None
-```
-
-Вспомогательная функция «apply focus»: применяет. Принимает: `_index`. Возвращает `None`. Вызывает: `set_export_focus`, `_applied`. Структура: ветвлений: 1, строк: 5.
-
 #### `refresh()`
 
 *Сигнатура:*
@@ -152,7 +142,7 @@ def _apply_focus(self, _index: int) -> None
 def refresh(self) -> None
 ```
 
-Функция «refresh». Возвращает `None`. Вызывает: `focus_options`. Действия: обновляет текст интерфейса. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 3, циклов: 2, строк: 30.
+Функция «refresh». Возвращает `None`. Действия: обновляет текст интерфейса. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 1, циклов: 1, строк: 18.
 
 ## Кто использует
 

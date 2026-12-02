@@ -407,6 +407,13 @@ def _conditional_field_value(result: AnalysisResult, item: Any) -> str:
     return f"{text} {icon}".strip()
 
 
+def _bookmark_visuals(ids: Sequence[str], visuals: dict) -> Any:
+    """Подписи визуалов закладки; неизвестный id остаётся как есть."""
+    labels = [visual_label(visuals[visual_id]) if visual_id in visuals
+              else visual_id for visual_id in ids]
+    return "; ".join(dict.fromkeys(labels)) if labels else EMPTY
+
+
 def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section]:
     """Полный набор разделов документа.
 
@@ -727,6 +734,32 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
                                member.z, text_or_dash(visual.title)])
     if not has_grid:
         sections.append(visual_section)
+
+    # 11. Закладки: лист, видимость визуалов и фильтры --------------------
+    if result.report.bookmarks:
+        bookmark_section = Section("Закладки", [
+            "Закладка", "Лист", "Что меняет", "Скрывает", "Показывает"])
+        visuals = {visual.internal_id: visual
+                   for page in result.report.pages
+                   for visual in page.visuals if visual.internal_id}
+        for bookmark in result.report.bookmarks:
+            changes = []
+            if bookmark.changes_page:
+                changes.append("лист")
+            if bookmark.filter_count:
+                changes.append(f"фильтров: {bookmark.filter_count}")
+            if bookmark.hidden_visuals:
+                changes.append(f"скрывает: {len(bookmark.hidden_visuals)}")
+            if bookmark.shown_visuals:
+                changes.append(f"показывает: {len(bookmark.shown_visuals)}")
+            bookmark_section.add([
+                text_or_dash(bookmark.display_name or bookmark.name),
+                text_or_dash(bookmark.page_name),
+                "; ".join(changes) or "без изменений",
+                _bookmark_visuals(bookmark.hidden_visuals, visuals),
+                _bookmark_visuals(bookmark.shown_visuals, visuals),
+            ])
+        sections.append(bookmark_section)
 
     # 10. Условное форматирование: группировка по листам ------------------
     format_section = Section("Условное форматирование",

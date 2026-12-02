@@ -48,6 +48,8 @@
 | `FILTER_TYPES` | `{'filter', 'filtercard'}` |
 | `CARD_TYPES` | `{'kpi', 'card', 'multirowcard', 'cardvisual'}` |
 | `TABLE_ROLES` | `{'rows', 'row', 'columns', 'column', 'values', 'value', 'rowheaders', 'columnhea` |
+| `SERIES_ROLES` | `{'series', 'legend'}` |
+| `CATEGORY_ROLES` | `{'category', 'axis', 'group', 'rows', 'columns'}` |
 
 ## `visual_family()`
 
@@ -89,8 +91,10 @@ def visible_visuals(page: PageDoc) -> List[VisualDoc]
 
 Элементы, которые рисуются на макете.
 
-Группа с детьми на макет не попадает — вместо неё рисуется каждый
-вложенный элемент. Группа без детей остаётся рамкой.
+Скрытые (``isHidden`` или ``display.mode = hidden``) не рисуются: в
+структуре и документе они остаются с пометкой «Скрыт». Дети скрытой
+группы тоже не рисуются. Группа с детьми на макет не попадает — вместо
+неё рисуется каждый вложенный элемент. Группа без детей остаётся рамкой.
 
 ## `page_visual_count()`
 
@@ -171,7 +175,7 @@ def page_boxes(page: PageDoc) -> List[Box]
 def _escape(text: object) -> str
 ```
 
-Вспомогательная функция «escape». Принимает: `text`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_chart_body`, `_filter_body`, `_grid_html`. Структура: строк: 2.
+Вспомогательная функция «escape». Принимает: `text`. Возвращает `str`. Вызывается из: `_block_html`, `_bookmark_badge`, `_bookmark_chips`, `_cell_html`, `_chart_body`. Структура: строк: 2.
 
 ## `_rgb()`
 
@@ -223,6 +227,29 @@ def _title_html(box: Box) -> str
 
 Вспомогательная функция «title html». Принимает: `box`. Возвращает `str`. Вызывает: `_escape`. Вызывается из: `_render_box`. Структура: ветвлений: 5, строк: 18.
 
+## `_role_names()`
+
+*Сигнатура:*
+
+```python
+def _role_names(box: Box, roles: set) -> List[str]
+```
+
+Подписи полей визуала в указанных ролях.
+
+## `_split_bar()`
+
+*Сигнатура:*
+
+```python
+def _split_bar(box: Box, shares: Sequence[int], vertical: bool=False) -> str
+```
+
+Одна полоса, разбитая на доли.
+
+В 100%-ном столбике с легендой и без оси категорий данные — один
+столбик из сегментов, а не несколько отдельных полос.
+
 ## `_bars()`
 
 *Сигнатура:*
@@ -231,7 +258,7 @@ def _title_html(box: Box) -> str
 def _bars(box: Box) -> str
 ```
 
-Вспомогательная функция «bars». Принимает: `box`. Возвращает `str`. Вызывает: `_palette`. Вызывается из: `_chart_body`. Структура: ветвлений: 1, циклов: 2, строк: 19.
+Вспомогательная функция «bars». Принимает: `box`. Возвращает `str`. Вызывает: `_palette`, `_role_names`, `_split_bar`. Вызывается из: `_chart_body`. Структура: ветвлений: 3, циклов: 2, строк: 28.
 
 ## `_line()`
 
@@ -253,6 +280,20 @@ def _donut(box: Box) -> str
 
 Вспомогательная функция «donut». Принимает: `box`. Возвращает `str`. Вызывает: `_palette`. Вызывается из: `_chart_body`. Структура: ветвлений: 2, циклов: 1, строк: 14.
 
+## `_treemap_rects()`
+
+*Сигнатура:*
+
+```python
+def _treemap_rects(values: Sequence[float], left: float=0.0, top: float=0.0, width: float=100.0, height: float=100.0) -> List[Tuple[float, float, float, float]]
+```
+
+Блоки treemap: прямоугольник делится на две группы по площади.
+
+Раньше доли укладывались в ряд, и treemap выглядел полосами. Здесь
+каждая группа получает свою часть прямоугольника по длинной стороне,
+поэтому получается мозаика из блоков, как в отчёте.
+
 ## `_treemap()`
 
 *Сигнатура:*
@@ -261,7 +302,7 @@ def _donut(box: Box) -> str
 def _treemap(box: Box) -> str
 ```
 
-Вспомогательная функция «treemap». Принимает: `box`. Возвращает `str`. Вызывает: `_palette`. Вызывается из: `_chart_body`. Структура: циклов: 1, строк: 8.
+Вспомогательная функция «treemap». Принимает: `box`. Возвращает `str`. Вызывает: `_palette`, `_treemap_rects`. Вызывается из: `_chart_body`. Структура: строк: 10.
 
 ## `_gauge()`
 
@@ -331,7 +372,7 @@ def _table_body(box: Box) -> str
 def _slicer_body(box: Box) -> str
 ```
 
-Вспомогательная функция «slicer body». Принимает: `box`. Возвращает `str`. Вызывает: `_escape`, `_field_names`. Вызывается из: `_body_html`. Структура: ветвлений: 2, циклов: 1, строк: 13.
+Вспомогательная функция «slicer body». Принимает: `box`. Возвращает `str`. Вызывает: `_escape`, `_field_names`. Вызывается из: `_body_html`. Структура: ветвлений: 9, циклов: 2, строк: 50.
 
 ## `_filter_body()`
 
@@ -351,7 +392,7 @@ def _filter_body(box: Box) -> str
 def _text_body(box: Box) -> str
 ```
 
-Вспомогательная функция «text body». Принимает: `box`. Возвращает `str`. Вызывает: `_escape`. Вызывается из: `_body_html`. Структура: ветвлений: 4, строк: 13.
+Вспомогательная функция «text body». Принимает: `box`. Возвращает `str`. Вызывает: `_escape`. Вызывается из: `_body_html`. Структура: ветвлений: 5, строк: 15.
 
 ## `_body_html()`
 
@@ -363,6 +404,16 @@ def _body_html(box: Box) -> str
 
 Вспомогательная функция «body html». Принимает: `box`. Возвращает `str`. Вызывает: `_text_body`, `_kpi_body`, `_table_body`, `_slicer_body`, `_chart_body`, `_filter_body`. Вызывается из: `_render_box`. Структура: ветвлений: 8, строк: 18.
 
+## `_bookmark_badge()`
+
+*Сигнатура:*
+
+```python
+def _bookmark_badge(box: Box) -> str
+```
+
+Бейдж «по закладке»: визуалом управляет закладка отчёта.
+
 ## `_render_box()`
 
 *Сигнатура:*
@@ -371,7 +422,17 @@ def _body_html(box: Box) -> str
 def _render_box(box: Box, grid: bool) -> str
 ```
 
-Вспомогательная функция «render box»: отрисовывает. Принимает: `box`, `grid`. Возвращает `str`. Вызывает: `_escape`, `_rgba`, `family_label`, `_title_html`, `_body_html`. Вызывается из: `render_html`. Структура: ветвлений: 6, строк: 30.
+Вспомогательная функция «render box»: отрисовывает. Принимает: `box`, `grid`. Возвращает `str`. Вызывает: `_escape`, `_rgba`, `family_label`, `_title_html`, `_body_html`, `_bookmark_badge`. Вызывается из: `render_html`. Структура: ветвлений: 7, строк: 36.
+
+## `_bookmark_chips()`
+
+*Сигнатура:*
+
+```python
+def _bookmark_chips(page: PageDoc) -> str
+```
+
+Чипы закладок под листом: имя и что закладка меняет.
 
 ## `render_html()`
 
@@ -396,6 +457,20 @@ def render_excel_blocks(page: PageDoc) -> List[tuple]
 
 Блоки для Excel: (строка, колонка, строк, колонок, подпись, цвет, ID).
 
+## Вложенные функции
+
+*Вложена в:* `visible_visuals`
+
+### `hidden_chain()`
+
+*Сигнатура:*
+
+```python
+def hidden_chain(visual_id: str) -> bool
+```
+
+Функция «hidden chain». Принимает: `visual_id`. Возвращает `bool`. Вызывает: `add`. Вызывается из: `visible_visuals`. Структура: ветвлений: 1, циклов: 1, строк: 9.
+
 ## Кто использует
 
 - [`core.diff_map`](diff_map.md)
@@ -403,6 +478,5 @@ def render_excel_blocks(page: PageDoc) -> List[tuple]
 - [`core.export_html`](export_html.md)
 - [`core.mockup_grid`](mockup_grid.md)
 - [`gui.views.docs`](../gui/views/docs.md)
-- [`out.preview_only`](../out/preview_only.md)
 - [`tests.test_mockup`](../tests/test_mockup.md)
 - [`tests.test_sections`](../tests/test_sections.md)

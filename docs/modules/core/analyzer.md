@@ -165,8 +165,6 @@ def focus_label(result: AnalysisResult, focus: str) -> str
 ## Кто использует
 
 - [`gui.worker`](../gui/worker.md)
-- [`out.preview_mockup`](../out/preview_mockup.md)
-- [`out.preview_only`](../out/preview_only.md)
 - [`tests.conftest`](../tests/conftest.md)
 - [`tests.test_analyzer`](../tests/test_analyzer.md)
 - [`tests.test_lineage`](../tests/test_lineage.md)

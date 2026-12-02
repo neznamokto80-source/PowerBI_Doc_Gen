@@ -333,6 +333,16 @@ def _conditional_field_value(result: AnalysisResult, item: Any) -> str
 
 Поле условного форматирования с значком вида: ``Таблица[Поле] ▦``.
 
+## `_bookmark_visuals()`
+
+*Сигнатура:*
+
+```python
+def _bookmark_visuals(ids: Sequence[str], visuals: dict) -> Any
+```
+
+Подписи визуалов закладки; неизвестный id остаётся как есть.
+
 ## `build_sections()`
 
 *Сигнатура:*

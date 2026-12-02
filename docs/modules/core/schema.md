@@ -318,7 +318,7 @@ def direction_label(self) -> str
 def table(self, name: str) -> Optional[TableDoc]
 ```
 
-Функция «table». Принимает: `name`. Возвращает `Optional[TableDoc]`. Вызывается из: `_field_href`, `_fill_measures`, `_resolve_field`, `_source_label`, `assign_ids`. Структура: ветвлений: 1, циклов: 1, строк: 5.
+Функция «table». Принимает: `name`. Возвращает `Optional[TableDoc]`. Вызывается из: `_field_href`, `_fill_measures`, `_parameter_items`, `_resolve_field`, `_source_label`. Структура: ветвлений: 1, циклов: 1, строк: 5.
 
 #### `column()`
 
@@ -328,7 +328,7 @@ def table(self, name: str) -> Optional[TableDoc]
 def column(self, table: str, name: str) -> Optional[ColumnDoc]
 ```
 
-Функция «column». Принимает: `table`, `name`. Возвращает `Optional[ColumnDoc]`. Вызывает: `table`. Вызывается из: `_filter_href`, `test_tables_and_columns`. Структура: ветвлений: 2, циклов: 1, строк: 8.
+Функция «column». Принимает: `table`, `name`. Возвращает `Optional[ColumnDoc]`. Вызывает: `table`. Вызывается из: `_filter_href`, `_parameter_items`, `test_tables_and_columns`. Структура: ветвлений: 2, циклов: 1, строк: 8.
 
 #### `measure()`
 
@@ -457,6 +457,12 @@ def fields_of(self, role: str) -> List[VisualFieldDoc]
 ```
 
 Функция «fields of». Что делает: формирует список из `self.fields`. Принимает: `role`. Возвращает список. Структура: строк: 2.
+
+## Класс `BookmarkDoc`
+
+*Декораторы:* `@dataclass`
+
+Закладка отчёта (``Layout.config.bookmarks``).
 
 ## Класс `PageDoc`
 

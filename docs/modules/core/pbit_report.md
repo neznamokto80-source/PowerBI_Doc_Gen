@@ -24,7 +24,7 @@ Layout содержит листы (``sections``), визуальные конт
 
 **Модули проекта:**
 
-- from [`core.schema`](schema.md) import ConditionalFormatDoc, PageDoc, ReportDoc, VisualDoc, VisualFieldDoc, VisualFilterDoc, stable_id
+- from [`core.schema`](schema.md) import BookmarkDoc, ConditionalFormatDoc, PageDoc, ReportDoc, VisualDoc, VisualFieldDoc, VisualFilterDoc, stable_id
 
 ## Константы
 
@@ -584,6 +584,66 @@ def _parse_conditional_formats(page: PageDoc, visual: VisualDoc, config: Dict[st
 
 Вспомогательная функция «parse conditional formats»: разбирает. Что делает: создаёт `ConditionalFormatDoc`. Принимает: `page`, `visual`, `config`. Возвращает `List[ConditionalFormatDoc]`. Вызывает: `_collect_conditionals`, `_visual_field_ref`, `_metadata_ref`, `_condition_field_ref`, `_condition_cases`, `element_label`. Вызывается из: `parse_report`. Структура: ветвлений: 1, циклов: 2, строк: 26.
 
+## `_split_top()`
+
+*Сигнатура:*
+
+```python
+def _split_top(text: str) -> List[str]
+```
+
+Разделить строку по запятым верхнего уровня.
+
+Кавычки и вложенные вызовы (``NAMEOF('Measure'[Выручка])``) не
+разрезаются: иначе строки таблицы-параметра распались бы на части.
+
+## `_parameter_rows()`
+
+*Сигнатура:*
+
+```python
+def _parameter_rows(expression: str) -> List[List[str]]
+```
+
+Строки вычисляемой таблицы-параметра: ``{(...), (...)}``.
+
+## `_parameter_items()`
+
+*Сигнатура:*
+
+```python
+def _parameter_items(model: Any, table: str, column: str) -> List[str]
+```
+
+Подписи значений параметра для плиток среза.
+
+Таблица-параметр — вычисляемая таблица из кортежей
+``("Выручка", NAMEOF('Measure'[Выручка]), 0, "Выручка")``: номер
+элемента берётся из ``source_column`` столбца (``[Value4]`` → 4-й).
+
+## `_slicer_style()`
+
+*Сигнатура:*
+
+```python
+def _slicer_style(config: Dict[str, Any]) -> Dict[str, Any]
+```
+
+Режим, ориентация и диапазон дат среза из ``objects``.
+
+## `_visual_hidden()`
+
+*Сигнатура:*
+
+```python
+def _visual_hidden(config: Dict[str, Any], single: Any) -> bool
+```
+
+Визуал скрыт: ``isHidden`` или ``display.mode = hidden``.
+
+Power BI хранит невидимые элементы (кнопки навигации и т. п.) в двух
+видах: флагом ``isHidden`` и режимом отображения ``hidden``.
+
 ## `_slicer_hidden()`
 
 *Сигнатура:*
@@ -616,7 +676,7 @@ def _page_hidden(config: Dict[str, Any]) -> bool
 def _truthy(value: Any) -> bool
 ```
 
-Вспомогательная функция «truthy». Принимает: `value`. Возвращает `bool`. Вызывает: `_string`. Вызывается из: `_bool_prop`, `_expression_is_parameter`, `_parse_columns`, `_parse_measures`, `_parse_relationships`. Структура: ветвлений: 2, строк: 6.
+Вспомогательная функция «truthy». Принимает: `value`. Возвращает `bool`. Вызывает: `_string`. Вызывается из: `_bool_prop`, `_expression_is_parameter`, `_parse_bookmarks`, `_parse_columns`, `_parse_measures`. Структура: ветвлений: 2, строк: 6.
 
 ## `_props_of()`
 
@@ -646,7 +706,7 @@ def _expr_value(node: Any) -> Any
 def _number_prop(node: Any, default: float=0.0) -> float
 ```
 
-Вспомогательная функция «number prop». Принимает: `node`, `default`. Возвращает `float`. Вызывает: `_expr_value`, `_string`. Вызывается из: `_visual_style`. Структура: ветвлений: 1, строк: 9.
+Вспомогательная функция «number prop». Принимает: `node`, `default`. Возвращает `float`. Вызывает: `_expr_value`, `_string`. Вызывается из: `_slicer_style`, `_visual_style`. Структура: ветвлений: 1, строк: 9.
 
 ## `_bool_prop()`
 
@@ -691,6 +751,26 @@ def _text_prop(properties: Dict[str, Any]) -> str
 ```
 
 Текст из объекта оформления: строка или абзацы.
+
+## `_text_align()`
+
+*Сигнатура:*
+
+```python
+def _text_align(properties: Dict[str, Any]) -> str
+```
+
+Выравнивание текста из абзацев или самого объекта.
+
+## `_text_run_size()`
+
+*Сигнатура:*
+
+```python
+def _text_run_size(properties: Dict[str, Any]) -> float
+```
+
+Размер шрифта первого текстового прогона; ``24pt`` → 32px.
 
 ## `_style_containers()`
 
@@ -780,12 +860,37 @@ Power BI вставляет выбор срезов в запрос каждог
 листе, но его условие действует, поэтому фильтр остаётся у среза с
 пометкой «скрытый срез», а не превращается в фильтр листа.
 
+## `_bookmark_filters()`
+
+*Сигнатура:*
+
+```python
+def _bookmark_filters(node: Any) -> int
+```
+
+Сколько фильтров хранит закладка в узле ``filters``.
+
+## `_parse_bookmarks()`
+
+*Сигнатура:*
+
+```python
+def _parse_bookmarks(layout: Dict[str, Any], report: ReportDoc) -> None
+```
+
+Закладки отчёта: лист, видимость визуалов и фильтры.
+
+В legacy-Layout они лежат в ``Layout.config.bookmarks``. Визуал в
+закладке адресуется ``config.name`` контейнера, лист — ``section.name``;
+``display.mode`` равен ``hidden`` или ``visible`` только у тех визуалов,
+чью видимость закладка меняет.
+
 ## `parse_report()`
 
 *Сигнатура:*
 
 ```python
-def parse_report(layout: Dict[str, Any]) -> ReportDoc
+def parse_report(layout: Dict[str, Any], model: Any=None) -> ReportDoc
 ```
 
 Разобрать ``Report/Layout`` в :class:`ReportDoc`.

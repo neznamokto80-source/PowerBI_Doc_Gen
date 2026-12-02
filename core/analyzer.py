@@ -277,7 +277,7 @@ def analyze(path: str, progress: Optional[ProgressCallback] = None,
             warnings.append("В файле нет таблиц модели — разделы модели будут пустыми.")
 
         _notify(progress, "Разбор слоя отчёта…")
-        report = pbit_report.parse_report(package.layout)
+        report = pbit_report.parse_report(package.layout, model)
         report.dax_queries = list(package.dax_queries.items())
         report.images = dict(package.static_resources)
         report.theme_colors = _theme_palette(package.theme)

@@ -463,6 +463,8 @@ class VisualDoc:
     """Визуальный элемент листа отчёта."""
 
     visual_id: str = ""
+    # Идентификатор контейнера в закладках (``config.name``).
+    internal_id: str = ""
     visual_type: str = ""
     title: str = ""
     x: float = 0.0
@@ -489,9 +491,19 @@ class VisualDoc:
     active_items: List[str] = field(default_factory=list)
     # Режим выбора среза: ``Basic``, ``Between`` и т. п.
     selection_mode: str = ""
+    # Срез: ориентация (горизонтальная — плитками), диапазон дат и подписи
+    # плиток из таблицы-параметра.
+    slicer_mode: str = ""
+    slicer_orientation: str = ""
+    slicer_start: str = ""
+    slicer_end: str = ""
+    slicer_values: List[str] = field(default_factory=list)
+    slicer_items: List[str] = field(default_factory=list)
     # Срез без шапки и ползунка не виден на листе, но его выбор фильтрует
     # данные: так Power BI хранит скрытые фильтры-ползунки.
     hidden_slicer: bool = False
+    # Закладки, которые переключают видимость визуала (для бейджа).
+    bookmarks: List[str] = field(default_factory=list)
     # Правила условного форматирования визуала — с полем, к которому они
     # применены: в структуре правило стоит у своего поля, а не у первого.
     conditional_formats: List["ConditionalFormatDoc"] = field(
@@ -510,6 +522,7 @@ class VisualDoc:
     text_size: float = 0.0
     # Текст текстового поля/фигуры (``objects.text``/``paragraphs``).
     body_text: str = ""
+    body_align: str = ""
     fill_color: str = ""
     outline_color: str = ""
     # Цвета точек данных (``objects.dataPoint``) — палитра диаграммы.
@@ -533,6 +546,26 @@ class VisualDoc:
 
 
 @dataclass
+class BookmarkDoc:
+    """Закладка отчёта (``Layout.config.bookmarks``)."""
+
+    name: str = ""
+    display_name: str = ""
+    # Лист, на который переключает закладка (``activeSection``).
+    page_id: str = ""
+    page_name: str = ""
+    # Визуалы закладки: внутренние id контейнеров (``config.name``).
+    targets: List[str] = field(default_factory=list)
+    hidden_visuals: List[str] = field(default_factory=list)
+    shown_visuals: List[str] = field(default_factory=list)
+    changes_page: bool = False
+    filter_count: int = 0
+    suppress_data: bool = False
+    suppress_display: bool = False
+    suppress_active_section: bool = False
+
+
+@dataclass
 class PageDoc:
     """Лист отчёта."""
 
@@ -547,6 +580,8 @@ class PageDoc:
     visuals: List[VisualDoc] = field(default_factory=list)
     # Фильтры уровня листа (``section.filters``).
     filters: List[VisualFilterDoc] = field(default_factory=list)
+    # Закладки, переключающие этот лист.
+    bookmarks: List[BookmarkDoc] = field(default_factory=list)
     # Фон листа из ``section.config.objects.background``.
     background: str = ""
     background_alpha: float = 1.0
@@ -616,6 +651,8 @@ class ReportDoc:
     conditional_formats: List[ConditionalFormatDoc] = field(default_factory=list)
     # Фильтры уровня отчёта (``Layout.filters``).
     filters: List[VisualFilterDoc] = field(default_factory=list)
+    # Закладки отчёта (``Layout.config.bookmarks``).
+    bookmarks: List[BookmarkDoc] = field(default_factory=list)
     # Сохранённые DAX-запросы из пакета: пары (имя файла, текст).
     dax_queries: List[Tuple[str, str]] = field(default_factory=list)
     has_report_layer: bool = True

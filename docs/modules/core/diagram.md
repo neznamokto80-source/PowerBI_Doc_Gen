@@ -110,7 +110,7 @@ def layout_bounds(diagram: DiagramDoc) -> Tuple[float, float, float, float]
 def _escape(text: Any) -> str
 ```
 
-Вспомогательная функция «escape». Принимает: `text`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_chart_body`, `_filter_body`, `_grid_html`. Структура: ветвлений: 1, строк: 2.
+Вспомогательная функция «escape». Принимает: `text`. Возвращает `str`. Вызывается из: `_block_html`, `_bookmark_badge`, `_bookmark_chips`, `_cell_html`, `_chart_body`. Структура: ветвлений: 1, строк: 2.
 
 ## `_cut()`
 

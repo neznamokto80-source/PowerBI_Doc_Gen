@@ -198,4 +198,3 @@ def read_package_safe(path: str) -> Optional[PbitPackage]
 ## Кто использует
 
 - [`core.analyzer`](analyzer.md)
-- [`out.probe_layout`](../out/probe_layout.md)

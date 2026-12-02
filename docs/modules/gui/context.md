@@ -259,7 +259,7 @@ def export_focus(self) -> str
 def set_export_focus(self, value: str) -> None
 ```
 
-Функция «set export focus»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_apply_focus`. Структура: строк: 2.
+Функция «set export focus»: устанавливает. Принимает: `value`. Возвращает `None`. Структура: строк: 2.
 
 #### `last_dir()`
 

@@ -100,11 +100,29 @@ def visual_label(visual: VisualDoc, index: int = 0) -> str:
 def visible_visuals(page: PageDoc) -> List[VisualDoc]:
     """Элементы, которые рисуются на макете.
 
-    Группа с детьми на макет не попадает — вместо неё рисуется каждый
-    вложенный элемент. Группа без детей остаётся рамкой.
+    Скрытые (``isHidden`` или ``display.mode = hidden``) не рисуются: в
+    структуре и документе они остаются с пометкой «Скрыт». Дети скрытой
+    группы тоже не рисуются. Группа с детьми на макет не попадает — вместо
+    неё рисуется каждый вложенный элемент. Группа без детей остаётся рамкой.
     """
+    hidden = {visual.visual_id for visual in page.visuals if visual.hidden}
+    parents = {visual.visual_id: visual.parent_group_id
+               for visual in page.visuals}
+
+    def hidden_chain(visual_id: str) -> bool:
+        seen: set = set()
+        current = visual_id
+        while current and current not in seen:
+            if current in hidden:
+                return True
+            seen.add(current)
+            current = parents.get(current, "")
+        return False
+
     result: List[VisualDoc] = []
     for visual in page.visuals:
+        if hidden_chain(visual.visual_id):
+            continue
         if visual.is_group and page.children_of(visual.visual_id):
             continue
         result.append(visual)
@@ -144,6 +162,7 @@ class Box:
     title_size: float = 0.0
     show_title: bool = True
     text: str = ""
+    text_align: str = ""
     text_size: float = 0.0
     shape_fill: str = ""
     palette: List[str] = field(default_factory=list)
@@ -151,7 +170,16 @@ class Box:
     # фильтры визуала.
     roles: List[Tuple[str, str]] = field(default_factory=list)
     items: List[str] = field(default_factory=list)
+    # Закладки, переключающие видимость блока (бейдж «по закладке»).
+    bookmarks: List[str] = field(default_factory=list)
     filters: List[Tuple[str, str, str]] = field(default_factory=list)
+    # Срез: режим, ориентация (плитки), диапазон дат и подписи плиток.
+    slicer_mode: str = ""
+    slicer_orientation: str = ""
+    slicer_start: str = ""
+    slicer_end: str = ""
+    slicer_values: List[str] = field(default_factory=list)
+    slicer_items: List[str] = field(default_factory=list)
     # Размер листа: шрифты заголовков масштабируются от него (cqw).
     page_width: float = 1920.0
 
@@ -245,13 +273,21 @@ def page_boxes(page: PageDoc) -> List[Box]:
             title_size=visual.title_size,
             show_title=visual.show_title,
             text=visual.body_text,
+            text_align=visual.body_align,
             text_size=visual.text_size,
             shape_fill=visual.fill_color or visual.outline_color,
             palette=list(visual.palette),
             roles=roles,
             items=list(visual.active_items),
+            bookmarks=list(visual.bookmarks),
             filters=[(item.entity, item.property_name, item.condition)
                      for item in visual.filters[:4]],
+            slicer_mode=(visual.slicer_mode or visual.selection_mode),
+            slicer_orientation=visual.slicer_orientation,
+            slicer_start=visual.slicer_start,
+            slicer_end=visual.slicer_end,
+            slicer_values=list(visual.slicer_values),
+            slicer_items=list(visual.slicer_items),
             page_width=page_width,
         ))
     return boxes
@@ -311,11 +347,46 @@ def _title_html(box: Box) -> str:
     return f'<div class="mockup-title"{style}>{_escape(box.title)}</div>'
 
 
+# Роли полей, по которым видно, что диаграмма разбита легендой или осью.
+SERIES_ROLES = {"series", "legend"}
+CATEGORY_ROLES = {"category", "axis", "group", "rows", "columns"}
+
+
+def _role_names(box: Box, roles: set) -> List[str]:
+    """Подписи полей визуала в указанных ролях."""
+    return [name for role, name in box.roles
+            if (role or "").casefold() in roles]
+
+
+def _split_bar(box: Box, shares: Sequence[int], vertical: bool = False) -> str:
+    """Одна полоса, разбитая на доли.
+
+    В 100%-ном столбике с легендой и без оси категорий данные — один
+    столбик из сегментов, а не несколько отдельных полос.
+    """
+    colors = _palette(box)
+    cells = "".join(
+        f'<span style="flex:{share};'
+        f'background:{colors[index % len(colors)]}"></span>'
+        for index, share in enumerate(shares))
+    css = "mockup-bar-stack" if vertical else "mockup-hbar-stack"
+    return f'<div class="{css}">{cells}</div>'
+
+
 def _bars(box: Box) -> str:
     kind = box.visual_type.casefold()
     colors = _palette(box)
-    if kind in {"barchart", "clusteredbarchart", "stackedbarchart",
-                "hundredpercentstackedbarchart"}:
+    horizontal = kind in {"barchart", "clusteredbarchart", "stackedbarchart",
+                          "hundredpercentstackedbarchart"}
+    stacked = kind in {"stackedbarchart", "hundredpercentstackedbarchart",
+                       "stackedcolumnchart", "hundredpercentstackedcolumnchart"}
+    series = _role_names(box, SERIES_ROLES)
+    category = _role_names(box, CATEGORY_ROLES)
+    if stacked and series and not category:
+        shares = ([29, 14, 13, 44] if kind.startswith("hundredpercent")
+                  else [46, 26, 18, 10])
+        return _split_bar(box, shares, vertical=not horizontal)
+    if horizontal:
         heights = [62, 88, 45, 70, 34]
         rows = []
         for index, value in enumerate(heights):
@@ -359,14 +430,52 @@ def _donut(box: Box) -> str:
             f'{",".join(stops)})">{hole}</div>')
 
 
+def _treemap_rects(values: Sequence[float], left: float = 0.0,
+                   top: float = 0.0, width: float = 100.0,
+                   height: float = 100.0
+                   ) -> List[Tuple[float, float, float, float]]:
+    """Блоки treemap: прямоугольник делится на две группы по площади.
+
+    Раньше доли укладывались в ряд, и treemap выглядел полосами. Здесь
+    каждая группа получает свою часть прямоугольника по длинной стороне,
+    поэтому получается мозаика из блоков, как в отчёте.
+    """
+    if not values:
+        return []
+    if len(values) == 1:
+        return [(left, top, width, height)]
+    total = float(sum(values)) or 1.0
+    half = total / 2.0
+    accumulated = 0.0
+    split = 1
+    for index, value in enumerate(values[:-1], start=1):
+        accumulated += value
+        split = index
+        if accumulated >= half:
+            break
+    head, tail = values[:split], values[split:]
+    share = float(sum(head)) / total
+    if width >= height:
+        head_width = width * share
+        return (_treemap_rects(head, left, top, head_width, height)
+                + _treemap_rects(tail, left + head_width, top,
+                                 width - head_width, height))
+    head_height = height * share
+    return (_treemap_rects(head, left, top, width, head_height)
+            + _treemap_rects(tail, left, top + head_height,
+                             width, height - head_height))
+
+
 def _treemap(box: Box) -> str:
     colors = _palette(box)
     shares = [46, 22, 14, 10, 8]
-    cells = []
-    for index, share in enumerate(shares):
-        color = colors[index % len(colors)]
-        cells.append(f'<span style="flex:{share};background:{color}"></span>')
-    return '<div class="mockup-treemap">' + "".join(cells) + "</div>"
+    cells = "".join(
+        f'<span style="left:{left:.2f}%;top:{top:.2f}%;'
+        f'width:{width:.2f}%;height:{height:.2f}%;'
+        f'background:{colors[index % len(colors)]}"></span>'
+        for index, (left, top, width, height)
+        in enumerate(_treemap_rects(shares)))
+    return '<div class="mockup-treemap">' + cells + "</div>"
 
 
 def _gauge(box: Box) -> str:
@@ -457,6 +566,43 @@ def _table_body(box: Box) -> str:
 
 
 def _slicer_body(box: Box) -> str:
+    mode = (box.slicer_mode or "").casefold()
+    if mode in {"between", "range"} or box.slicer_start or box.slicer_end:
+        start = box.slicer_start or "…"
+        end = box.slicer_end or "…"
+        return ('<div class="mockup-slicer mockup-slicer-range">'
+                f'<span class="mockup-slicer-date">{_escape(start)}</span>'
+                '<span class="mockup-slicer-sep">—</span>'
+                f'<span class="mockup-slicer-date">{_escape(end)}</span>'
+                "</div>")
+    if mode in {"relative", "relativedate"}:
+        conditions = []
+        for entity, prop, condition in box.filters[:2]:
+            reference = f"{entity}[{prop}]" if entity else prop
+            text = f"{reference}: {condition}".strip(": ")
+            if text:
+                conditions.append(text)
+        text = " · ".join(conditions) or "Относительная дата"
+        return ('<div class="mockup-slicer mockup-slicer-range">'
+                f'<span class="mockup-slicer-date">{_escape(text)}</span>'
+                "</div>")
+    if mode == "dropdown":
+        value = (box.slicer_values or box.items or ["Все"])[0]
+        return ('<div class="mockup-slicer mockup-slicer-range">'
+                f'<span class="mockup-slicer-date">{_escape(value)} ▾</span>'
+                "</div>")
+    if box.slicer_orientation == "horizontal":
+        labels = (box.slicer_items or box.slicer_values
+                  or [item for item in box.items if item] or ["Все"])
+        labels = sorted(dict.fromkeys(labels), key=str.casefold)
+        active = {value.casefold() for value in box.slicer_values}
+        tiles = "".join(
+            f'<span class="mockup-slicer-tile'
+            f'{" is-on" if label.casefold() in active else ""}">'
+            f"{_escape(label)}</span>"
+            for label in labels[:12])
+        return ('<div class="mockup-slicer mockup-slicer-tiles">'
+                f"{tiles}</div>")
     selected = [item for item in box.items if item][:5]
     values = selected or ["Все"]
     rows = []
@@ -493,6 +639,8 @@ def _text_body(box: Box) -> str:
     if box.text_size:
         share = box.text_size / max(box.page_width, 1.0) * 100
         styles.append(f"font-size:clamp(9px,{share:.3f}cqw,26px)")
+    if box.text_align in {"left", "center", "right", "justify"}:
+        styles.append(f"text-align:{box.text_align}")
     style_attr = ";".join(styles)
     style = f' style="{style_attr}"' if styles else ""
     return f'<div class="mockup-text"{style}>{text}</div>'
@@ -518,6 +666,15 @@ def _body_html(box: Box) -> str:
     return f'<div class="mockup-body">{body}</div>' if body else ""
 
 
+def _bookmark_badge(box: Box) -> str:
+    """Бейдж «по закладке»: визуалом управляет закладка отчёта."""
+    if not box.bookmarks:
+        return ""
+    names = ", ".join(dict.fromkeys(box.bookmarks))
+    return (f'<span class="mockup-bookmark-badge" '
+            f'title="Закладки: {_escape(names)}">по закладке</span>')
+
+
 def _render_box(box: Box, grid: bool) -> str:
     tooltip = f' title="{_escape(box.title or box.label)}"'
     target = f' href="#{_escape(box.anchor)}"' if box.anchor and grid else ""
@@ -525,22 +682,28 @@ def _render_box(box: Box, grid: bool) -> str:
     styles = [f"left:{box.left}%", f"top:{box.top}%",
               f"width:{box.width}%", f"height:{box.height}%",
               f"z-index:{box.z}"]
+    # Фон визуала: из Layout, иначе белый непрозрачный — как в Power BI
+    # по умолчанию. Прозрачными остаются только текст, фигура и группа.
     if box.background:
-        styles.append(
-            f"background:{_rgba(box.background, box.background_alpha)}")
+        background = _rgba(box.background, box.background_alpha)
+    elif box.family in {"text", "image", "group"}:
+        background = "transparent"
+    else:
+        background = "rgba(255,255,255,1)"
+    styles.append(f"background:{background}")
     if box.border_show and box.border_color:
         styles.append(f"border-color:{box.border_color}")
     if box.radius:
         styles.append(f"border-radius:{box.radius:g}px")
     classes = "mockup-box"
-    if not box.background:
+    if background == "transparent":
         classes += " mockup-ghost"
     kind = box.visual_type or family_label(box.family)
     return (
         f'<{tag} class="{classes}" id="{_escape(box.box_id)}"{target} '
         f'data-family="{_escape(box.family)}" data-z="{box.z}" '
         f'style="{";".join(styles)}"{tooltip}>'
-        f"{_title_html(box)}{_body_html(box)}"
+        f"{_title_html(box)}{_body_html(box)}{_bookmark_badge(box)}"
         f'<span class="mockup-box-type">{_escape(kind)} · {box.number}</span>'
         '<span class="mockup-raise" role="button" tabindex="0" '
         'title="На передний план" aria-label="На передний план">⤒</span>'
@@ -548,6 +711,32 @@ def _render_box(box: Box, grid: bool) -> str:
         'title="На задний план" aria-label="На задний план">⤓</span>'
         f"</{tag}>"
     )
+
+
+def _bookmark_chips(page: PageDoc) -> str:
+    """Чипы закладок под листом: имя и что закладка меняет."""
+    if not page.bookmarks:
+        return ""
+    chips: List[str] = []
+    for bookmark in page.bookmarks:
+        details: List[str] = []
+        if bookmark.hidden_visuals:
+            details.append(
+                f"скрывает визуалов: {len(bookmark.hidden_visuals)}")
+        if bookmark.shown_visuals:
+            details.append(
+                f"показывает визуалов: {len(bookmark.shown_visuals)}")
+        if bookmark.filter_count:
+            details.append(f"фильтров: {bookmark.filter_count}")
+        if bookmark.changes_page:
+            details.append(f"лист: {bookmark.page_name or '—'}")
+        title = "; ".join(details) or "без изменений"
+        chips.append(f'<span class="mockup-bookmark" '
+                     f'title="{_escape(title)}">'
+                     f"{_escape(bookmark.display_name or bookmark.name)}</span>")
+    return ('<div class="mockup-bookmarks">'
+            '<span class="mockup-bookmarks-label">Закладки:</span>'
+            f'{"".join(chips)}</div>')
 
 
 def render_html(page: PageDoc, grid: bool = True) -> str:
@@ -568,6 +757,7 @@ def render_html(page: PageDoc, grid: bool = True) -> str:
     for box in boxes:
         parts.append(_render_box(box, grid))
     parts.append("</div>")
+    parts.append(_bookmark_chips(page))
     note = ("Блоки стоят по координатам листа "
             f"({page.size}); фон, рамки и заголовки — из настроек визуалов. "
             "Содержимое схематично: данные отчёта в шаблоне не сохраняются. "

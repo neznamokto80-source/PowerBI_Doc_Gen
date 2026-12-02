@@ -103,14 +103,6 @@ class SettingsPage(QWidget):
         mockup_row.addWidget(self.mockup_combo, 1)
         output_layout.addLayout(mockup_row)
 
-        focus_row = QHBoxLayout()
-        focus_row.setSpacing(8)
-        focus_row.addWidget(QLabel("Фокус lineage:"))
-        self.focus_combo = QComboBox()
-        self.focus_combo.currentIndexChanged.connect(self._apply_focus)
-        focus_row.addWidget(self.focus_combo, 1)
-        output_layout.addLayout(focus_row)
-
         layout.addWidget(output)
 
         note = QLabel("Настройки хранятся в профиле пользователя и не попадают в репозиторий.")
@@ -166,12 +158,6 @@ class SettingsPage(QWidget):
             MOCKUP_MODES.get(self.mockup_combo.currentText(), "both"))
         self._applied()
 
-    def _apply_focus(self, _index: int) -> None:
-        if self._loading:
-            return
-        self.context.set_export_focus(str(self.focus_combo.currentData() or ""))
-        self._applied()
-
     def refresh(self) -> None:
         self._loading = True
         try:
@@ -188,17 +174,5 @@ class SettingsPage(QWidget):
                 if value == mode:
                     self.mockup_combo.setCurrentText(title)
                     break
-
-            self.focus_combo.clear()
-            self.focus_combo.addItem("Без фокуса (весь граф)", "")
-            result = self.context.result
-            if result is not None and result.lineage is not None:
-                for node_id, node_type, name in result.lineage.focus_options():
-                    self.focus_combo.addItem(
-                        f"{node_id} · {node_type} · {name}", node_id)
-            saved = self.context.export_focus
-            index = self.focus_combo.findData(saved)
-            if index >= 0:
-                self.focus_combo.setCurrentIndex(index)
         finally:
             self._loading = False

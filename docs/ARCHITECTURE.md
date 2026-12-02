@@ -189,6 +189,50 @@ SQL.100.1 точка безубыточности`, тогда как мера �
 контейнере с `aspect-ratio`, для Excel — заливка прямоугольника в сетке
 40×26 (без объединения ячеек, чтобы перекрытия не ломали книгу).
 
+## Закладки (bookmarks)
+
+В legacy-формате `.pbit`/`.pbix` закладки лежат в `Report/Layout` →
+`config` (JSON-строка) → `bookmarks[]`; отдельного файла, как в PBIR
+(`definition/bookmarks/*.json`), здесь нет. Проверено на
+`Artificial Intelligence Sample.pbit` (17 закладок): у закладки есть
+`displayName`/`name`, `options` (`targetVisualNames`, `suppressData`,
+`suppressDisplay`, `suppressActiveSection`) и `explorationState` с
+`activeSection` и `sections[<лист>]`. Внутри листа
+`visualContainers[<визуал>].singleVisual.display.mode` равен `hidden` либо
+`visible` — это переключатель видимости; `filters` — сохранённые фильтры
+и срезы. Идентификатор визуала в закладке — это `config.name` контейнера,
+а не числовой `container.id`; лист — `section.name`. В примере 15 из 17
+закладок ссылаются на страницы, которых в `layout.sections` нет: такие
+ссылки надо выводить как есть или помечать.
+
+Скрытые визуалы самого Layout — `config.singleVisual.display.mode =
+"hidden"` (в примере так скрыты кнопки навигации). `parse_report`
+учитывает и `isHidden`, и `display.mode`; такие элементы не рисуются на
+макете (`visible_visuals` пропускает их вместе с детьми скрытой группы),
+но остаются в структуре и документе с пометкой «Скрыт».
+
+На статичном макете видны закладки-переключатели видимости (какой визуал
+скрыт по умолчанию и какой закладкой показывается), а закладки, меняющие
+только фильтры или активную страницу, — нет: их место в таблице.
+
+Реализовано:
+
+1. Схема: `BookmarkDoc` (`name`, `display_name`, `page_id`, `page_name`,
+   `targets`, `hidden_visuals`, `shown_visuals`, `changes_page`,
+   `filter_count`, `suppress`) и `ReportDoc.bookmarks`; `parse_report`
+   разбирает `config.bookmarks`, сопоставляет id визуалов по `config.name`,
+   страниц — по `section.name`; битые ссылки пропускает.
+2. Документ: раздел «Закладки» — имя · лист · что меняет · скрывает ·
+   показывает; для отчётов без закладок раздел не выводится. В Excel он
+   идёт обычной таблицей.
+3. Макет FSD: чипы закладок под листом (имя и что меняет — в подсказке) и
+   бейдж «по закладке» у визуалов, чью видимость переключают закладки;
+   без интерактива.
+
+Ограничение: PBIR-формат (проект `.pbip`, новый `.pbix`) хранит закладки в
+отдельных файлах `definition/bookmarks/` — текущий разбор читает только
+`Report/Layout`, поэтому для PBIR понадобится отдельный путь чтения.
+
 ## Экспорт
 
 `export_excel.export_excel` пишет разделы из `document.build_document`

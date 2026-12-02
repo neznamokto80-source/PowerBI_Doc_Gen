@@ -59,7 +59,6 @@
 | `_MOCKUP_SCRIPT` | `"\n(function(){\n  document.addEventListener('click',function(event){\n    var t` |
 | `_LOGO_HTML` | `None` |
 | `_DIAGRAM_SCRIPT` | `'\n(function(){\n  function toggle(rel,on){\n    if(!rel){return;}\n    document` |
-| `MOCKUP_LEGEND` | `(('Диаграмма', '#cfe2f3'), ('Таблица', '#fbe5d6'), ('Срез', '#e2efda'), ('Текст'` |
 | `_LAYOUT_STYLE` | `'display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:26px;align-items:sta` |
 | `_TOC_STYLE` | `'position:sticky;top:14px;background:#fff;border:1px solid #dfe3e8;border-radius` |
 | `CODE_HEADERS` | `{'Формула (DAX)', 'Формула (если вычисляемый)', 'Как создается', 'DAX-выражение'` |
@@ -89,7 +88,7 @@ def _logo_html() -> str
 def _escape(value: Any) -> str
 ```
 
-Вспомогательная функция «escape». Принимает: `value`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_chart_body`, `_filter_body`, `_grid_html`. Структура: ветвлений: 1, строк: 2.
+Вспомогательная функция «escape». Принимает: `value`. Возвращает `str`. Вызывается из: `_block_html`, `_bookmark_badge`, `_bookmark_chips`, `_cell_html`, `_chart_body`. Структура: ветвлений: 1, строк: 2.
 
 ## `_soft_breaks()`
 
@@ -233,7 +232,7 @@ def _contents_section(entries: Sequence[Tuple[str, str, Optional[str]]]) -> Sect
 def _grid_html(page: PageDoc, positional: bool=True) -> str
 ```
 
-Вспомогательная функция «grid html». Принимает: `page`, `positional`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`, `_soft_breaks`. Вызывается из: `_mockup_html`. Структура: ветвлений: 11, циклов: 2, строк: 62.
+Вспомогательная функция «grid html». Принимает: `page`, `positional`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`, `_soft_breaks`. Вызывается из: `_mockup_html`. Структура: ветвлений: 12, циклов: 2, строк: 66.
 
 ## `_diagram_html()`
 
@@ -316,8 +315,6 @@ def default_html_name(result: AnalysisResult, title: str='') -> str
 ## Кто использует
 
 - [`gui.views.export`](../gui/views/export.md)
-- [`out.preview_mockup`](../out/preview_mockup.md)
-- [`out.preview_only`](../out/preview_only.md)
 - [`tests.test_exports`](../tests/test_exports.md)
 - [`tests.test_html_diff`](../tests/test_html_diff.md)
 - [`tests.test_linkcheck`](../tests/test_linkcheck.md)

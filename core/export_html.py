@@ -128,6 +128,7 @@ _STYLE = """
     font-size:12px;color:#5b6472}
   .legend-chip{border-left:4px solid #8fa9c9;background:#f7f9fc;padding:1px 8px;
     border-radius:0 4px 4px 0}
+  .mockup-field-legend{color:#5b6472;font-size:12px;margin:2px 0 8px}
   .pbi-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
   .pbi-tools button{cursor:pointer;border:1px solid #b9c6d6;background:#f3f7fb;
     color:#00325f;border-radius:6px;padding:5px 11px;font-size:12.5px}
@@ -190,8 +191,15 @@ _STYLE = """
     border-radius:50%;margin:2px auto}
   .mockup-donut-hole{position:absolute;inset:30%;background:#fff;
     border-radius:50%}
-  .mockup-treemap{display:flex;gap:1px;height:100%}
-  .mockup-treemap span{border-radius:1px}
+  .mockup-treemap{position:relative;height:100%;background:#fff}
+  .mockup-treemap span{position:absolute;border:1px solid #fff;
+    border-radius:1px}
+  .mockup-hbar-stack{display:flex;align-items:center;gap:1px;height:100%}
+  .mockup-hbar-stack span{height:30%;min-height:8px;border-radius:1px}
+  .mockup-bar-stack{display:flex;flex-direction:column;justify-content:center;
+    gap:1px;height:100%}
+  .mockup-bar-stack span{width:34%;margin:0 auto;min-height:4px;
+    border-radius:1px}
   .mockup-map{position:relative;height:100%;background:#eef4fb;
     border-radius:2px}
   .mockup-map span{position:absolute;border-radius:1px}
@@ -212,6 +220,19 @@ _STYLE = """
   .mockup-slicer-check{width:7px;height:7px;border:1px solid #8a94a6;
     border-radius:2px;flex:none}
   .mockup-slicer-check-on{background:#118dff;border-color:#118dff}
+  .mockup-slicer-tiles{display:flex;flex-direction:row;flex-wrap:wrap;
+    align-content:center;gap:3px;height:100%;overflow:hidden}
+  .mockup-slicer-tile{border:1px solid #c9ced6;border-radius:3px;
+    background:#fff;color:#1f2430;font-size:9px;padding:1px 7px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .mockup-slicer-tile.is-on{background:#118dff;border-color:#118dff;
+    color:#fff}
+  .mockup-slicer-range{display:flex;flex-direction:row;align-items:center;
+    justify-content:center;gap:6px;height:100%;overflow:hidden}
+  .mockup-slicer-date{border:1px solid #c9ced6;border-radius:3px;
+    background:#fff;font-size:9px;padding:2px 8px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .mockup-slicer-sep{color:#5b6472;font-size:9px}
   .mockup-text{font-size:10px;line-height:1.3;white-space:pre-wrap;
     overflow:hidden}
   .mockup-image{font-size:20px;text-align:center;opacity:.6}
@@ -232,6 +253,15 @@ _STYLE = """
   .mockup-box-type{position:absolute;left:4px;bottom:1px;
     color:rgba(60,70,85,.55);font-size:7px;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+  .mockup-bookmark-badge{position:absolute;right:4px;top:4px;z-index:2;
+    background:#eef2ff;border:1px solid #b9c2f0;color:#3b3f8f;
+    border-radius:3px;font-size:8px;padding:0 4px;line-height:1.5;
+    pointer-events:none}
+  .mockup-bookmarks{display:flex;flex-wrap:wrap;align-items:center;
+    gap:4px;margin:6px 0 0}
+  .mockup-bookmarks-label{color:#6b7280;font-size:11px}
+  .mockup-bookmark{border:1px solid #c9ced6;border-radius:10px;
+    background:#fff;color:#1f2430;font-size:10px;padding:1px 8px}
   .pbi-toc{background:#fff;border:1px solid #dfe3e8;border-radius:10px;padding:16px 14px;
     position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
   .pbi-toc h2{margin:0 0 10px;font-size:14px;color:#00325f;text-transform:uppercase;
@@ -432,10 +462,6 @@ _DIAGRAM_SCRIPT = """
     });
 })();
 """.strip("\n")
-
-# Подписи семейств в структуре: диаграммы, таблицы, срезы, остальное.
-MOCKUP_LEGEND = (("Диаграмма", "#cfe2f3"), ("Таблица", "#fbe5d6"),
-                 ("Срез", "#e2efda"), ("Текст", "#f2f2f2"))
 
 _LAYOUT_STYLE = ("display:grid;grid-template-columns:minmax(0,1fr) 285px;"
                  "gap:26px;align-items:start;")
@@ -713,6 +739,10 @@ def _grid_html(page: PageDoc, positional: bool = True) -> str:
     for grid_row in rows:
         if grid_row.kind == KIND_HEADER:
             continue
+        if (grid_row.kind == KIND_NOTE and len(grid_row.cells) > 1
+                and grid_row.cells[1] == "Значки полей"):
+            # Легенда значков уже стоит над таблицей — не дублируем.
+            continue
         css = GRID_CLASSES.get(grid_row.kind, "mockup-cell")
         filled = [cell for cell in grid_row.cells if cell]
         if grid_row.kind == KIND_ZONE or (
@@ -775,13 +805,11 @@ def _mockup_html(page: PageDoc, mode: str) -> str:
         parts.append(f"<h3>Расположение · визуальных элементов: {count}</h3>")
         parts.append(render_positional(page, grid=has_grid))
     if has_grid:
-        legend = "".join(
-            f'<span class="legend-chip" style="border-left-color:{color}">'
-            f"{_escape(name)}</span>" for name, color in MOCKUP_LEGEND)
-        legend += (f'<span class="legend-chip">'
-                   f"{_escape(FIELD_KIND_LEGEND)}</span>")
-        parts.append(f'<div class="mockup-legend">{legend}</div>')
         parts.append(f"<h3>Структура · визуальных элементов: {count}</h3>")
+        # Легенда значков — сразу под названием блока: ▦ и Σ читаются до
+        # таблицы, а строка «Значки полей» в ней не повторяется.
+        parts.append('<p class="mockup-field-legend">'
+                     f"{_escape(FIELD_KIND_LEGEND)}</p>")
         parts.append(_grid_html(page, positional=mode in ("both", "positional")))
     return "".join(parts)
 
