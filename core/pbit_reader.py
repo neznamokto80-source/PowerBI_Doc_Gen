@@ -6,6 +6,7 @@ BOM или в UTF-8), поэтому кодировка определяется
 """
 from __future__ import annotations
 
+import base64
 import json
 import zipfile
 from dataclasses import dataclass
@@ -17,6 +18,8 @@ LAYOUT_PART = "report/layout"
 VERSION_PART = "version"
 DAX_PREFIX = "daxqueries/"
 DIAGRAM_PART = "diagramlayout"
+THEME_PREFIX = "report/staticresources/sharedresources/basethemes/"
+RESOURCE_PREFIX = "report/staticresources/registeredresources/"
 
 
 class PbitReadError(Exception):
@@ -51,6 +54,16 @@ class PbitPackage:
     def diagram(self) -> Dict[str, Any]:
         """``DiagramLayout`` — расположение таблиц на диаграмме модели."""
         return self.parts.get("diagram", {})
+
+    @property
+    def theme(self) -> Dict[str, Any]:
+        """JSON базовой темы отчёта (``BaseThemes/<имя>.json``)."""
+        return self.parts.get("theme", {})
+
+    @property
+    def static_resources(self) -> Dict[str, str]:
+        """Встроенные изображения отчёта: имя → data URI."""
+        return self.parts.get("static_resources", {})
 
     @property
     def metadata(self) -> Dict[str, Any]:
@@ -146,6 +159,31 @@ def read_package(path: str) -> PbitPackage:
             part_name = names.get(part)
             if part_name:
                 parts[key] = decode_json(archive.read(part_name))
+
+        theme_name = next((name for name in names
+                           if name.startswith(THEME_PREFIX)
+                           and name.endswith(".json")), None)
+        if theme_name:
+            parts["theme"] = decode_json(archive.read(names[theme_name]))
+
+        # Логотип и другие картинки отчёта лежат в RegisteredResources:
+        # в макете они показываются как в самом отчёте.
+        images: Dict[str, str] = {}
+        for raw_name in archive.namelist():
+            normalized = normalize_name(raw_name)
+            if not normalized.startswith(RESOURCE_PREFIX):
+                continue
+            suffix = normalized.rsplit(".", 1)[-1]
+            mime = {"png": "image/png", "jpg": "image/jpeg",
+                    "jpeg": "image/jpeg", "gif": "image/gif",
+                    "svg": "image/svg+xml"}.get(suffix)
+            if not mime:
+                continue
+            payload = base64.b64encode(archive.read(raw_name)).decode("ascii")
+            images[raw_name.replace("\\", "/").rsplit("/", 1)[-1]] = (
+                f"data:{mime};base64,{payload}")
+        if images:
+            parts["static_resources"] = images
 
         # Сохранённые DAX-запросы лежат отдельными файлами внутри пакета.
         queries: Dict[str, str] = {}

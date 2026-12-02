@@ -31,7 +31,13 @@ ID-схема совпадает с принятой в документации
 - from [`core.lineage`](lineage.md) import build_lineage, name_key
 - from [`core.pbit_reader`](pbit_reader.md) import MODEL_PART, PbitReadError, normalize_name, read_package
 - from [`core.pbix_reader`](pbix_reader.md) import PbixReadError, pbix_absent_report_reason, read_pbix
-- from [`core.schema`](schema.md) import AnalysisResult, FILE_KIND_PBIT, FILE_KIND_PBIX, ModelDoc, ReportDoc, stable_id
+- from [`core.schema`](schema.md) import AnalysisResult, FILE_KIND_PBIT, FILE_KIND_PBIX, ModelDoc, ReportDoc, stable_id, theme_color
+
+## Константы
+
+| Имя | Значение |
+| --- | --- |
+| `THEME_STRUCTURE` | `('background', 'foreground', 'backgroundLight', 'foregroundNeutralSecondary', 'f` |
 
 ## Класс `AnalysisError`
 
@@ -106,6 +112,36 @@ def _enrich_visual_fields(result: AnalysisResult, warnings: List[str]) -> None
 
 Проставить полям визуалов ID таблиц/мер и столбцов.
 
+## `_theme_palette()`
+
+*Сигнатура:*
+
+```python
+def _theme_palette(theme: dict) -> List[str]
+```
+
+Палитра темы: структурные цвета, затем ``dataColors``.
+
+## `_resolve_theme()`
+
+*Сигнатура:*
+
+```python
+def _resolve_theme(value: str, palette: List[str]) -> str
+```
+
+``theme:ColorId:Percent`` → hex; остальное — как есть.
+
+## `_apply_theme()`
+
+*Сигнатура:*
+
+```python
+def _apply_theme(report: ReportDoc, palette: List[str]) -> None
+```
+
+Разрешить ссылки на цвета темы во всём слое отчёта.
+
 ## `analyze()`
 
 *Сигнатура:*
@@ -129,6 +165,8 @@ def focus_label(result: AnalysisResult, focus: str) -> str
 ## Кто использует
 
 - [`gui.worker`](../gui/worker.md)
+- [`out.preview_mockup`](../out/preview_mockup.md)
+- [`out.preview_only`](../out/preview_only.md)
 - [`tests.conftest`](../tests/conftest.md)
 - [`tests.test_analyzer`](../tests/test_analyzer.md)
 - [`tests.test_lineage`](../tests/test_lineage.md)

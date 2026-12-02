@@ -21,6 +21,36 @@
 - from [`core.pbit_report`](../core/pbit_report.md) import _ast_text, parse_report, visual_title
 - from [`tests.conftest`](conftest.md) import layout
 
+## `_solid()`
+
+*Сигнатура:*
+
+```python
+def _solid(value: str) -> dict
+```
+
+Вспомогательная функция «solid». Принимает: `value`. Возвращает `dict`. Вызывается из: `test_layout_style_text_and_theme`. Структура: строк: 2.
+
+## `_literal()`
+
+*Сигнатура:*
+
+```python
+def _literal(value: str) -> dict
+```
+
+Вспомогательная функция «literal». Принимает: `value`. Возвращает `dict`. Вызывается из: `test_layout_style_text_and_theme`. Структура: строк: 2.
+
+## `test_layout_style_text_and_theme()`
+
+*Сигнатура:*
+
+```python
+def test_layout_style_text_and_theme()
+```
+
+Цвета, прозрачность, рамка и текст контейнера читаются из Layout.
+
 ## `test_pages_and_sizes()`
 
 *Сигнатура:*

@@ -72,11 +72,42 @@ def test_families():
     assert family_label("chart") == "Диаграмма"
 
 
+def test_mockup_uses_layout_style_and_content():
+    """Фон, рамка и заголовок из Layout попадают в макет; диаграмма рисуется."""
+    from core.schema import PageDoc, VisualDoc, VisualFieldDoc
+
+    page = PageDoc(page_id="p1", display_name="Лист", width=1000,
+                   height=500, background="#eef7f5")
+    page.visuals = [VisualDoc(
+        visual_id="v1", visual_type="columnChart", title="Выручка по месяцам",
+        x=10, y=10, width=600, height=300, z=1,
+        background="#ffffff", border_color="#cccccc", border_radius=8,
+        title_color="#333333", palette=["#118dff", "#e66c37"],
+        fields=[VisualFieldDoc(role="Category", display_name="Месяц"),
+                VisualFieldDoc(role="Y", display_name="Выручка")],
+    )]
+    html = render_html(page)
+    assert "background:rgba(238,247,245,1)" in html
+    assert "background:rgba(255,255,255,1)" in html
+    assert "border-radius:8px" in html
+    assert '<div class="mockup-title" style="color:#333333">' in html
+    assert 'class="mockup-bars"' in html
+    assert "#118dff" in html
+
+
+def test_theme_color_resolves():
+    from core.schema import theme_color
+
+    assert theme_color("0:0", ["#118dff"]) == "#118dff"
+    assert theme_color("0:-0.2", ["#ffffff"]) == "#cccccc"
+    assert theme_color("0:0.2", ["#000000"]) == "#333333"
+
+
 def test_positional_html_and_excel(sample_result):
     page = sample_result.report.pages[0]
     html = render_html(page)
     assert 'class="mockup-canvas"' in html
-    assert 'class="mockup-box"' in html
+    assert 'class="mockup-box' in html
     blocks = render_excel_blocks(page)
     assert len(blocks) == 2
     row, column, height, width, label, color, box_id = blocks[0]

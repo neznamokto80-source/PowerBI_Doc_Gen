@@ -359,7 +359,7 @@ def _apply_filter(self) -> None
 def walk(block: Block) -> None
 ```
 
-Функция «walk». Принимает: `block`. Возвращает `None`. Вызывает: `walk`. Вызывается из: `_block_rows`, `_body_actions`, `_result_tables`, `collect_nested`, `main`. Структура: ветвлений: 1, циклов: 1, строк: 7.
+Функция «walk». Принимает: `block`. Возвращает `None`. Вызывает: `walk`. Вызывается из: `_block_rows`, `_body_actions`, `_condition_field_ref`, `_result_tables`, `collect_nested`. Структура: ветвлений: 1, циклов: 1, строк: 7.
 
 *Вложена в:* `DocsPanel._add_mockup_tab`
 

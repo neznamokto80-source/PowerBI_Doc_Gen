@@ -117,7 +117,7 @@ def _show_page(self, key: str) -> None
 def _apply_theme(self, name: str) -> None
 ```
 
-Вспомогательная функция «apply theme»: применяет. Принимает: `name`. Возвращает `None`. Вызывает: `set_theme`, `apply_theme`. Вызывается из: `__init__`. Структура: ветвлений: 2, строк: 7.
+Вспомогательная функция «apply theme»: применяет. Принимает: `name`. Возвращает `None`. Вызывает: `set_theme`, `apply_theme`. Вызывается из: `__init__`, `analyze`. Структура: ветвлений: 2, строк: 7.
 
 #### `_show_status()`
 

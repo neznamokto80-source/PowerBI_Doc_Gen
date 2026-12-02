@@ -19,6 +19,7 @@ BOM или в UTF-8), поэтому кодировка определяется
 **Стандартная библиотека:**
 
 - `from __future__ import annotations`
+- `import base64`
 - `import json`
 - `import zipfile`
 - `from dataclasses import dataclass`
@@ -34,6 +35,8 @@ BOM или в UTF-8), поэтому кодировка определяется
 | `VERSION_PART` | `'version'` |
 | `DAX_PREFIX` | `'daxqueries/'` |
 | `DIAGRAM_PART` | `'diagramlayout'` |
+| `THEME_PREFIX` | `'report/staticresources/sharedresources/basethemes/'` |
+| `RESOURCE_PREFIX` | `'report/staticresources/registeredresources/'` |
 
 ## Класс `PbitReadError`
 
@@ -98,6 +101,26 @@ def diagram(self) -> Dict[str, Any]
 ```
 
 ``DiagramLayout`` — расположение таблиц на диаграмме модели.
+
+#### `theme()`
+
+`@property` — *Сигнатура:*
+
+```python
+def theme(self) -> Dict[str, Any]
+```
+
+JSON базовой темы отчёта (``BaseThemes/<имя>.json``).
+
+#### `static_resources()`
+
+`@property` — *Сигнатура:*
+
+```python
+def static_resources(self) -> Dict[str, str]
+```
+
+Встроенные изображения отчёта: имя → data URI.
 
 #### `metadata()`
 
@@ -175,3 +198,4 @@ def read_package_safe(path: str) -> Optional[PbitPackage]
 ## Кто использует
 
 - [`core.analyzer`](analyzer.md)
+- [`out.probe_layout`](../out/probe_layout.md)

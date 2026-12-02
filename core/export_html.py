@@ -156,14 +156,66 @@ _STYLE = """
   .pbi-wrap .mockup-empty{border:0;background:transparent;padding:0}
   .pbi-wrap .mockup-note{color:#6b7280;font-size:11px;margin:8px 0 0}
   .mockup-canvas{position:relative;width:100%;border:1px solid #c9ced6;
-    background:#fff;overflow:hidden;margin:10px 0}
-  .mockup-box{position:absolute;border:1px solid;border-radius:3px;overflow:hidden;
-    padding:1px 2px;font-size:9px;line-height:1.15}
-  .mockup-canvas a.mockup-box{display:block;text-decoration:none;color:inherit}
+    background:#fff;overflow:hidden;margin:10px 0;
+    container-type:inline-size;
+    font-family:"Segoe UI",Tahoma,sans-serif;color:#1f2430}
+  .mockup-box{position:absolute;border:1px solid transparent;border-radius:3px;
+    overflow:hidden;box-sizing:border-box;padding:3px 5px 11px;
+    display:flex;flex-direction:column;font-size:10px;line-height:1.2;
+    background:rgba(255,255,255,.55)}
+  .mockup-ghost{background:rgba(255,255,255,.55)}
+  .mockup-canvas a.mockup-box{display:flex;text-decoration:none;color:inherit}
   .mockup-canvas a.mockup-box:hover{border-color:#0078d4;
     box-shadow:0 0 0 2px rgba(0,120,212,.25);z-index:2}
-  .mockup-box-label{display:block;font-weight:600;color:#1f2430;white-space:nowrap;
+  .mockup-title{flex:none;font-weight:600;font-size:11px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+  .mockup-body{position:relative;flex:1;min-height:0;overflow:hidden}
+  .mockup-kpi{display:flex;flex-direction:column;justify-content:center;
+    height:100%;gap:2px}
+  .mockup-kpi-value{font-size:24px;font-weight:300;line-height:1}
+  .mockup-kpi-label{font-size:9px;color:#4a5568;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis}
+  .mockup-kpi-list{display:flex;flex-direction:column;gap:2px;font-size:9px}
+  .mockup-kpi-row{display:flex;justify-content:space-between;gap:8px;
+    border-bottom:1px solid #eef1f5}
+  .mockup-bars{display:flex;align-items:flex-end;gap:6%;height:100%;
+    padding:6px 2px 10px}
+  .mockup-bar{flex:1;border-radius:1px 1px 0 0;min-height:6%}
+  .mockup-hbars{display:flex;flex-direction:column;justify-content:center;
+    gap:4px;height:100%}
+  .mockup-hbar{height:8px;border-radius:1px}
+  .mockup-chart{height:100%}
+  .mockup-svg{display:block;width:100%;height:100%}
+  .mockup-donut{position:relative;width:min(70%,86px);aspect-ratio:1;
+    border-radius:50%;margin:2px auto}
+  .mockup-donut-hole{position:absolute;inset:30%;background:#fff;
+    border-radius:50%}
+  .mockup-treemap{display:flex;gap:1px;height:100%}
+  .mockup-treemap span{border-radius:1px}
+  .mockup-map{position:relative;height:100%;background:#eef4fb;
+    border-radius:2px}
+  .mockup-map span{position:absolute;border-radius:1px}
+  .mockup-axis{font-size:7.5px;color:#5b6472;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .mockup-mini-table{width:100%;border-collapse:collapse;font-size:8px}
+  .mockup-mini-table th{background:#f3f6fa;color:#243b53;text-align:left;
+    padding:2px 3px;border-bottom:1px solid #dbe3ec;font-weight:600;
+    white-space:nowrap;overflow:hidden}
+  .mockup-mini-table td{padding:2px 3px;border-bottom:1px solid #eef1f5}
+  .mockup-cell-dash{color:#9aa4b2}
+  .mockup-table-empty{color:#6b7280;font-size:9px}
+  .mockup-slicer{display:flex;flex-direction:column;gap:2px;font-size:9px;
+    overflow:hidden}
+  .mockup-slicer-head{font-size:8px;color:#6b7280;margin-bottom:1px}
+  .mockup-slicer-item{display:flex;align-items:center;gap:4px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mockup-slicer-check{width:7px;height:7px;border:1px solid #8a94a6;
+    border-radius:2px;flex:none}
+  .mockup-slicer-check-on{background:#118dff;border-color:#118dff}
+  .mockup-text{font-size:10px;line-height:1.3;white-space:pre-wrap;
+    overflow:hidden}
+  .mockup-image{font-size:20px;text-align:center;opacity:.6}
+  .mockup-box[data-family="text"]{border-color:transparent !important}
   .mockup-raise,.mockup-back{position:absolute;right:0;width:14px;height:14px;
     line-height:12px;text-align:center;font-size:10px;font-weight:700;
     background:rgba(0,120,212,.85);color:#fff;
@@ -177,8 +229,9 @@ _STYLE = """
   .mockup-box.is-front{border-color:#00325f;
     box-shadow:0 0 0 2px rgba(0,50,95,.35)}
   .mockup-box.is-back{opacity:.7}
-  .mockup-box-type{display:block;color:#5b6472;font-size:8px;white-space:nowrap;
-    overflow:hidden;text-overflow:ellipsis}
+  .mockup-box-type{position:absolute;left:4px;bottom:1px;
+    color:rgba(60,70,85,.55);font-size:7px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;pointer-events:none}
   .pbi-toc{background:#fff;border:1px solid #dfe3e8;border-radius:10px;padding:16px 14px;
     position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
   .pbi-toc h2{margin:0 0 10px;font-size:14px;color:#00325f;text-transform:uppercase;

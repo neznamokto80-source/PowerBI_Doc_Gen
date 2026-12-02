@@ -206,7 +206,7 @@ def compare_html(old_path: str, new_path: str) -> DiffResult
 def walk(block, groups: List[str]) -> None
 ```
 
-Функция «walk». Принимает: `block`, `groups`. Возвращает `None`. Вызывает: `_clean`, `cell_text`, `walk`. Вызывается из: `_block_rows`, `_body_actions`, `_result_tables`, `collect_nested`, `main`. Структура: ветвлений: 2, циклов: 1, строк: 13.
+Функция «walk». Принимает: `block`, `groups`. Возвращает `None`. Вызывает: `_clean`, `cell_text`, `walk`. Вызывается из: `_block_rows`, `_body_actions`, `_condition_field_ref`, `_result_tables`, `collect_nested`. Структура: ветвлений: 2, циклов: 1, строк: 13.
 
 ## Кто использует
 

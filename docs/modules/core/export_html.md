@@ -89,7 +89,7 @@ def _logo_html() -> str
 def _escape(value: Any) -> str
 ```
 
-Вспомогательная функция «escape». Принимает: `value`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_grid_html`, `_highlight_code`, `_link_html`. Структура: ветвлений: 1, строк: 2.
+Вспомогательная функция «escape». Принимает: `value`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_chart_body`, `_filter_body`, `_grid_html`. Структура: ветвлений: 1, строк: 2.
 
 ## `_soft_breaks()`
 
@@ -316,6 +316,8 @@ def default_html_name(result: AnalysisResult, title: str='') -> str
 ## Кто использует
 
 - [`gui.views.export`](../gui/views/export.md)
+- [`out.preview_mockup`](../out/preview_mockup.md)
+- [`out.preview_only`](../out/preview_only.md)
 - [`tests.test_exports`](../tests/test_exports.md)
 - [`tests.test_html_diff`](../tests/test_html_diff.md)
 - [`tests.test_linkcheck`](../tests/test_linkcheck.md)

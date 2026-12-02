@@ -15,5 +15,6 @@
 
 - [`core/`](core/index.md) — 28 модулей
 - [`gui/`](gui/index.md) — 17 модулей
+- [`out/`](out/index.md) — 3 модулей
 - [`tests/`](tests/index.md) — 17 модулей
 - [`tools/`](tools/index.md) — 2 модулей

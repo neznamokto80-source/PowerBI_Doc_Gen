@@ -10,7 +10,7 @@ import hashlib
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 FILE_KIND_PBIT = "PBIT"
 FILE_KIND_PBIX = "PBIX"
@@ -67,6 +67,54 @@ def as_multiline(value: Any) -> str:
     if isinstance(value, (list, tuple)):
         return "\n".join(str(item) for item in value)
     return "" if value is None else str(value)
+
+
+DEFAULT_PALETTE = [
+    "#118dff", "#12239e", "#e66c37", "#6b007b", "#e044a7", "#744ec2",
+    "#d9b300", "#d64550",
+]
+
+
+def theme_color(token: str, palette: Sequence[str] = ()) -> str:
+    """Цвет темы ``ColorId[:Percent]`` → hex.
+
+    В Layout фон и рамка часто заданы не литералом, а ссылкой на палитру
+    темы (``ThemeDataColor: {ColorId: 0, Percent: -0.2}``). Без разрешения
+    такой ссылки реалистичный макет теряет все цвета отчёта.
+    """
+    text = str(token or "").strip()
+    if not text:
+        return ""
+    if text.startswith("#"):
+        return text
+    parts = text.split(":")
+    try:
+        index = int(parts[0])
+        percent = float(parts[1]) if len(parts) > 1 else 0.0
+    except (TypeError, ValueError):
+        return ""
+    colors = list(palette) or DEFAULT_PALETTE
+    base = colors[index % len(colors)]
+    return _shade(base, percent)
+
+
+def _shade(color: str, percent: float) -> str:
+    """Осветлить (``percent > 0``) или затемнить (``< 0``) hex-цвет."""
+    value = color.strip().lstrip("#")
+    if len(value) == 3:
+        value = "".join(char * 2 for char in value)
+    if len(value) != 6:
+        return color
+    try:
+        red, green, blue = (int(value[index:index + 2], 16)
+                            for index in (0, 2, 4))
+    except ValueError:
+        return color
+    target = 255 if percent > 0 else 0
+    share = min(abs(percent), 1.0)
+    mixed = [round(channel + (target - channel) * share)
+             for channel in (red, green, blue)]
+    return "#{:02x}{:02x}{:02x}".format(*mixed)
 
 
 @dataclass
@@ -448,6 +496,24 @@ class VisualDoc:
     # применены: в структуре правило стоит у своего поля, а не у первого.
     conditional_formats: List["ConditionalFormatDoc"] = field(
         default_factory=list)
+    # --- Оформление из Layout (для реалистичного макета) ---
+    background: str = ""
+    background_alpha: float = 1.0
+    border_color: str = ""
+    border_show: bool = True
+    border_radius: float = 0.0
+    title_color: str = ""
+    title_align: str = ""
+    title_size: float = 0.0
+    show_title: bool = True
+    # Размер шрифта текста фигуры/текстового поля.
+    text_size: float = 0.0
+    # Текст текстового поля/фигуры (``objects.text``/``paragraphs``).
+    body_text: str = ""
+    fill_color: str = ""
+    outline_color: str = ""
+    # Цвета точек данных (``objects.dataPoint``) — палитра диаграммы.
+    palette: List[str] = field(default_factory=list)
 
     @property
     def placement(self) -> str:
@@ -481,6 +547,9 @@ class PageDoc:
     visuals: List[VisualDoc] = field(default_factory=list)
     # Фильтры уровня листа (``section.filters``).
     filters: List[VisualFilterDoc] = field(default_factory=list)
+    # Фон листа из ``section.config.objects.background``.
+    background: str = ""
+    background_alpha: float = 1.0
 
     def visual_by_id(self, visual_id: str) -> Optional["VisualDoc"]:
         for visual in self.visuals:
@@ -556,6 +625,9 @@ class ReportDoc:
     layout_version: str = ""
     settings: Dict[str, str] = field(default_factory=dict)
     resources: List[str] = field(default_factory=list)
+    # Палитра темы отчёта и встроенные изображения (data URI) — из пакета.
+    theme_colors: List[str] = field(default_factory=list)
+    images: Dict[str, str] = field(default_factory=dict)
 
     @property
     def visuals(self) -> List[VisualDoc]:

@@ -4,6 +4,53 @@ from core.pbit_report import _ast_text, parse_report, visual_title
 from tests.conftest import layout
 
 
+def _solid(value: str) -> dict:
+    return {"solid": {"color": {"expr": {"Literal": {"Value": value}}}}}
+
+
+def _literal(value: str) -> dict:
+    return {"expr": {"Literal": {"Value": value}}}
+
+
+def test_layout_style_text_and_theme():
+    """Цвета, прозрачность, рамка и текст контейнера читаются из Layout."""
+    data = {"sections": [{
+        "name": "p1", "displayName": "Лист", "width": 1000,
+        "height": 500,
+        "config": {"objects": {"background": [{"properties": {
+            "color": _solid("'#eef7f5'"),
+            "transparency": _literal("10D"),
+        }}]}},
+        "visualContainers": [{
+            "x": 10, "y": 10, "width": 300, "height": 200, "z": 1,
+            "config": {"name": "v1", "singleVisual": {
+                "visualType": "textbox",
+                "objects": {"text": [{"properties": {
+                    "text": _literal("'Привет'")}}]},
+                "vcObjects": {
+                    "background": [{"properties": {
+                        "color": _solid("'#f9f7f2'")}}],
+                    "border": [{"properties": {
+                        "radius": _literal("10D"),
+                        "show": _literal("true")}}],
+                    "title": [{"properties": {
+                        "fontColor": {"solid": {"color": {"expr": {
+                            "ThemeDataColor": {"ColorId": 0,
+                                               "Percent": -0.2}}}}}}}]}}},
+        }],
+    }]}
+    report = parse_report(data)
+    page = report.pages[0]
+    assert page.background == "#eef7f5"
+    assert abs(page.background_alpha - 0.9) < 1e-6
+    visual = page.visuals[0]
+    assert visual.body_text == "Привет"
+    assert visual.background == "#f9f7f2"
+    assert visual.border_radius == 10
+    assert visual.title_color.startswith("theme:")
+    assert visual.border_show is True
+
+
 def test_pages_and_sizes():
     report = parse_report(layout())
     assert report.has_report_layer

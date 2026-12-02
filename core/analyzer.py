@@ -23,6 +23,7 @@ from core.schema import (
     ModelDoc,
     ReportDoc,
     stable_id,
+    theme_color,
 )
 
 ProgressCallback = Callable[[str], None]
@@ -203,6 +204,56 @@ def _enrich_visual_fields(result: AnalysisResult, warnings: List[str]) -> None:
                 item.table_id = table_id
 
 
+# Порядок структурных цветов темы: на них ссылается ThemeDataColor.ColorId.
+# В Layout так заданы фон листа (0) и рамки контейнеров, поэтому без этих
+# цветов макет теряет оформление отчёта.
+THEME_STRUCTURE = (
+    "background", "foreground", "backgroundLight",
+    "foregroundNeutralSecondary", "foregroundNeutralTertiary",
+    "backgroundNeutral", "tableAccent", "good", "neutral", "bad",
+    "maximum", "center", "minimum", "null", "hyperlink",
+    "visitedHyperlink",
+)
+
+
+def _theme_palette(theme: dict) -> List[str]:
+    """Палитра темы: структурные цвета, затем ``dataColors``."""
+    colors: List[str] = []
+    for key in THEME_STRUCTURE:
+        value = theme.get(key)
+        if isinstance(value, str) and value.startswith("#"):
+            colors.append(value)
+    data = theme.get("dataColors")
+    if isinstance(data, list):
+        colors.extend(str(color) for color in data
+                      if isinstance(color, str) and color.startswith("#"))
+    return colors
+
+
+def _resolve_theme(value: str, palette: List[str]) -> str:
+    """``theme:ColorId:Percent`` → hex; остальное — как есть."""
+    text = str(value or "")
+    if text.startswith("theme:"):
+        return theme_color(text[len("theme:"):], palette)
+    return text
+
+
+def _apply_theme(report: ReportDoc, palette: List[str]) -> None:
+    """Разрешить ссылки на цвета темы во всём слое отчёта."""
+    if not palette:
+        return
+    for page in report.pages:
+        page.background = _resolve_theme(page.background, palette)
+        for visual in page.visuals:
+            visual.background = _resolve_theme(visual.background, palette)
+            visual.border_color = _resolve_theme(visual.border_color, palette)
+            visual.title_color = _resolve_theme(visual.title_color, palette)
+            visual.fill_color = _resolve_theme(visual.fill_color, palette)
+            visual.outline_color = _resolve_theme(visual.outline_color, palette)
+            visual.palette = [_resolve_theme(color, palette)
+                              for color in visual.palette]
+
+
 def analyze(path: str, progress: Optional[ProgressCallback] = None,
             on_disk: bool = False) -> AnalysisResult:
     """Разобрать файл Power BI и вернуть готовый результат анализа."""
@@ -228,6 +279,9 @@ def analyze(path: str, progress: Optional[ProgressCallback] = None,
         _notify(progress, "Разбор слоя отчёта…")
         report = pbit_report.parse_report(package.layout)
         report.dax_queries = list(package.dax_queries.items())
+        report.images = dict(package.static_resources)
+        report.theme_colors = _theme_palette(package.theme)
+        _apply_theme(report, report.theme_colors)
         if not package.layout:
             report.has_report_layer = False
             report.absent_reason = "В пакете нет части Report/Layout."

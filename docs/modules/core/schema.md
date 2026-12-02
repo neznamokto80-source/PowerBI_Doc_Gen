@@ -23,7 +23,7 @@
 - `import re`
 - `from dataclasses import dataclass, field`
 - `from datetime import datetime`
-- `from typing import Any, Dict, Iterable, List, Optional, Tuple`
+- `from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple`
 
 ## Константы
 
@@ -34,6 +34,7 @@
 | `EMPTY` | `'—'` |
 | `DATA_TYPE_LABELS` | `{'int64': 'Целое число', 'int32': 'Целое число', 'double': 'Десятичное число', '` |
 | `COLUMN_TYPE_LABELS` | `{'calculated': 'Вычисляемый столбец', 'calculatedTableColumn': 'Столбец вычисляе` |
+| `DEFAULT_PALETTE` | `['#118dff', '#12239e', '#e66c37', '#6b007b', '#e044a7', '#744ec2', '#d9b300', '#` |
 | `_TRANSLIT` | `{'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'e', 'ж': 'zh'` |
 | `_FIELD_ID` | `re.compile('^[TCMV]-[0-9a-f]{8}$')` |
 
@@ -79,6 +80,30 @@ def as_multiline(value: Any) -> str
 ```
 
 Выражение модели: список строк DAX/M склеивается переводами строк.
+
+## `theme_color()`
+
+*Сигнатура:*
+
+```python
+def theme_color(token: str, palette: Sequence[str]=()) -> str
+```
+
+Цвет темы ``ColorId[:Percent]`` → hex.
+
+В Layout фон и рамка часто заданы не литералом, а ссылкой на палитру
+темы (``ThemeDataColor: {ColorId: 0, Percent: -0.2}``). Без разрешения
+такой ссылки реалистичный макет теряет все цвета отчёта.
+
+## `_shade()`
+
+*Сигнатура:*
+
+```python
+def _shade(color: str, percent: float) -> str
+```
+
+Осветлить (``percent > 0``) или затемнить (``< 0``) hex-цвет.
 
 ## Класс `PartitionDoc`
 

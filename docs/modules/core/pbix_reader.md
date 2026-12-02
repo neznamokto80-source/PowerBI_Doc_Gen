@@ -72,7 +72,7 @@ def _text(value: Any) -> str
 def _number(value: Any) -> int
 ```
 
-Вспомогательная функция «number». Принимает: `value`. Возвращает `int`. Вызывается из: `_fill_storage`, `_read_page`, `_read_storage`, `_read_visual`, `_read_visual_field`. Структура: строк: 5.
+Вспомогательная функция «number». Принимает: `value`. Возвращает `int`. Вызывается из: `_color_prop`, `_fill_storage`, `_read_page`, `_read_storage`, `_read_visual`. Структура: строк: 5.
 
 ## `read_pbix()`
 

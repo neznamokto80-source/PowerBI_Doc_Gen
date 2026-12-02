@@ -1211,6 +1211,205 @@ def _truthy(value: Any) -> bool:
     return _string(value).strip().lower() in {"true", "1", "yes"}
 
 
+def _props_of(block: Any, name: str) -> Dict[str, Any]:
+    """Свойства объекта оформления (``objects.title[0].properties``)."""
+    if not isinstance(block, dict):
+        return {}
+    items = block.get(name)
+    if isinstance(items, list):
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            properties = item.get("properties")
+            if isinstance(properties, dict) and properties:
+                return properties
+        return {}
+    if isinstance(items, dict):
+        return items
+    return {}
+
+
+def _expr_value(node: Any) -> Any:
+    """Литеральное значение свойства оформления."""
+    if isinstance(node, dict):
+        if "expr" in node:
+            return _expr_value(node.get("expr"))
+        literal = node.get("Literal")
+        if isinstance(literal, dict):
+            return literal.get("Value")
+    return None
+
+
+def _number_prop(node: Any, default: float = 0.0) -> float:
+    value = _expr_value(node)
+    if value is None:
+        return default
+    text = _string(value).strip().rstrip("DL%")
+    try:
+        return float(text)
+    except ValueError:
+        return default
+
+
+def _bool_prop(node: Any, default: bool = True) -> bool:
+    value = _expr_value(node)
+    return default if value is None else _truthy(value)
+
+
+def _color_prop(node: Any) -> Tuple[str, str]:
+    """Цвет свойства: ``(hex, токен темы)``.
+
+    Фон в Layout чаще задан ссылкой на цвет темы
+    (``ThemeDataColor {ColorId, Percent}``), а не литералом — без второго
+    значения реалистичный макет потерял бы цвета отчёта.
+    """
+    if not isinstance(node, dict):
+        return "", ""
+    expr = node.get("expr", node)
+    if not isinstance(expr, dict):
+        return "", ""
+    solid = expr.get("solid")
+    if isinstance(solid, dict):
+        return _color_prop(solid.get("color"))
+    literal = expr.get("Literal")
+    if isinstance(literal, dict):
+        text = _unquote(literal.get("Value"))
+        if text.startswith("#") and len(text) in (4, 7, 9):
+            return (text[:7] if len(text) == 9 else text), ""
+        return "", ""
+    theme = expr.get("ThemeDataColor")
+    if isinstance(theme, dict) and theme.get("ColorId") is not None:
+        return "", f"{int(_number(theme.get('ColorId')))}:{_number(theme.get('Percent'))}"
+    return "", ""
+
+
+def _runs_text(node: Any, depth: int = 0) -> str:
+    """Текст абзацев текстового поля (``paragraphs`` → ``textRuns``)."""
+    if depth > 8:
+        return ""
+    if isinstance(node, dict):
+        runs = node.get("textRuns")
+        if isinstance(runs, list):
+            return "".join(_runs_text(item, depth + 1) for item in runs)
+        if "value" in node:
+            value = _expr_value(node["value"])
+            return _unquote(value) if isinstance(value, str) else ""
+        return ""
+    if isinstance(node, list):
+        return "".join(_runs_text(item, depth + 1) for item in node)
+    return ""
+
+
+def _text_prop(properties: Dict[str, Any]) -> str:
+    """Текст из объекта оформления: строка или абзацы."""
+    for key in ("text", "Text"):
+        value = _expr_value(properties.get(key))
+        if isinstance(value, str) and value.strip():
+            return _unquote(value)
+    for key in ("paragraphs", "paragraph"):
+        if key in properties:
+            text = _runs_text(properties.get(key))
+            if text.strip():
+                return text
+    return ""
+
+
+def _style_containers(config: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Где искать объекты оформления: ``singleVisual`` и контейнер."""
+    containers: List[Dict[str, Any]] = []
+    single = config.get("singleVisual")
+    if isinstance(single, dict):
+        containers.append(single)
+    containers.append(config)
+    return containers
+
+
+def _style_props(config: Dict[str, Any], name: str) -> Dict[str, Any]:
+    """Свойства объекта оформления из ``vcObjects`` (приоритет) или ``objects``."""
+    for container in _style_containers(config):
+        for block_name in ("vcObjects", "objects"):
+            found = _props_of(container.get(block_name), name)
+            if found:
+                return found
+    return {}
+
+
+def _data_colors(config: Dict[str, Any]) -> List[str]:
+    """Цвета точек данных из ``objects.dataPoint`` — палитра диаграммы."""
+    colors: List[str] = []
+    for container in _style_containers(config):
+        for block_name in ("objects", "vcObjects"):
+            block = container.get(block_name)
+            if not isinstance(block, dict):
+                continue
+            for name in ("dataPoint", "bars", "columns", "values",
+                         "dataColors", "series"):
+                items = block.get(name)
+                if not isinstance(items, list):
+                    continue
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    properties = item.get("properties")
+                    if not isinstance(properties, dict):
+                        continue
+                    hex_color, theme = _color_prop(
+                        properties.get("fill")
+                        or properties.get("backColor")
+                        or properties.get("color"))
+                    token = hex_color or (f"theme:{theme}" if theme else "")
+                    if token and token not in colors:
+                        colors.append(token)
+    return colors
+
+
+def _visual_style(config: Dict[str, Any]) -> Dict[str, Any]:
+    """Оформление контейнера для макета: фон, рамка, заголовок, текст."""
+    style: Dict[str, Any] = {
+        "background": "", "background_alpha": 1.0,
+        "border_color": "", "border_show": True, "border_radius": 0.0,
+        "title_color": "", "title_align": "", "title_size": 0.0,
+        "show_title": True, "body_text": "", "text_size": 0.0,
+        "fill_color": "",
+        "outline_color": "", "palette": [],
+    }
+    background = _style_props(config, "background")
+    if background:
+        hex_color, theme = _color_prop(background.get("color"))
+        style["background"] = hex_color or (f"theme:{theme}" if theme else "")
+        transparency = _number_prop(background.get("transparency"), 0.0)
+        style["background_alpha"] = max(0.0, min(1.0, 1 - transparency / 100))
+        if "show" in background and not _bool_prop(background.get("show")):
+            style["background"] = ""
+    border = _style_props(config, "border")
+    if border:
+        hex_color, theme = _color_prop(border.get("color"))
+        style["border_color"] = hex_color or (f"theme:{theme}" if theme else "")
+        style["border_show"] = _bool_prop(border.get("show"))
+        style["border_radius"] = _number_prop(border.get("radius"))
+    title = _style_props(config, "title")
+    if title:
+        hex_color, theme = _color_prop(title.get("fontColor"))
+        style["title_color"] = hex_color or (f"theme:{theme}" if theme else "")
+        style["title_align"] = _string(_expr_value(title.get("alignment")) or "")
+        style["title_size"] = _number_prop(title.get("fontSize"))
+        style["show_title"] = _bool_prop(title.get("show"))
+    fill = _style_props(config, "fill")
+    if fill:
+        hex_color, theme = _color_prop(fill.get("color"))
+        style["fill_color"] = hex_color or (f"theme:{theme}" if theme else "")
+    outline = _style_props(config, "outline")
+    if outline:
+        hex_color, theme = _color_prop(outline.get("color"))
+        style["outline_color"] = hex_color or (f"theme:{theme}" if theme else "")
+    text = _style_props(config, "text") or _style_props(config, "general")
+    if text:
+        style["body_text"] = _text_prop(text)
+        style["text_size"] = _number_prop(text.get("fontSize"))
+    style["palette"] = _data_colors(config)
+    return style
+
+
 def _parse_sort(config: Dict[str, Any],
                 single: Any) -> Tuple[str, bool]:
     """Сортировка визуала: ``sortDefinition.sort[0]`` → (поле, по убыванию)."""
@@ -1357,6 +1556,9 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
             display_option=_string(section.get("displayOption")
                                    or section_config.get("displayOption")),
         )
+        page_style = _visual_style({"objects": section_config.get("objects")})
+        page.background = page_style["background"]
+        page.background_alpha = page_style["background_alpha"]
         raw_filters = section.get("filters")
         if raw_filters is None:
             raw_filters = section_config.get("filters")
@@ -1403,6 +1605,7 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
                 )
                 _attach_parameters(fields, field_parameters)
             sort_by, sort_desc = _parse_sort(config, single)
+            style = ({} if is_group else _visual_style(config))
             visual = VisualDoc(
                 visual_id=visual_id,
                 visual_type=visual_type,
@@ -1438,6 +1641,7 @@ def parse_report(layout: Dict[str, Any]) -> ReportDoc:
                 # продолжает фильтровать визуалы — это важно показать.
                 hidden_slicer=(visual_type == "slicer"
                                and _slicer_hidden(single)),
+                **style,
             )
             formats = _parse_conditional_formats(page, visual, config)
             visual.conditional_formats = formats

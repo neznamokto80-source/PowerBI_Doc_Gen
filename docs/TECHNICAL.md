@@ -5,7 +5,7 @@
 Подробное описание архитектуры — в
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Модулей: **66**, функций и методов: **885**, из них без докстринга в коде (описание строится по коду): **447**.
+Модулей: **69**, функций и методов: **929**, из них без докстринга в коде (описание строится по коду): **472**.
 
 ## Как обновлять
 
@@ -35,6 +35,7 @@ python tools/gen_module_docs.py
 - [`core/`](modules/core/index.md) — 28
 - [`gui/`](modules/gui/index.md) — 7
   - [`gui/views/`](modules/gui/views/index.md) — 10
+- [`out/`](modules/out/index.md) — 3
 - [`tests/`](modules/tests/index.md) — 17
 - [`tools/`](modules/tools/index.md) — 2
 
@@ -61,6 +62,7 @@ python tools/gen_module_docs.py
 | `(корень)` | 2 | Точка входа интерфейса: `run_gui.py`. |
 | `core` | 28 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
 | `gui` | 17 | Интерфейс PowerBI DocGen (PyQt5). |
+| `out` | 3 | Пакет проекта |
 | `tests` | 17 | Тесты PowerBI DocGen. |
 | `tools` | 2 | Пакет проекта |
 
@@ -70,16 +72,16 @@ python tools/gen_module_docs.py
 
 | Модуль | Без описания | Всего функций |
 | --- | --- | --- |
-| `core/schema.py` | 32 | 53 |
+| `core/schema.py` | 32 | 55 |
 | `core/diff.py` | 31 | 51 |
 | `core/snapshot.py` | 30 | 37 |
+| `core/mockup_positional.py` | 25 | 33 |
 | `gui/context.py` | 25 | 25 |
 | `tools/gen_module_docs.py` | 21 | 38 |
 | `gui/views/docs.py` | 17 | 32 |
 | `gui/views/diff.py` | 15 | 25 |
 | `tests/test_exports.py` | 14 | 31 |
 | `gui/views/help.py` | 13 | 29 |
-| `tests/test_release.py` | 13 | 13 |
 
 ## Все модули
 
@@ -131,6 +133,9 @@ python tools/gen_module_docs.py
 | [`gui/views/settings.py`](modules/gui/views/settings.md) | Страница «Настройки»: тема и все параметры выгрузки документов. |
 | [`gui/views/work.py`](modules/gui/views/work.md) | Раздел «Документировать»: разбор файла, разделы документации и выгрузка. |
 | [`gui/worker.py`](modules/gui/worker.md) | Фоновые задачи: анализ файла и сравнение двух версий. |
+| [`out/preview_mockup.py`](modules/out/preview_mockup.md) | Модуль без описания. |
+| [`out/preview_only.py`](modules/out/preview_only.md) | Модуль без описания. |
+| [`out/probe_layout.py`](modules/out/probe_layout.md) | Модуль без описания. |
 | [`run_gui.py`](modules/run_gui.md) | Точка входа GUI: ``python run_gui.py``. |
 | [`tests/__init__.py`](modules/tests/__init__.md) | Тесты PowerBI DocGen. |
 | [`tests/conftest.py`](modules/tests/conftest.md) | Тестовые фикстуры: синтетический ``.pbit`` по документированной схеме. |

@@ -65,7 +65,7 @@ def _json_any(value: Any) -> Any
 def _number(value: Any, default: float=0.0) -> float
 ```
 
-Вспомогательная функция «number». Принимает: `value`, `default`. Возвращает `float`. Вызывается из: `_fill_storage`, `_read_page`, `_read_storage`, `_read_visual`, `_read_visual_field`. Структура: строк: 5.
+Вспомогательная функция «number». Принимает: `value`, `default`. Возвращает `float`. Вызывается из: `_color_prop`, `_fill_storage`, `_read_page`, `_read_storage`, `_read_visual`. Структура: строк: 5.
 
 ## `_string()`
 
@@ -616,7 +616,121 @@ def _page_hidden(config: Dict[str, Any]) -> bool
 def _truthy(value: Any) -> bool
 ```
 
-Вспомогательная функция «truthy». Принимает: `value`. Возвращает `bool`. Вызывает: `_string`. Вызывается из: `_expression_is_parameter`, `_parse_columns`, `_parse_measures`, `_parse_relationships`, `_slicer_hidden`. Структура: ветвлений: 2, строк: 6.
+Вспомогательная функция «truthy». Принимает: `value`. Возвращает `bool`. Вызывает: `_string`. Вызывается из: `_bool_prop`, `_expression_is_parameter`, `_parse_columns`, `_parse_measures`, `_parse_relationships`. Структура: ветвлений: 2, строк: 6.
+
+## `_props_of()`
+
+*Сигнатура:*
+
+```python
+def _props_of(block: Any, name: str) -> Dict[str, Any]
+```
+
+Свойства объекта оформления (``objects.title[0].properties``).
+
+## `_expr_value()`
+
+*Сигнатура:*
+
+```python
+def _expr_value(node: Any) -> Any
+```
+
+Литеральное значение свойства оформления.
+
+## `_number_prop()`
+
+*Сигнатура:*
+
+```python
+def _number_prop(node: Any, default: float=0.0) -> float
+```
+
+Вспомогательная функция «number prop». Принимает: `node`, `default`. Возвращает `float`. Вызывает: `_expr_value`, `_string`. Вызывается из: `_visual_style`. Структура: ветвлений: 1, строк: 9.
+
+## `_bool_prop()`
+
+*Сигнатура:*
+
+```python
+def _bool_prop(node: Any, default: bool=True) -> bool
+```
+
+Вспомогательная функция «bool prop». Принимает: `node`, `default`. Возвращает `bool`. Вызывает: `_expr_value`, `_truthy`. Вызывается из: `_visual_style`. Структура: ветвлений: 1, строк: 3.
+
+## `_color_prop()`
+
+*Сигнатура:*
+
+```python
+def _color_prop(node: Any) -> Tuple[str, str]
+```
+
+Цвет свойства: ``(hex, токен темы)``.
+
+Фон в Layout чаще задан ссылкой на цвет темы
+(``ThemeDataColor {ColorId, Percent}``), а не литералом — без второго
+значения реалистичный макет потерял бы цвета отчёта.
+
+## `_runs_text()`
+
+*Сигнатура:*
+
+```python
+def _runs_text(node: Any, depth: int=0) -> str
+```
+
+Текст абзацев текстового поля (``paragraphs`` → ``textRuns``).
+
+## `_text_prop()`
+
+*Сигнатура:*
+
+```python
+def _text_prop(properties: Dict[str, Any]) -> str
+```
+
+Текст из объекта оформления: строка или абзацы.
+
+## `_style_containers()`
+
+*Сигнатура:*
+
+```python
+def _style_containers(config: Dict[str, Any]) -> List[Dict[str, Any]]
+```
+
+Где искать объекты оформления: ``singleVisual`` и контейнер.
+
+## `_style_props()`
+
+*Сигнатура:*
+
+```python
+def _style_props(config: Dict[str, Any], name: str) -> Dict[str, Any]
+```
+
+Свойства объекта оформления из ``vcObjects`` (приоритет) или ``objects``.
+
+## `_data_colors()`
+
+*Сигнатура:*
+
+```python
+def _data_colors(config: Dict[str, Any]) -> List[str]
+```
+
+Цвета точек данных из ``objects.dataPoint`` — палитра диаграммы.
+
+## `_visual_style()`
+
+*Сигнатура:*
+
+```python
+def _visual_style(config: Dict[str, Any]) -> Dict[str, Any]
+```
+
+Оформление контейнера для макета: фон, рамка, заголовок, текст.
 
 ## `_parse_sort()`
 

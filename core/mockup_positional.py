@@ -1,8 +1,13 @@
 """Позиционный макет листа: блоки пропорционально координатам Layout.
 
-Второй режим макета показывает, как элементы расположены на листе: позиция и
-размер блока считаются в процентах от размеров листа, поэтому макет
-масштабируется под любую ширину страницы.
+Второй режим макета показывает, как элементы расположены на листе. Помимо
+позиции и размера (в процентах от листа) блок получает оформление из Layout:
+фон, прозрачность, рамку, радиус, цвет и выравнивание заголовка. Содержимое
+блока схематично повторяет визуал: карточка — крупное значение, диаграмма —
+столбики/линию/пончик, таблица — шапку и строки, срез — список выбора.
+
+Данные отчёта в ``.pbit`` не сохраняются, поэтому значения показываются
+заглушкой «—»; задача макета — расположение, оформление и состав полей.
 
 Контейнер-группа на макете не рисуется: вместо неё выводятся все вложенные
 визуалы по слоям. Координаты детей в Layout локальны внутри группы, поэтому
@@ -10,36 +15,53 @@
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Dict, List
+import html
+from dataclasses import dataclass, field
+from typing import Dict, List, Sequence, Tuple
 
-from core.schema import PageDoc, VisualDoc, grid_anchor, mockup_box_id
+from core.schema import (
+    DEFAULT_PALETTE,
+    PageDoc,
+    VisualDoc,
+    grid_anchor,
+    mockup_box_id,
+)
 
 # Цветовые семейства визуалов: (заливка, рамка, подпись)
 FAMILIES: Dict[str, tuple] = {
-    "chart": ("#dbe8f7", "#9dc3e6", "Диаграмма"),
-    "table": ("#fff2cc", "#d6b656", "Таблица"),
-    "slicer": ("#e2efda", "#a9d08e", "Срез"),
-    "kpi": ("#fce4d6", "#f4b183", "Карточка/KPI"),
-    "text": ("#ededed", "#bfbfbf", "Текст/фигура"),
-    "filter": ("#d9e1f2", "#8ea9db", "Фильтр"),
-    "image": ("#e7e6e6", "#b7b7b7", "Изображение"),
+    "chart": ("#e8f1fd", "#9dc3e6", "Диаграмма"),
+    "table": ("#fff8e1", "#d6b656", "Таблица"),
+    "slicer": ("#eaf4e4", "#a9d08e", "Срез"),
+    "kpi": ("#fdeee6", "#f4b183", "Карточка/KPI"),
+    "text": ("#f2f2f2", "#bfbfbf", "Текст/фигура"),
+    "filter": ("#e9edf8", "#8ea9db", "Фильтр"),
+    "image": ("#efefef", "#b7b7b7", "Изображение"),
     "group": ("#f7f7fa", "#8b93a1", "Группа"),
-    "other": ("#f2f2f2", "#c9ced6", "Визуал"),
+    "other": ("#f4f5f7", "#c9ced6", "Визуал"),
 }
 
 CHART_TYPES = {
     "barchart", "columnchart", "clusteredbarchart", "clusteredcolumnchart",
-    "stackedbarchart", "stackedcolumnchart", "linechart", "areachart",
-    "piechart", "donutchart", "combochart", "scatterchart", "funnel",
-    "waterfallchart", "ribbonchart", "treemap", "map", "filledmap", "shapeMap",
-    "azuremap", "gauge", "kpi", "card", "multirowcard", "cardvisual",
+    "stackedbarchart", "stackedcolumnchart", "hundredpercentstackedbarchart",
+    "hundredpercentstackedcolumnchart", "linechart", "areachart", "piechart",
+    "donutchart", "combochart", "scatterchart", "funnel", "waterfallchart",
+    "ribbonchart", "treemap", "map", "filledmap", "shapemap", "azuremap",
+    "gauge", "kpi", "card", "multirowcard", "cardvisual", "slicer",
+    "lineclusteredcolumncombochart", "clusteredcolumncombochart",
+    "lineandstackedcolumnchart", "lineandclusteredcolumnchart",
+    "stackedareachart", "hundredpercentstackedareachart", "dotplot",
+    "decompositiontreevisual", "keyinfluencers", "qna", "esrivisual",
 }
 TABLE_TYPES = {"tableex", "pivottable", "matrix", "table"}
 SLICER_TYPES = {"slicer", "advancedslicer"}
 TEXT_TYPES = {"textbox", "shape", "basicshape", "actionbutton", "button",
               "image", "picture", "text"}
 FILTER_TYPES = {"filter", "filtercard"}
+CARD_TYPES = {"kpi", "card", "multirowcard", "cardvisual"}
+
+# Роли полей, которые попадают в шапку таблицы/матрицы.
+TABLE_ROLES = {"rows", "row", "columns", "column", "values", "value",
+               "rowheaders", "columnheaders"}
 
 
 def visual_family(visual_type: str) -> str:
@@ -50,11 +72,11 @@ def visual_family(visual_type: str) -> str:
     if key in SLICER_TYPES:
         return "slicer"
     if key in TEXT_TYPES:
-        return "text"
+        return "image" if key in {"image", "picture"} else "text"
     if key in FILTER_TYPES:
         return "filter"
     if key in CHART_TYPES:
-        return "kpi" if key in {"kpi", "card", "multirowcard", "cardvisual"} else "chart"
+        return "kpi" if key in CARD_TYPES else "chart"
     return "other"
 
 
@@ -109,22 +131,63 @@ class Box:
     anchor: str = ""
     box_id: str = ""
     z: int = 0
+    number: int = 0
+    visual_type: str = ""
+    # Оформление из Layout.
+    background: str = ""
+    background_alpha: float = 1.0
+    border_color: str = ""
+    border_show: bool = True
+    radius: float = 0.0
+    title_color: str = ""
+    title_align: str = ""
+    title_size: float = 0.0
+    show_title: bool = True
+    text: str = ""
+    text_size: float = 0.0
+    shape_fill: str = ""
+    palette: List[str] = field(default_factory=list)
+    # Содержимое схемы: (роль, подпись поля), выбранные элементы среза,
+    # фильтры визуала.
+    roles: List[Tuple[str, str]] = field(default_factory=list)
+    items: List[str] = field(default_factory=list)
+    filters: List[Tuple[str, str, str]] = field(default_factory=list)
+    # Размер листа: шрифты заголовков масштабируются от него (cqw).
+    page_width: float = 1920.0
 
     @property
     def fill(self) -> str:
-        return FAMILIES.get(self.family, FAMILIES["other"])[0]
+        return self.background or FAMILIES.get(self.family,
+                                               FAMILIES["other"])[0]
 
     @property
     def border(self) -> str:
-        return FAMILIES.get(self.family, FAMILIES["other"])[1]
+        return self.border_color or FAMILIES.get(self.family,
+                                                 FAMILIES["other"])[1]
 
 
 def _clamp(value: float, low: float = 0.0, high: float = 100.0) -> float:
     return max(low, min(high, value))
 
 
+def _visual_roles(visual: VisualDoc) -> List[Tuple[str, str]]:
+    """Роли визуала: (роль, подпись поля) без повторов подписей."""
+    roles: List[Tuple[str, str]] = []
+    seen: set = set()
+    for item in visual.fields:
+        name = (item.display_name or item.field or item.query_ref or "").strip()
+        if not name:
+            continue
+        key = (item.role.casefold(), name.casefold())
+        if key in seen:
+            continue
+        seen.add(key)
+        roles.append((item.role, name))
+    return roles
+
+
 def page_boxes(page: PageDoc) -> List[Box]:
-    """Блоки листа в процентах: позиция, размер, подписи.
+    """Блоки листа в процентах: позиция, размер, подписи и оформление.
 
     Порядок блоков — по слою (``z``): сначала фоновые фигуры, затем
     карточки и тексты поверх них; так же они рисуются в HTML и Excel.
@@ -157,8 +220,7 @@ def page_boxes(page: PageDoc) -> List[Box]:
             height = max(100 - top, 2.5)
         family = ("group" if visual.is_group
                   else visual_family(visual.visual_type))
-        fields = ", ".join(item.display_name or item.field
-                           for item in visual.fields[:4])
+        roles = _visual_roles(visual)
         boxes.append(Box(
             left=round(left, 2),
             top=round(top, 2),
@@ -166,13 +228,326 @@ def page_boxes(page: PageDoc) -> List[Box]:
             height=round(height, 2),
             label=visual_label(visual, number),
             family=family,
-            title=fields,
+            title=(visual.title or "").strip(),
             visual_id=visual.visual_id,
             anchor=grid_anchor(page, visual, number),
             box_id=mockup_box_id(visual),
             z=visual.z,
+            number=number,
+            visual_type=(visual.visual_type or "").strip(),
+            background=visual.background,
+            background_alpha=visual.background_alpha,
+            border_color=visual.border_color,
+            border_show=visual.border_show,
+            radius=visual.border_radius,
+            title_color=visual.title_color,
+            title_align=visual.title_align,
+            title_size=visual.title_size,
+            show_title=visual.show_title,
+            text=visual.body_text,
+            text_size=visual.text_size,
+            shape_fill=visual.fill_color or visual.outline_color,
+            palette=list(visual.palette),
+            roles=roles,
+            items=list(visual.active_items),
+            filters=[(item.entity, item.property_name, item.condition)
+                     for item in visual.filters[:4]],
+            page_width=page_width,
         ))
     return boxes
+
+
+# --- HTML -----------------------------------------------------------------
+
+def _escape(text: object) -> str:
+    return html.escape(str(text or ""), quote=True)
+
+
+def _rgb(color: str) -> Tuple[int, int, int]:
+    value = str(color or "").strip().lstrip("#")
+    if len(value) == 3:
+        value = "".join(char * 2 for char in value)
+    if len(value) != 6:
+        return (255, 255, 255)
+    try:
+        return (int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16))
+    except ValueError:
+        return (255, 255, 255)
+
+
+def _rgba(color: str, alpha: float = 1.0) -> str:
+    red, green, blue = _rgb(color)
+    share = max(0.0, min(1.0, alpha))
+    return f"rgba({red},{green},{blue},{share:g})"
+
+
+def _palette(box: Box) -> List[str]:
+    return box.palette or list(DEFAULT_PALETTE)
+
+
+def _field_names(box: Box, roles: Sequence[str] = ()) -> List[str]:
+    names = [name for role, name in box.roles
+             if not roles or role.casefold() in roles]
+    return names or [name for _, name in box.roles]
+
+
+def _title_html(box: Box) -> str:
+    if not box.show_title or not box.title:
+        return ""
+    styles = []
+    if box.title_color:
+        styles.append(f"color:{box.title_color}")
+    if box.title_size:
+        # Размер в Layout задан для листа (1920 px): при уменьшении макета
+        # он должен уменьшаться вместе с ним, иначе заголовок наезжает
+        # на содержимое блока.
+        share = box.title_size / max(box.page_width, 1.0) * 100
+        styles.append(f"font-size:clamp(9px,{share:.3f}cqw,16px)")
+    if box.title_align:
+        align = {"left": "left", "center": "center", "right": "right",
+                 "middle": "center"}.get(box.title_align.casefold(), "left")
+        styles.append(f"text-align:{align}")
+    style = f' style="{";".join(styles)}"' if styles else ""
+    return f'<div class="mockup-title"{style}>{_escape(box.title)}</div>'
+
+
+def _bars(box: Box) -> str:
+    kind = box.visual_type.casefold()
+    colors = _palette(box)
+    if kind in {"barchart", "clusteredbarchart", "stackedbarchart",
+                "hundredpercentstackedbarchart"}:
+        heights = [62, 88, 45, 70, 34]
+        rows = []
+        for index, value in enumerate(heights):
+            color = colors[index % len(colors)]
+            rows.append(f'<div class="mockup-hbar" style="width:{value}%;'
+                        f'background:{color}"></div>')
+        return '<div class="mockup-hbars">' + "".join(rows) + "</div>"
+    heights = [55, 78, 64, 92, 40, 68]
+    rows = []
+    for index, value in enumerate(heights):
+        color = colors[index % len(colors)]
+        rows.append(f'<div class="mockup-bar" style="height:{value}%;'
+                    f'background:{color}"></div>')
+    return '<div class="mockup-bars">' + "".join(rows) + "</div>"
+
+
+def _line(box: Box) -> str:
+    color = _palette(box)[0]
+    points = "0,34 16,26 32,29 48,18 64,22 80,12 100,16"
+    area = f"0,44 {points} 100,44"
+    return ('<svg class="mockup-svg" viewBox="0 0 100 44" '
+            'preserveAspectRatio="none">'
+            f'<polygon points="{area}" fill="{_rgba(color, 0.18)}"/>'
+            f'<polyline points="{points}" fill="none" stroke="{color}" '
+            'stroke-width="2" vector-effect="non-scaling-stroke"/></svg>')
+
+
+def _donut(box: Box) -> str:
+    colors = _palette(box)
+    pieces = [42, 24, 19, 15]
+    stops = []
+    start = 0.0
+    for index, share in enumerate(pieces):
+        end = start + share
+        stops.append(f"{colors[index % len(colors)]} {start}% {end}%")
+        start = end
+    kind = "donut" if box.visual_type.casefold() == "donutchart" else "pie"
+    hole = ('<span class="mockup-donut-hole"></span>' if kind == "donut"
+            else "")
+    return (f'<div class="mockup-donut" style="background:conic-gradient('
+            f'{",".join(stops)})">{hole}</div>')
+
+
+def _treemap(box: Box) -> str:
+    colors = _palette(box)
+    shares = [46, 22, 14, 10, 8]
+    cells = []
+    for index, share in enumerate(shares):
+        color = colors[index % len(colors)]
+        cells.append(f'<span style="flex:{share};background:{color}"></span>')
+    return '<div class="mockup-treemap">' + "".join(cells) + "</div>"
+
+
+def _gauge(box: Box) -> str:
+    color = _palette(box)[0]
+    return ('<svg class="mockup-svg" viewBox="0 0 100 50">'
+            f'<path d="M8,46 A42,42 0 0 1 92,46" fill="none" '
+            'stroke="#e3e8ef" stroke-width="9"/>'
+            f'<path d="M8,46 A42,42 0 0 1 72,20" fill="none" '
+            f'stroke="{color}" stroke-width="9"/>'
+            '<text x="50" y="40" text-anchor="middle" font-size="12" '
+            'fill="#1f2430">—</text></svg>')
+
+
+def _scatter(box: Box) -> str:
+    color = _palette(box)[0]
+    dots = [(14, 30), (24, 22), (35, 26), (44, 14), (55, 20), (66, 12),
+            (74, 18), (84, 8)]
+    circles = "".join(
+        f'<circle cx="{x}" cy="{y}" r="2.4" fill="{_rgba(color, 0.75)}"/>'
+        for x, y in dots)
+    return ('<svg class="mockup-svg" viewBox="0 0 100 44" '
+            f'preserveAspectRatio="none">{circles}</svg>')
+
+
+def _map(box: Box) -> str:
+    colors = _palette(box)
+    blocks = "".join(
+        f'<span style="left:{left}%;top:{top}%;width:{width}%;'
+        f'height:{height}%;background:{_rgba(colors[index % len(colors)], 0.6)}">'
+        "</span>"
+        for index, (left, top, width, height) in enumerate(
+            [(4, 8, 38, 44), (46, 14, 26, 30), (74, 6, 20, 24),
+             (50, 50, 18, 26), (72, 60, 22, 20)]))
+    return f'<div class="mockup-map">{blocks}</div>'
+
+
+def _chart_body(box: Box) -> str:
+    kind = box.visual_type.casefold()
+    if kind in {"piechart", "donutchart"}:
+        body = _donut(box)
+    elif kind in {"linechart", "areachart", "ribbonchart"}:
+        body = _line(box)
+    elif kind == "treemap":
+        body = _treemap(box)
+    elif kind in {"gauge", "kpi"}:
+        body = _gauge(box)
+    elif kind in {"scatterchart"}:
+        body = _scatter(box)
+    elif kind in {"map", "filledmap", "shapemap", "azuremap"}:
+        body = _map(box)
+    elif kind in {"funnel", "waterfallchart"}:
+        body = _bars(box)
+    else:
+        body = _bars(box)
+    axis = _field_names(box)[:4]
+    axis_html = (f'<div class="mockup-axis">{_escape(" · ".join(axis))}</div>'
+                 if axis and box.height > 9 else "")
+    return f'<div class="mockup-chart">{body}</div>{axis_html}'
+
+
+def _kpi_body(box: Box) -> str:
+    names = _field_names(box)
+    if not names:
+        return '<div class="mockup-kpi"><span class="mockup-kpi-value">—</span></div>'
+    if box.visual_type.casefold() in {"multirowcard", "cardvisual",
+                                      "card"} or len(names) > 1:
+        rows = "".join(
+            f'<div class="mockup-kpi-row"><span>{_escape(name)}</span>'
+            '<b>—</b></div>' for name in names[:5])
+        return f'<div class="mockup-kpi-list">{rows}</div>'
+    return ('<div class="mockup-kpi">'
+            '<span class="mockup-kpi-value">—</span>'
+            f'<span class="mockup-kpi-label">{_escape(names[0])}</span></div>')
+
+
+def _table_body(box: Box) -> str:
+    names = _field_names(box, TABLE_ROLES) or _field_names(box)
+    names = names[:5]
+    if not names:
+        return '<div class="mockup-table-empty">Таблица</div>'
+    head = "".join(f"<th>{_escape(name)}</th>" for name in names)
+    rows = "".join(
+        "<tr>" + "".join('<td><span class="mockup-cell-dash">—</span></td>'
+                         for _ in names) + "</tr>"
+        for _ in range(3))
+    return (f'<table class="mockup-mini-table"><thead><tr>{head}</tr></thead>'
+            f"<tbody>{rows}</tbody></table>")
+
+
+def _slicer_body(box: Box) -> str:
+    selected = [item for item in box.items if item][:5]
+    values = selected or ["Все"]
+    rows = []
+    for index, value in enumerate(values):
+        checked = " mockup-slicer-check-on" if index < len(selected) else ""
+        rows.append('<div class="mockup-slicer-item">'
+                    f'<span class="mockup-slicer-check{checked}"></span>'
+                    f"{_escape(value)}</div>")
+    field_name = _field_names(box)[:1]
+    head = (f'<div class="mockup-slicer-head">{_escape(field_name[0])}</div>'
+            if field_name else "")
+    return f'<div class="mockup-slicer">{head}{"".join(rows)}</div>'
+
+
+def _filter_body(box: Box) -> str:
+    rows = []
+    for entity, prop, condition in box.filters:
+        field = f"{entity}[{prop}]" if entity else prop
+        rows.append('<div class="mockup-slicer-item">'
+                    f'<b>{_escape(field)}</b>'
+                    f'<span>{_escape(condition or "…")}</span></div>')
+    if not rows:
+        rows = ['<div class="mockup-slicer-item">Все значения</div>']
+    return f'<div class="mockup-slicer">{"".join(rows)}</div>'
+
+
+def _text_body(box: Box) -> str:
+    if not box.text:
+        return ""
+    text = _escape(box.text).replace("\n", "<br>")
+    styles = []
+    if box.shape_fill.startswith("#"):
+        styles.append(f"color:{box.shape_fill}")
+    if box.text_size:
+        share = box.text_size / max(box.page_width, 1.0) * 100
+        styles.append(f"font-size:clamp(9px,{share:.3f}cqw,26px)")
+    style_attr = ";".join(styles)
+    style = f' style="{style_attr}"' if styles else ""
+    return f'<div class="mockup-text"{style}>{text}</div>'
+
+
+def _body_html(box: Box) -> str:
+    if box.family == "text":
+        body = _text_body(box)
+    elif box.family == "kpi":
+        body = _kpi_body(box)
+    elif box.family == "table":
+        body = _table_body(box)
+    elif box.family == "slicer":
+        body = _slicer_body(box)
+    elif box.family == "chart":
+        body = _chart_body(box)
+    elif box.family == "filter":
+        body = _filter_body(box)
+    elif box.family == "image":
+        body = '<div class="mockup-image">🖼</div>'
+    else:
+        body = ""
+    return f'<div class="mockup-body">{body}</div>' if body else ""
+
+
+def _render_box(box: Box, grid: bool) -> str:
+    tooltip = f' title="{_escape(box.title or box.label)}"'
+    target = f' href="#{_escape(box.anchor)}"' if box.anchor and grid else ""
+    tag = "a" if target else "div"
+    styles = [f"left:{box.left}%", f"top:{box.top}%",
+              f"width:{box.width}%", f"height:{box.height}%",
+              f"z-index:{box.z}"]
+    if box.background:
+        styles.append(
+            f"background:{_rgba(box.background, box.background_alpha)}")
+    if box.border_show and box.border_color:
+        styles.append(f"border-color:{box.border_color}")
+    if box.radius:
+        styles.append(f"border-radius:{box.radius:g}px")
+    classes = "mockup-box"
+    if not box.background:
+        classes += " mockup-ghost"
+    kind = box.visual_type or family_label(box.family)
+    return (
+        f'<{tag} class="{classes}" id="{_escape(box.box_id)}"{target} '
+        f'data-family="{_escape(box.family)}" data-z="{box.z}" '
+        f'style="{";".join(styles)}"{tooltip}>'
+        f"{_title_html(box)}{_body_html(box)}"
+        f'<span class="mockup-box-type">{_escape(kind)} · {box.number}</span>'
+        '<span class="mockup-raise" role="button" tabindex="0" '
+        'title="На передний план" aria-label="На передний план">⤒</span>'
+        '<span class="mockup-back" role="button" tabindex="0" '
+        'title="На задний план" aria-label="На задний план">⤓</span>'
+        f"</{tag}>"
+    )
 
 
 def render_html(page: PageDoc, grid: bool = True) -> str:
@@ -184,43 +559,24 @@ def render_html(page: PageDoc, grid: bool = True) -> str:
     boxes = page_boxes(page)
     if not boxes:
         return '<p class="mockup-note">На листе нет визуальных элементов.</p>'
-    parts: List[str] = [
-        f'<div class="mockup-canvas" style="aspect-ratio:{page.width or 1280:g} / {page.height or 720:g}">'
-    ]
+    canvas_style = (f"aspect-ratio:{page.width or 1280:g} / "
+                    f"{page.height or 720:g}")
+    if page.background:
+        canvas_style += (";background:"
+                         f"{_rgba(page.background, page.background_alpha)}")
+    parts: List[str] = [f'<div class="mockup-canvas" style="{canvas_style}">']
     for box in boxes:
-        tooltip = f' title="{_escape(box.title or box.label)}"'
-        target = (f' href="#{_escape(box.anchor)}"'
-                  if box.anchor and grid else "")
-        tag = "a" if target else "div"
-        # Кнопки меняют слой блока: наложения в макете иначе не разобрать.
-        parts.append(
-            f'<{tag} class="mockup-box" id="{_escape(box.box_id)}"{target} '
-            f'data-z="{box.z}" '
-            f'style="left:{box.left}%;top:{box.top}%;'
-            f'width:{box.width}%;height:{box.height}%;background:{box.fill};'
-            f'border-color:{box.border};z-index:{box.z}"{tooltip}>'
-            f'<span class="mockup-box-label">{_escape(box.label)}</span>'
-            '<span class="mockup-raise" role="button" tabindex="0" '
-            'title="На передний план" aria-label="На передний план">⤒</span>'
-            '<span class="mockup-back" role="button" tabindex="0" '
-            'title="На задний план" aria-label="На задний план">⤓</span>'
-            f'</{tag}>'
-        )
+        parts.append(_render_box(box, grid))
     parts.append("</div>")
-    note = ("Блоки расположены пропорционально координатам листа "
-            f"({page.size}). Цвет — семейство визуала, номер — как в структуре. "
+    note = ("Блоки стоят по координатам листа "
+            f"({page.size}); фон, рамки и заголовки — из настроек визуалов. "
+            "Содержимое схематично: данные отчёта в шаблоне не сохраняются. "
             + ("Клик по блоку ведёт к строке в структуре листа. "
                if grid else "")
             + "Кнопка ⤒ поднимает блок на передний план, ⤓ — отправляет "
               "на задний.")
     parts.append(f'<p class="mockup-note">{_escape(note)}</p>')
     return "".join(parts)
-
-
-def _escape(text: str) -> str:
-    import html
-
-    return html.escape(str(text or ""), quote=True)
 
 
 def render_excel_blocks(page: PageDoc) -> List[tuple]:

@@ -433,7 +433,7 @@ def main() -> None
 def walk(body, owner: str) -> None
 ```
 
-Функция «walk». Принимает: `body`, `owner`. Возвращает `None`. Вызывает: `is_func`, `walk`. Вызывается из: `_block_rows`, `_body_actions`, `_result_tables`, `collect_nested`, `main`. Структура: ветвлений: 3, циклов: 2, строк: 12.
+Функция «walk». Принимает: `body`, `owner`. Возвращает `None`. Вызывает: `is_func`, `walk`. Вызывается из: `_block_rows`, `_body_actions`, `_condition_field_ref`, `_result_tables`, `collect_nested`. Структура: ветвлений: 3, циклов: 2, строк: 12.
 
 ## Кто использует
 

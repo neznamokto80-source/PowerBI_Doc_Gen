@@ -57,7 +57,7 @@ Power BI хранит диаграмму модели отдельной час�
 def _number(value: Any) -> float
 ```
 
-Вспомогательная функция «number». Принимает: `value`. Возвращает `float`. Вызывается из: `_fill_storage`, `_read_page`, `_read_storage`, `_read_visual`, `_read_visual_field`. Структура: строк: 5.
+Вспомогательная функция «number». Принимает: `value`. Возвращает `float`. Вызывается из: `_color_prop`, `_fill_storage`, `_read_page`, `_read_storage`, `_read_visual`. Структура: строк: 5.
 
 ## `parse_diagram()`
 
@@ -110,7 +110,7 @@ def layout_bounds(diagram: DiagramDoc) -> Tuple[float, float, float, float]
 def _escape(text: Any) -> str
 ```
 
-Вспомогательная функция «escape». Принимает: `text`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_grid_html`, `_highlight_code`, `_link_html`. Структура: ветвлений: 1, строк: 2.
+Вспомогательная функция «escape». Принимает: `text`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_chart_body`, `_filter_body`, `_grid_html`. Структура: ветвлений: 1, строк: 2.
 
 ## `_cut()`
 

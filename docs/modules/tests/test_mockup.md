@@ -77,6 +77,26 @@ def test_families()
 
 Тест-функция: проверяет сценарий «families». Ничего не возвращает. Вызывает: `visual_family`, `family_label`. Структура: строк: 6.
 
+## `test_mockup_uses_layout_style_and_content()`
+
+*Сигнатура:*
+
+```python
+def test_mockup_uses_layout_style_and_content()
+```
+
+Фон, рамка и заголовок из Layout попадают в макет; диаграмма рисуется.
+
+## `test_theme_color_resolves()`
+
+*Сигнатура:*
+
+```python
+def test_theme_color_resolves()
+```
+
+Тест-функция: проверяет сценарий «theme color resolves». Ничего не возвращает. Вызывает: `theme_color`. Структура: строк: 6.
+
 ## `test_positional_html_and_excel()`
 
 *Сигнатура:*

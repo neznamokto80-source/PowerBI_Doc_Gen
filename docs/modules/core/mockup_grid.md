@@ -57,7 +57,7 @@
 def _visual_roles(visual: VisualDoc) -> str
 ```
 
-Вспомогательная функция «visual roles». Принимает: `visual`. Возвращает `str`. Вызывается из: `build_grid`. Структура: ветвлений: 1, строк: 3.
+Вспомогательная функция «visual roles». Принимает: `visual`. Возвращает `str`. Вызывается из: `build_grid`, `page_boxes`. Структура: ветвлений: 1, строк: 3.
 
 ## `_field_link()`
 
