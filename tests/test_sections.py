@@ -12,7 +12,7 @@ from core.document import Link, build_document, build_sections, cell_text
 from core.export_html import build_html
 from core.mockup_grid import build_grid
 from core.mockup_positional import page_boxes
-from core.schema import RelationshipDoc
+from core.schema import RelationshipDoc, mockup_box_id
 from tests.conftest import layout, model_schema, write_pbit
 
 
@@ -81,7 +81,7 @@ def test_grid_numbering_and_link_to_positional(sample_result):
     section_row = next(row for row in rows if row.kind == "section")
     assert section_row.cells[0] == "1"
     assert section_row.cells[2] == "Продажи по датам (columnChart · 1)"
-    assert section_row.links[0] == "#mockup-box-v1"
+    assert section_row.links[0] == f"#{mockup_box_id(page.visuals[0])}"
 
     titled = next(row for row in rows if row.kind == "section" and row.cells[0] == "2")
     assert titled.cells[2].startswith("(")

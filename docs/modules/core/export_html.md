@@ -88,7 +88,7 @@ def _logo_html() -> str
 def _escape(value: Any) -> str
 ```
 
-Вспомогательная функция «escape». Принимает: `value`. Возвращает `str`. Вызывается из: `_block_html`, `_bookmark_badge`, `_bookmark_chips`, `_cell_html`, `_chart_body`. Структура: ветвлений: 1, строк: 2.
+Вспомогательная функция «escape». Принимает: `value`. Возвращает `str`. Вызывается из: `_block_html`, `_bookmark_badge`, `_bookmark_chips`, `_button_body`, `_cell_html`. Структура: ветвлений: 1, строк: 2.
 
 ## `_soft_breaks()`
 

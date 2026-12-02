@@ -16,7 +16,7 @@ from typing import Dict, List, Sequence
 from core.fields import FIELD_KIND_LEGEND, field_cell, visual_extras
 from core.mockup_positional import page_visual_count
 from core.schema import (PageDoc, VisualDoc, field_anchor, grid_anchor,
-                         mockup_box_id)
+                         is_service_table_name, mockup_box_id)
 
 KIND_ZONE = "zone"
 KIND_SECTION = "section"
@@ -47,7 +47,9 @@ def _visual_roles(visual: VisualDoc) -> str:
 
 
 def _field_link(item) -> str:
-    """Ссылка поля визуала на строку столбца или меры."""
+    """Ссылка поля визуала; у служебных автотаблиц дат строк нет."""
+    if is_service_table_name(str(getattr(item, "table", "") or "")):
+        return ""
     return field_anchor(item.field_id)
 
 

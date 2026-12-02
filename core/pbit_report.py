@@ -1740,6 +1740,10 @@ def _parse_bookmarks(layout: Dict[str, Any], report: ReportDoc) -> None:
     visuals = {visual.internal_id: visual
                for page in report.pages for visual in page.visuals
                if visual.internal_id}
+    page_visuals = {page.page_id: {visual.internal_id: visual
+                                   for visual in page.visuals
+                                   if visual.internal_id}
+                    for page in report.pages}
     for item in raw:
         if not isinstance(item, dict):
             continue
@@ -1752,13 +1756,14 @@ def _parse_bookmarks(layout: Dict[str, Any], report: ReportDoc) -> None:
         filters = _bookmark_filters(state.get("filters"))
         sections = state.get("sections")
         if isinstance(sections, dict):
-            for section in sections.values():
+            for section_id, section in sections.items():
                 if not isinstance(section, dict):
                     continue
                 filters += _bookmark_filters(section.get("filters"))
                 containers = section.get("visualContainers")
                 if not isinstance(containers, dict):
                     continue
+                section_visuals = page_visuals.get(_string(section_id), {})
                 for visual_id, entry in containers.items():
                     if not isinstance(entry, dict):
                         continue
@@ -1768,10 +1773,19 @@ def _parse_bookmarks(layout: Dict[str, Any], report: ReportDoc) -> None:
                         display = single.get("display")
                         if isinstance(display, dict):
                             mode = _string(display.get("mode")).casefold()
+                    visual_id = _string(visual_id)
                     if mode == "hidden":
-                        hidden.append(_string(visual_id))
-                    elif mode == "visible":
-                        shown.append(_string(visual_id))
+                        hidden.append(visual_id)
+                        continue
+                    # В снимке закладки визуал без ``display`` (или с
+                    # ``visible``) считается видимым: так Power BI
+                    # показывает второй визуал пары, не записывая его
+                    # режим явно. В список «показывает» он попадает,
+                    # только если в отчёте скрыт.
+                    if isinstance(single, dict) and mode in {"", "visible"}:
+                        visual = section_visuals.get(visual_id)
+                        if visual is not None and visual.hidden:
+                            shown.append(visual_id)
         raw_targets = options.get("targetVisualNames")
         targets = ([_string(value) for value in raw_targets]
                    if isinstance(raw_targets, list) else [])

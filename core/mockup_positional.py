@@ -48,14 +48,20 @@ CHART_TYPES = {
     "ribbonchart", "treemap", "map", "filledmap", "shapemap", "azuremap",
     "gauge", "kpi", "card", "multirowcard", "cardvisual", "slicer",
     "lineclusteredcolumncombochart", "clusteredcolumncombochart",
+    "linestackedcolumncombochart",
     "lineandstackedcolumnchart", "lineandclusteredcolumnchart",
     "stackedareachart", "hundredpercentstackedareachart", "dotplot",
-    "decompositiontreevisual", "keyinfluencers", "qna", "esrivisual",
+    "decompositiontreevisual", "keyinfluencers", "keydriversvisual",
+    "qna", "esrivisual",
 }
+# Комбинированные диаграммы: столбцы и линия поверх них.
+COMBO_TYPES = {"combochart", "lineclusteredcolumncombochart",
+               "clusteredcolumncombochart", "linestackedcolumncombochart",
+               "lineandstackedcolumnchart", "lineandclusteredcolumnchart"}
 TABLE_TYPES = {"tableex", "pivottable", "matrix", "table"}
 SLICER_TYPES = {"slicer", "advancedslicer"}
 TEXT_TYPES = {"textbox", "shape", "basicshape", "actionbutton", "button",
-              "image", "picture", "text"}
+              "pagenavigator", "image", "picture", "text"}
 FILTER_TYPES = {"filter", "filtercard"}
 CARD_TYPES = {"kpi", "card", "multirowcard", "cardvisual"}
 
@@ -151,6 +157,9 @@ class Box:
     z: int = 0
     number: int = 0
     visual_type: str = ""
+    # Внутренний id контейнера (``config.name``) — им адресуются закладки.
+    internal_id: str = ""
+    hidden: bool = False
     # Оформление из Layout.
     background: str = ""
     background_alpha: float = 1.0
@@ -214,17 +223,22 @@ def _visual_roles(visual: VisualDoc) -> List[Tuple[str, str]]:
     return roles
 
 
-def page_boxes(page: PageDoc) -> List[Box]:
+def page_boxes(page: PageDoc,
+               include_hidden: bool = False) -> List[Box]:
     """Блоки листа в процентах: позиция, размер, подписи и оформление.
 
     Порядок блоков — по слою (``z``): сначала фоновые фигуры, затем
     карточки и тексты поверх них; так же они рисуются в HTML и Excel.
+    ``include_hidden`` добавляет скрытые визуалы — они нужны только
+    переключателю закладок в HTML и по умолчанию остаются невидимыми.
     """
     page_width = page.width or 1280.0
     page_height = page.height or 720.0
     boxes: List[Box] = []
+    source = page.visuals if include_hidden else visible_visuals(page)
     ordered = sorted(
-        visible_visuals(page),
+        (visual for visual in source
+         if not (visual.is_group and page.children_of(visual.visual_id))),
         key=lambda item: (item.z, round(page.absolute_geometry(item)[1], 2),
                           round(page.absolute_geometry(item)[0], 2),
                           item.visual_id),
@@ -263,6 +277,8 @@ def page_boxes(page: PageDoc) -> List[Box]:
             z=visual.z,
             number=number,
             visual_type=(visual.visual_type or "").strip(),
+            internal_id=visual.internal_id,
+            hidden=visual.hidden,
             background=visual.background,
             background_alpha=visual.background_alpha,
             border_color=visual.border_color,
@@ -403,6 +419,31 @@ def _bars(box: Box) -> str:
     return '<div class="mockup-bars">' + "".join(rows) + "</div>"
 
 
+def _waterfall(box: Box) -> str:
+    """Каскадная диаграмма: рост и падение на плавающем основании.
+
+    Рост и падение — разные цвета; последний столбец — итог от нуля,
+    как в Power BI (без данных в шаблоне значения схематичны).
+    """
+    colors = _palette(box)
+    up = colors[0]
+    down = colors[2 % len(colors)]
+    total = colors[1 % len(colors)]
+    # (низ, высота, цвет): шаги поднимаются и опускаются от предыдущего.
+    steps = [(0, 62, up), (62, 18, up), (80, 12, up), (92, 9, up),
+             (78, 14, down), (72, 6, down)]
+    columns = "".join(
+        '<span class="mockup-wf-column">'
+        f'<span class="mockup-wf-bar" style="bottom:{bottom}%;'
+        f'height:{size}%;background:{color}"></span></span>'
+        for bottom, size, color in steps)
+    columns += ('<span class="mockup-wf-column">'
+                f'<span class="mockup-wf-bar mockup-wf-total" '
+                f'style="bottom:0;height:72%;background:{total}"></span>'
+                "</span>")
+    return f'<div class="mockup-waterfall">{columns}</div>'
+
+
 def _line(box: Box) -> str:
     color = _palette(box)[0]
     points = "0,34 16,26 32,29 48,18 64,22 80,12 100,16"
@@ -412,6 +453,14 @@ def _line(box: Box) -> str:
             f'<polygon points="{area}" fill="{_rgba(color, 0.18)}"/>'
             f'<polyline points="{points}" fill="none" stroke="{color}" '
             'stroke-width="2" vector-effect="non-scaling-stroke"/></svg>')
+
+
+def _combo(box: Box) -> str:
+    """Комбинированная диаграмма: столбцы и линия поверх них."""
+    return ('<div class="mockup-combo">'
+            f'{_bars(box)}'
+            f'<div class="mockup-combo-line">{_line(box)}</div>'
+            "</div>")
 
 
 def _donut(box: Box) -> str:
@@ -516,7 +565,10 @@ def _chart_body(box: Box) -> str:
     kind = box.visual_type.casefold()
     if kind in {"piechart", "donutchart"}:
         body = _donut(box)
-    elif kind in {"linechart", "areachart", "ribbonchart"}:
+    elif kind in COMBO_TYPES:
+        body = _combo(box)
+    elif kind in {"linechart", "areachart", "ribbonchart",
+                  "stackedareachart", "hundredpercentstackedareachart"}:
         body = _line(box)
     elif kind == "treemap":
         body = _treemap(box)
@@ -524,9 +576,12 @@ def _chart_body(box: Box) -> str:
         body = _gauge(box)
     elif kind in {"scatterchart"}:
         body = _scatter(box)
-    elif kind in {"map", "filledmap", "shapemap", "azuremap"}:
+    elif kind in {"map", "filledmap", "shapemap", "azuremap",
+                  "esrivisual"}:
         body = _map(box)
-    elif kind in {"funnel", "waterfallchart"}:
+    elif kind == "waterfallchart":
+        body = _waterfall(box)
+    elif kind == "funnel":
         body = _bars(box)
     else:
         body = _bars(box)
@@ -646,8 +701,23 @@ def _text_body(box: Box) -> str:
     return f'<div class="mockup-text"{style}>{text}</div>'
 
 
+def _button_body(box: Box) -> str:
+    """Кнопка действия или навигатор: подпись, иначе стрелка."""
+    label = (box.text or "").strip()
+    return ('<div class="mockup-button">'
+            f"{_escape(label) if label else '→'}</div>")
+
+
+def _placeholder_body(box: Box) -> str:
+    """Заглушка для визуала без собственной схемы отрисовки."""
+    return '<div class="mockup-placeholder">▧</div>'
+
+
 def _body_html(box: Box) -> str:
-    if box.family == "text":
+    kind = (box.visual_type or "").casefold()
+    if kind in {"actionbutton", "pagenavigator", "button"}:
+        body = _button_body(box)
+    elif box.family == "text":
         body = _text_body(box)
     elif box.family == "kpi":
         body = _kpi_body(box)
@@ -662,7 +732,7 @@ def _body_html(box: Box) -> str:
     elif box.family == "image":
         body = '<div class="mockup-image">🖼</div>'
     else:
-        body = ""
+        body = _placeholder_body(box)
     return f'<div class="mockup-body">{body}</div>' if body else ""
 
 
@@ -698,10 +768,16 @@ def _render_box(box: Box, grid: bool) -> str:
     classes = "mockup-box"
     if background == "transparent":
         classes += " mockup-ghost"
+    if box.hidden:
+        classes += " mockup-off"
     kind = box.visual_type or family_label(box.family)
+    bookmark = (f' data-bookmark="{_escape(box.internal_id)}"'
+                if box.internal_id else "")
+    base_hidden = ' data-base-hidden="1"' if box.hidden else ""
     return (
         f'<{tag} class="{classes}" id="{_escape(box.box_id)}"{target} '
-        f'data-family="{_escape(box.family)}" data-z="{box.z}" '
+        f'data-family="{_escape(box.family)}" data-z="{box.z}"'
+        f'{bookmark}{base_hidden} '
         f'style="{";".join(styles)}"{tooltip}>'
         f"{_title_html(box)}{_body_html(box)}{_bookmark_badge(box)}"
         f'<span class="mockup-box-type">{_escape(kind)} · {box.number}</span>'
@@ -714,7 +790,12 @@ def _render_box(box: Box, grid: bool) -> str:
 
 
 def _bookmark_chips(page: PageDoc) -> str:
-    """Чипы закладок под листом: имя и что закладка меняет."""
+    """Переключатель закладок под листом: клик меняет видимость блоков.
+
+    Состояние отчёта хранится в ``data-base-hidden`` блоков; закладка
+    добавляет свои ``data-hidden``/``data-shown``, поэтому переключение
+    между закладками не накапливает прошлые изменения.
+    """
     if not page.bookmarks:
         return ""
     chips: List[str] = []
@@ -731,12 +812,37 @@ def _bookmark_chips(page: PageDoc) -> str:
         if bookmark.changes_page:
             details.append(f"лист: {bookmark.page_name or '—'}")
         title = "; ".join(details) or "без изменений"
-        chips.append(f'<span class="mockup-bookmark" '
-                     f'title="{_escape(title)}">'
-                     f"{_escape(bookmark.display_name or bookmark.name)}</span>")
+        suppress = (' data-suppress="1"'
+                    if bookmark.suppress_display
+                    and not bookmark.hidden_visuals
+                    and not bookmark.shown_visuals else "")
+        chips.append(
+            f'<button type="button" class="mockup-bookmark" '
+            f'data-hidden="{_escape(" ".join(bookmark.hidden_visuals))}" '
+            f'data-shown="{_escape(" ".join(bookmark.shown_visuals))}"'
+            f"{suppress} title=\"{_escape(title)}\">"
+            f"{_escape(bookmark.display_name or bookmark.name)}</button>")
+    chips.append('<button type="button" class="mockup-bookmark '
+                 'mockup-bookmark-reset" data-reset="1" '
+                 'title="Вернуть исходную видимость">Исходно</button>')
     return ('<div class="mockup-bookmarks">'
             '<span class="mockup-bookmarks-label">Закладки:</span>'
             f'{"".join(chips)}</div>')
+
+
+def _group_anchor(page: PageDoc, visual: VisualDoc) -> str:
+    """Невидимый якорь группы в её координатах на листе."""
+    x, y = page.absolute_geometry(visual)
+    page_width = page.width or 1280.0
+    page_height = page.height or 720.0
+    left = _clamp(x / page_width * 100)
+    top = _clamp(y / page_height * 100)
+    width = _clamp(visual.width / page_width * 100)
+    height = _clamp(visual.height / page_height * 100)
+    return (
+        f'<span class="mockup-anchor" id="{_escape(mockup_box_id(visual))}" '
+        f'style="left:{left:.2f}%;top:{top:.2f}%;'
+        f'width:{width:.2f}%;height:{height:.2f}%"></span>')
 
 
 def render_html(page: PageDoc, grid: bool = True) -> str:
@@ -745,7 +851,7 @@ def render_html(page: PageDoc, grid: bool = True) -> str:
     ``grid`` — есть ли в документе структура листа: без неё ссылки с блоков
     на структуру вели бы в пустоту.
     """
-    boxes = page_boxes(page)
+    boxes = page_boxes(page, include_hidden=True)
     if not boxes:
         return '<p class="mockup-note">На листе нет визуальных элементов.</p>'
     canvas_style = (f"aspect-ratio:{page.width or 1280:g} / "
@@ -753,9 +859,17 @@ def render_html(page: PageDoc, grid: bool = True) -> str:
     if page.background:
         canvas_style += (";background:"
                          f"{_rgba(page.background, page.background_alpha)}")
-    parts: List[str] = [f'<div class="mockup-canvas" style="{canvas_style}">']
+    parts: List[str] = [
+        f'<div class="mockup-page" data-page="{_escape(page.page_id)}">',
+        f'<div class="mockup-canvas" style="{canvas_style}">',
+    ]
     for box in boxes:
         parts.append(_render_box(box, grid))
+    # Группа рисуется детьми, но ссылки из документа ведут на неё: без
+    # невидимого якоря такие переходы были бы битыми.
+    for visual in page.visuals:
+        if visual.is_group and page.children_of(visual.visual_id):
+            parts.append(_group_anchor(page, visual))
     parts.append("</div>")
     parts.append(_bookmark_chips(page))
     note = ("Блоки стоят по координатам листа "
@@ -766,6 +880,7 @@ def render_html(page: PageDoc, grid: bool = True) -> str:
             + "Кнопка ⤒ поднимает блок на передний план, ⤓ — отправляет "
               "на задний.")
     parts.append(f'<p class="mockup-note">{_escape(note)}</p>')
+    parts.append("</div>")
     return "".join(parts)
 
 

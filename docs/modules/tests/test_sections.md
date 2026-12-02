@@ -28,7 +28,7 @@
 - from [`core.export_html`](../core/export_html.md) import build_html
 - from [`core.mockup_grid`](../core/mockup_grid.md) import build_grid
 - from [`core.mockup_positional`](../core/mockup_positional.md) import page_boxes
-- from [`core.schema`](../core/schema.md) import RelationshipDoc
+- from [`core.schema`](../core/schema.md) import RelationshipDoc, mockup_box_id
 - from [`tests.conftest`](conftest.md) import layout, model_schema, write_pbit
 
 ## `test_parameters_go_before_sources()`

@@ -42,9 +42,10 @@
 | --- | --- |
 | `FAMILIES` | `{'chart': ('#e8f1fd', '#9dc3e6', 'Диаграмма'), 'table': ('#fff8e1', '#d6b656', '` |
 | `CHART_TYPES` | `{'barchart', 'columnchart', 'clusteredbarchart', 'clusteredcolumnchart', 'stacke` |
+| `COMBO_TYPES` | `{'combochart', 'lineclusteredcolumncombochart', 'clusteredcolumncombochart', 'li` |
 | `TABLE_TYPES` | `{'tableex', 'pivottable', 'matrix', 'table'}` |
 | `SLICER_TYPES` | `{'slicer', 'advancedslicer'}` |
-| `TEXT_TYPES` | `{'textbox', 'shape', 'basicshape', 'actionbutton', 'button', 'image', 'picture',` |
+| `TEXT_TYPES` | `{'textbox', 'shape', 'basicshape', 'actionbutton', 'button', 'pagenavigator', 'i` |
 | `FILTER_TYPES` | `{'filter', 'filtercard'}` |
 | `CARD_TYPES` | `{'kpi', 'card', 'multirowcard', 'cardvisual'}` |
 | `TABLE_ROLES` | `{'rows', 'row', 'columns', 'column', 'values', 'value', 'rowheaders', 'columnhea` |
@@ -142,7 +143,7 @@ def border(self) -> str
 def _clamp(value: float, low: float=0.0, high: float=100.0) -> float
 ```
 
-Вспомогательная функция «clamp». Принимает: `value`, `low`, `high`. Возвращает `float`. Вызывается из: `page_boxes`. Структура: строк: 2.
+Вспомогательная функция «clamp». Принимает: `value`, `low`, `high`. Возвращает `float`. Вызывается из: `_group_anchor`, `page_boxes`. Структура: строк: 2.
 
 ## `_visual_roles()`
 
@@ -159,13 +160,15 @@ def _visual_roles(visual: VisualDoc) -> List[Tuple[str, str]]
 *Сигнатура:*
 
 ```python
-def page_boxes(page: PageDoc) -> List[Box]
+def page_boxes(page: PageDoc, include_hidden: bool=False) -> List[Box]
 ```
 
 Блоки листа в процентах: позиция, размер, подписи и оформление.
 
 Порядок блоков — по слою (``z``): сначала фоновые фигуры, затем
 карточки и тексты поверх них; так же они рисуются в HTML и Excel.
+``include_hidden`` добавляет скрытые визуалы — они нужны только
+переключателю закладок в HTML и по умолчанию остаются невидимыми.
 
 ## `_escape()`
 
@@ -175,7 +178,7 @@ def page_boxes(page: PageDoc) -> List[Box]
 def _escape(text: object) -> str
 ```
 
-Вспомогательная функция «escape». Принимает: `text`. Возвращает `str`. Вызывается из: `_block_html`, `_bookmark_badge`, `_bookmark_chips`, `_cell_html`, `_chart_body`. Структура: строк: 2.
+Вспомогательная функция «escape». Принимает: `text`. Возвращает `str`. Вызывается из: `_block_html`, `_bookmark_badge`, `_bookmark_chips`, `_button_body`, `_cell_html`. Структура: строк: 2.
 
 ## `_rgb()`
 
@@ -258,7 +261,20 @@ def _split_bar(box: Box, shares: Sequence[int], vertical: bool=False) -> str
 def _bars(box: Box) -> str
 ```
 
-Вспомогательная функция «bars». Принимает: `box`. Возвращает `str`. Вызывает: `_palette`, `_role_names`, `_split_bar`. Вызывается из: `_chart_body`. Структура: ветвлений: 3, циклов: 2, строк: 28.
+Вспомогательная функция «bars». Принимает: `box`. Возвращает `str`. Вызывает: `_palette`, `_role_names`, `_split_bar`. Вызывается из: `_chart_body`, `_combo`. Структура: ветвлений: 3, циклов: 2, строк: 28.
+
+## `_waterfall()`
+
+*Сигнатура:*
+
+```python
+def _waterfall(box: Box) -> str
+```
+
+Каскадная диаграмма: рост и падение на плавающем основании.
+
+Рост и падение — разные цвета; последний столбец — итог от нуля,
+как в Power BI (без данных в шаблоне значения схематичны).
 
 ## `_line()`
 
@@ -268,7 +284,17 @@ def _bars(box: Box) -> str
 def _line(box: Box) -> str
 ```
 
-Вспомогательная функция «line». Принимает: `box`. Возвращает `str`. Вызывает: `_palette`, `_rgba`. Вызывается из: `_chart_body`. Структура: строк: 9.
+Вспомогательная функция «line». Принимает: `box`. Возвращает `str`. Вызывает: `_palette`, `_rgba`. Вызывается из: `_chart_body`, `_combo`. Структура: строк: 9.
+
+## `_combo()`
+
+*Сигнатура:*
+
+```python
+def _combo(box: Box) -> str
+```
+
+Комбинированная диаграмма: столбцы и линия поверх них.
 
 ## `_donut()`
 
@@ -342,7 +368,7 @@ def _map(box: Box) -> str
 def _chart_body(box: Box) -> str
 ```
 
-Вспомогательная функция «chart body». Принимает: `box`. Возвращает `str`. Вызывает: `_donut`, `_line`, `_treemap`, `_gauge`, `_scatter`, `_map`. Вызывается из: `_body_html`. Структура: ветвлений: 8, строк: 22.
+Вспомогательная функция «chart body». Принимает: `box`. Возвращает `str`. Вызывает: `_donut`, `_combo`, `_line`, `_treemap`, `_gauge`, `_scatter`. Вызывается из: `_body_html`. Структура: ветвлений: 10, строк: 28.
 
 ## `_kpi_body()`
 
@@ -394,6 +420,26 @@ def _text_body(box: Box) -> str
 
 Вспомогательная функция «text body». Принимает: `box`. Возвращает `str`. Вызывает: `_escape`. Вызывается из: `_body_html`. Структура: ветвлений: 5, строк: 15.
 
+## `_button_body()`
+
+*Сигнатура:*
+
+```python
+def _button_body(box: Box) -> str
+```
+
+Кнопка действия или навигатор: подпись, иначе стрелка.
+
+## `_placeholder_body()`
+
+*Сигнатура:*
+
+```python
+def _placeholder_body(box: Box) -> str
+```
+
+Заглушка для визуала без собственной схемы отрисовки.
+
 ## `_body_html()`
 
 *Сигнатура:*
@@ -402,7 +448,7 @@ def _text_body(box: Box) -> str
 def _body_html(box: Box) -> str
 ```
 
-Вспомогательная функция «body html». Принимает: `box`. Возвращает `str`. Вызывает: `_text_body`, `_kpi_body`, `_table_body`, `_slicer_body`, `_chart_body`, `_filter_body`. Вызывается из: `_render_box`. Структура: ветвлений: 8, строк: 18.
+Вспомогательная функция «body html». Принимает: `box`. Возвращает `str`. Вызывает: `_button_body`, `_text_body`, `_kpi_body`, `_table_body`, `_slicer_body`, `_chart_body`. Вызывается из: `_render_box`. Структура: ветвлений: 9, строк: 21.
 
 ## `_bookmark_badge()`
 
@@ -422,7 +468,7 @@ def _bookmark_badge(box: Box) -> str
 def _render_box(box: Box, grid: bool) -> str
 ```
 
-Вспомогательная функция «render box»: отрисовывает. Принимает: `box`, `grid`. Возвращает `str`. Вызывает: `_escape`, `_rgba`, `family_label`, `_title_html`, `_body_html`, `_bookmark_badge`. Вызывается из: `render_html`. Структура: ветвлений: 7, строк: 36.
+Вспомогательная функция «render box»: отрисовывает. Принимает: `box`, `grid`. Возвращает `str`. Вызывает: `_escape`, `_rgba`, `family_label`, `_title_html`, `_body_html`, `_bookmark_badge`. Вызывается из: `render_html`. Структура: ветвлений: 10, строк: 42.
 
 ## `_bookmark_chips()`
 
@@ -432,7 +478,21 @@ def _render_box(box: Box, grid: bool) -> str
 def _bookmark_chips(page: PageDoc) -> str
 ```
 
-Чипы закладок под листом: имя и что закладка меняет.
+Переключатель закладок под листом: клик меняет видимость блоков.
+
+Состояние отчёта хранится в ``data-base-hidden`` блоков; закладка
+добавляет свои ``data-hidden``/``data-shown``, поэтому переключение
+между закладками не накапливает прошлые изменения.
+
+## `_group_anchor()`
+
+*Сигнатура:*
+
+```python
+def _group_anchor(page: PageDoc, visual: VisualDoc) -> str
+```
+
+Невидимый якорь группы в её координатах на листе.
 
 ## `render_html()`
 

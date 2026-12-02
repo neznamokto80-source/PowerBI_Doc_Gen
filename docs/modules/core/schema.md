@@ -37,6 +37,7 @@
 | `DEFAULT_PALETTE` | `['#118dff', '#12239e', '#e66c37', '#6b007b', '#e044a7', '#744ec2', '#d9b300', '#` |
 | `_TRANSLIT` | `{'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'e', 'ж': 'zh'` |
 | `_FIELD_ID` | `re.compile('^[TCMV]-[0-9a-f]{8}$')` |
+| `SERVICE_TABLE_PREFIXES` | `('localdatetable', 'datetabletemplate')` |
 
 ## `data_type_label()`
 
@@ -318,7 +319,7 @@ def direction_label(self) -> str
 def table(self, name: str) -> Optional[TableDoc]
 ```
 
-Функция «table». Принимает: `name`. Возвращает `Optional[TableDoc]`. Вызывается из: `_field_href`, `_fill_measures`, `_parameter_items`, `_resolve_field`, `_source_label`. Структура: ветвлений: 1, циклов: 1, строк: 5.
+Функция «table». Принимает: `name`. Возвращает `Optional[TableDoc]`. Вызывается из: `_field_href`, `_fill_measures`, `_filter_href`, `_parameter_items`, `_resolve_field`. Структура: ветвлений: 1, циклов: 1, строк: 5.
 
 #### `column()`
 
@@ -490,7 +491,7 @@ def visual_by_id(self, visual_id: str) -> Optional['VisualDoc']
 def children_of(self, visual_id: str) -> List['VisualDoc']
 ```
 
-Функция «children of». Что делает: формирует список из `self.visuals`. Принимает: `visual_id`. Возвращает список. Вызывается из: `build_grid`, `build_sections`, `visible_visuals`. Структура: строк: 3.
+Функция «children of». Что делает: формирует список из `self.visuals`. Принимает: `visual_id`. Возвращает список. Вызывается из: `build_grid`, `build_sections`, `page_boxes`, `render_html`, `visible_visuals`. Структура: строк: 3.
 
 #### `absolute_geometry()`
 
@@ -735,6 +736,16 @@ def grid_anchor(page: 'PageDoc', visual: 'VisualDoc', index: int=1) -> str
 
 Якорь визуала в структурной сетке листа («Структура»).
 
+## `is_service_table_name()`
+
+*Сигнатура:*
+
+```python
+def is_service_table_name(name: str) -> bool
+```
+
+Служебная автотаблица дат: ссылки на её поля не строятся.
+
 ## `mockup_box_id()`
 
 *Сигнатура:*
@@ -744,6 +755,9 @@ def mockup_box_id(visual: 'VisualDoc') -> str
 ```
 
 ID блока визуала на позиционном макете листа.
+
+Лист входит в id: Power BI повторяет ``visual_id`` при копировании
+страниц, и без префикса в HTML получались одинаковые якоря.
 
 ## `mockup_page_anchor()`
 

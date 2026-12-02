@@ -186,6 +186,14 @@ _STYLE = """
     gap:4px;height:100%}
   .mockup-hbar{height:8px;border-radius:1px}
   .mockup-chart{height:100%}
+  .mockup-combo{position:relative;height:100%}
+  .mockup-combo-line{position:absolute;inset:0;pointer-events:none}
+  .mockup-combo-line svg{width:100%;height:100%}
+  .mockup-waterfall{display:flex;align-items:flex-end;gap:4%;height:100%}
+  .mockup-wf-column{position:relative;flex:1;height:100%}
+  .mockup-wf-bar{position:absolute;left:12%;right:12%;border-radius:1px}
+  .mockup-wf-total{outline:1px solid rgba(60,70,85,.25);outline-offset:-1px}
+  .mockup-anchor{position:absolute;pointer-events:none}
   .mockup-svg{display:block;width:100%;height:100%}
   .mockup-donut{position:relative;width:min(70%,86px);aspect-ratio:1;
     border-radius:50%;margin:2px auto}
@@ -261,7 +269,17 @@ _STYLE = """
     gap:4px;margin:6px 0 0}
   .mockup-bookmarks-label{color:#6b7280;font-size:11px}
   .mockup-bookmark{border:1px solid #c9ced6;border-radius:10px;
-    background:#fff;color:#1f2430;font-size:10px;padding:1px 8px}
+    background:#fff;color:#1f2430;font-size:10px;padding:1px 8px;
+    font:inherit;font-size:10px;cursor:pointer}
+  .mockup-bookmark.is-active{background:#118dff;border-color:#118dff;
+    color:#fff}
+  .mockup-bookmark-reset{border-style:dashed;color:#5b6472}
+  .mockup-off{display:none!important}
+  .mockup-button{display:flex;align-items:center;justify-content:center;
+    height:100%;border:1px solid #b9c2f0;border-radius:3px;background:#eef2ff;
+    color:#1f2430;font-size:9px;padding:0 6px;overflow:hidden}
+  .mockup-placeholder{display:flex;align-items:center;justify-content:center;
+    height:100%;color:#9aa3b2;font-size:16px}
   .pbi-toc{background:#fff;border:1px solid #dfe3e8;border-radius:10px;padding:16px 14px;
     position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
   .pbi-toc h2{margin:0 0 10px;font-size:14px;color:#00325f;text-transform:uppercase;
@@ -410,6 +428,32 @@ _MOCKUP_SCRIPT = """
     });
     box.classList.add('is-back');
     box.classList.remove('is-front');
+  });
+  document.addEventListener('click',function(event){
+    var target=event.target;
+    var chip=target&&target.closest
+      ?target.closest('.mockup-bookmark'):null;
+    if(!chip){return;}
+    event.preventDefault();
+    var page=chip.closest('.mockup-page');
+    if(!page){return;}
+    var reset=chip.hasAttribute('data-reset');
+    page.querySelectorAll('.mockup-bookmark').forEach(function(item){
+      item.classList.remove('is-active');
+    });
+    if(!reset){chip.classList.add('is-active');}
+    var hidden=(chip.getAttribute('data-hidden')||'').split(' ')
+      .filter(Boolean);
+    var shown=(chip.getAttribute('data-shown')||'').split(' ')
+      .filter(Boolean);
+    var suppress=chip.getAttribute('data-suppress')==='1';
+    page.querySelectorAll('.mockup-box').forEach(function(box){
+      var id=box.getAttribute('data-bookmark')||'';
+      var off=box.getAttribute('data-base-hidden')==='1';
+      if(!suppress&&hidden.indexOf(id)!==-1){off=true;}
+      if(!suppress&&shown.indexOf(id)!==-1){off=false;}
+      box.classList.toggle('mockup-off',off);
+    });
   });
 })();
 """.strip("\n")
@@ -791,8 +835,11 @@ def _diagram_html(result: AnalysisResult) -> str:
 
     if not result.diagram.nodes:
         return ""
+    from core.document import _is_service_table
+
     anchors = {table.name.casefold(): f"#row-src-{table.table_id}"
-               for table in result.model.tables if not table.is_hidden}
+               for table in result.model.tables
+               if not _is_service_table(table)}
     return render_diagram(result.diagram, result.model, anchors)
 
 

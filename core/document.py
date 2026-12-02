@@ -22,6 +22,7 @@ from core.schema import (
     data_type_label,
     field_anchor,
     grid_anchor,
+    is_service_table_name,
     mockup_box_id,
     mockup_page_anchor,
     page_anchor,
@@ -250,8 +251,7 @@ def _table_link(table: Any) -> Any:
     В «Справочнике таблиц» описание уже есть отдельной колонкой, поэтому
     в скобках оно не повторяется.
     """
-    if table.is_hidden:
-        # Скрытые служебные таблицы не попадают в «Столбцы»/«Меры».
+    if _is_service_table(table):
         return table.name
     if table.columns:
         return Link(table.name, f"#cols-{table.table_id}")
@@ -274,7 +274,7 @@ def _field_href(item: Any, model: Any) -> str:
     if anchor:
         return anchor
     table = model.table(item.table) if item.table else None
-    if table is None:
+    if table is None or _is_service_table(table):
         return ""
     for column in table.columns:
         if column.name == item.field:
@@ -303,7 +303,9 @@ def _filter_href(item: Any, model: Any) -> str:
         matches = [column for column in model.all_columns
                    if column.name == item.property_name]
         column = matches[0] if len(matches) == 1 else None
-    return f"#row-{column.column_id}" if column is not None else ""
+    if column is None or _is_service_table(model.table(column.table)):
+        return ""
+    return f"#row-{column.column_id}"
 
 
 ANNOTATION_NOTES = {
@@ -334,9 +336,20 @@ def _column_notes(column: Any) -> str:
     return ", ".join(dict.fromkeys(notes))
 
 
+def _is_service_table(table: Any) -> bool:
+    """Служебная автотаблица дат (``LocalDateTable…`` и подобные)."""
+    return is_service_table_name(getattr(table, "name", ""))
+
+
 def _visible_tables(result: AnalysisResult) -> List[Any]:
-    """Таблицы модели без служебных скрытых (автотаблиц дат)."""
-    return [table for table in result.model.tables if not table.is_hidden]
+    """Таблицы модели без служебных автотаблиц дат.
+
+    Скрытые пользовательские таблицы остаются: на их поля ссылаются
+    визуалы, и без строк «Столбцов»/«Мер» ссылки в документе битые.
+    Признак скрытия выводится в «Источниках» и в заголовках групп.
+    """
+    return [table for table in result.model.tables
+            if not _is_service_table(table)]
 
 
 def _source_label(result: AnalysisResult, table_name: str) -> str:
@@ -444,7 +457,7 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
     source_section = Section(
         "Источники",
         ["Таблица", "Описание", "Тип источника", "Как создается",
-         "Шаг навигации (M)"])
+         "Шаг навигации (M)", "Скрыта"])
     for table in _visible_tables(result):
         source_section.add([
             _table_link(table),
@@ -452,6 +465,7 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
             text_or_dash(_source_label(result, table.name)),
             _formula_links(result, table.source_expression),
             text_or_dash(table.navigation_step),
+            "Да" if table.is_hidden else "Нет",
         ], anchor=f"row-src-{table.table_id}")
     sections.append(source_section)
 
@@ -467,7 +481,8 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
         block = columns_section.add_block(
             title=table.name, subtitle=_table_description(table),
             anchor=f"cols-{table.table_id}",
-            note=f"Столбцов: {len(table.columns)}")
+            note=(f"Столбцов: {len(table.columns)}"
+                  + (" · Скрыта" if table.is_hidden else "")))
         for column in table.columns:
             block.add([
                 column.name,
@@ -492,7 +507,8 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
         block = measures_section.add_block(
             title=table.name, subtitle=_table_description(table),
             anchor=f"measures-{table.table_id}",
-            note=f"Мер: {len(table.measures)}")
+            note=(f"Мер: {len(table.measures)}"
+                  + (" · Скрыта" if table.is_hidden else "")))
         for measure in table.measures:
             block.add([
                 measure.name,
@@ -509,7 +525,7 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
                                     ["Иерархия", "Таблица", "Уровни"])
         for hierarchy in model.hierarchies:
             table = model.table(hierarchy.table)
-            if table is None or table.is_hidden:
+            if table is None or _is_service_table(table):
                 continue
             table_cell: Any = hierarchy.table
             if table is not None:
@@ -537,7 +553,7 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
 
     def _column_link(table: Any, reference: str) -> Any:
         """Ссылка на группу столбцов таблицы связи."""
-        if table is None or table.is_hidden:
+        if table is None or _is_service_table(table):
             return reference
         if table.columns:
             return Link(reference, f"#cols-{table.table_id}")

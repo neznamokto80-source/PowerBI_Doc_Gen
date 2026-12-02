@@ -30,7 +30,7 @@
 
 - from [`core.fields`](fields.md) import FIELD_KIND_LEGEND, field_cell, visual_extras
 - from [`core.mockup_positional`](mockup_positional.md) import page_visual_count
-- from [`core.schema`](schema.md) import PageDoc, VisualDoc, field_anchor, grid_anchor, mockup_box_id
+- from [`core.schema`](schema.md) import PageDoc, VisualDoc, field_anchor, grid_anchor, is_service_table_name, mockup_box_id
 
 ## Константы
 
@@ -67,7 +67,7 @@ def _visual_roles(visual: VisualDoc) -> str
 def _field_link(item) -> str
 ```
 
-Ссылка поля визуала на строку столбца или меры.
+Ссылка поля визуала; у служебных автотаблиц дат строк нет.
 
 ## `_placement()`
 

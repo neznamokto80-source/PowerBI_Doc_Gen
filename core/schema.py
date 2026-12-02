@@ -863,9 +863,25 @@ def grid_anchor(page: "PageDoc", visual: "VisualDoc", index: int = 1) -> str:
     return f"grid-{visual_anchor(page, visual, index)}"
 
 
+# Служебные автотаблицы дат Power BI: их строк в документе нет.
+SERVICE_TABLE_PREFIXES = ("localdatetable", "datetabletemplate")
+
+
+def is_service_table_name(name: str) -> bool:
+    """Служебная автотаблица дат: ссылки на её поля не строятся."""
+    return (name or "").casefold().startswith(SERVICE_TABLE_PREFIXES)
+
+
 def mockup_box_id(visual: "VisualDoc") -> str:
-    """ID блока визуала на позиционном макете листа."""
-    return f"mockup-box-{_anchor_slug(visual.visual_id or visual.title)}"
+    """ID блока визуала на позиционном макете листа.
+
+    Лист входит в id: Power BI повторяет ``visual_id`` при копировании
+    страниц, и без префикса в HTML получались одинаковые якоря.
+    """
+    key = visual.visual_id or visual.title
+    if visual.page:
+        key = f"{visual.page}-{key}"
+    return f"mockup-box-{_anchor_slug(key)}"
 
 
 def mockup_page_anchor(page: "PageDoc") -> str:

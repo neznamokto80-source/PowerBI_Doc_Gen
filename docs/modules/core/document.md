@@ -31,7 +31,7 @@ Excel и в HTML-фрагмент: расхождений между форма�
 
 - from [`core.fields`](fields.md) import FIELD_KIND_ICONS, field_kind, field_text, visual_extras
 - from [`core.lineage`](lineage.md) import RELATION_LINK, name_key
-- from [`core.schema`](schema.md) import EMPTY, AnalysisResult, data_type_label, field_anchor, grid_anchor, mockup_box_id, mockup_page_anchor, page_anchor, section_anchor, text_or_dash, visual_anchor
+- from [`core.schema`](schema.md) import EMPTY, AnalysisResult, data_type_label, field_anchor, grid_anchor, is_service_table_name, mockup_box_id, mockup_page_anchor, page_anchor, section_anchor, text_or_dash, visual_anchor
 
 ## Константы
 
@@ -283,6 +283,16 @@ def _column_notes(column: Any) -> str
 ``SummarizationSetBy`` отдельно говорит, что итог задан вручную:
 это решение автора, а не выбор по умолчанию.
 
+## `_is_service_table()`
+
+*Сигнатура:*
+
+```python
+def _is_service_table(table: Any) -> bool
+```
+
+Служебная автотаблица дат (``LocalDateTable…`` и подобные).
+
 ## `_visible_tables()`
 
 *Сигнатура:*
@@ -291,7 +301,11 @@ def _column_notes(column: Any) -> str
 def _visible_tables(result: AnalysisResult) -> List[Any]
 ```
 
-Таблицы модели без служебных скрытых (автотаблиц дат).
+Таблицы модели без служебных автотаблиц дат.
+
+Скрытые пользовательские таблицы остаются: на их поля ссылаются
+визуалы, и без строк «Столбцов»/«Мер» ссылки в документе битые.
+Признак скрытия выводится в «Источниках» и в заголовках групп.
 
 ## `_source_label()`
 
