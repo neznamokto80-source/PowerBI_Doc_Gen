@@ -9,6 +9,9 @@ from PyQt5.QtCore import QObject, QSettings, pyqtSignal
 from core.schema import AnalysisResult
 from gui.themes import DEFAULT_THEME, THEMES
 
+# Папка детального лога по умолчанию.
+DEFAULT_LOG_DIR = r"C:\temp"
+
 
 class AppContext(QObject):
     """Настройки и результат анализа, доступные всем страницам."""
@@ -134,8 +137,13 @@ class AppContext(QObject):
 
     @property
     def detail_dir(self) -> str:
-        """Папка детального лога рядом с выгрузкой."""
-        return os.path.join(self.export_dir, "_debug")
+        """Папка детального лога (по умолчанию ``C:\temp``)."""
+        saved = str(self.settings.value("detail_dir", "") or "").strip()
+        return saved or DEFAULT_LOG_DIR
+
+    def set_detail_dir(self, value: str) -> None:
+        self.settings.setValue("detail_dir",
+                               (value or "").strip() or DEFAULT_LOG_DIR)
 
     @property
     def export_focus(self) -> str:

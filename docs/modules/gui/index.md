@@ -9,7 +9,7 @@
 | Модуль | Назначение | Функций | Строк |
 | --- | --- | --- | --- |
 | [`__init__.py`](__init__.md) | Интерфейс PowerBI DocGen (PyQt5). | 0 | 1 |
-| [`context.py`](context.md) | Общее состояние приложения: тема, текущий результат, путь к файлу. | 28 | 158 |
+| [`context.py`](context.md) | Общее состояние приложения: тема, текущий результат, путь к файлу. | 29 | 166 |
 | [`log_panel.py`](log_panel.md) | Журнал работы: общая панель внизу окна. | 4 | 55 |
 | [`shell.py`](shell.md) | Единое окно PowerBI DocGen. | 10 | 194 |
 | [`themes.py`](themes.md) | Темы GUI: тёмная (Catppuccin Mocha) и светлая (Catppuccin Latte). | 1 | 178 |

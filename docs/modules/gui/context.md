@@ -27,6 +27,12 @@
 - from [`core.schema`](../core/schema.md) import AnalysisResult
 - from [`gui.themes`](themes.md) import DEFAULT_THEME, THEMES
 
+## Константы
+
+| Имя | Значение |
+| --- | --- |
+| `DEFAULT_LOG_DIR` | `'C:\\temp'` |
+
 ## Класс `AppContext`
 
 *Базовые классы:* `QObject`
@@ -269,7 +275,17 @@ def set_detail_log(self, value: bool) -> None
 def detail_dir(self) -> str
 ```
 
-Папка детального лога рядом с выгрузкой.
+Папка детального лога (по умолчанию ``C:        emp``).
+
+#### `set_detail_dir()`
+
+*Сигнатура:*
+
+```python
+def set_detail_dir(self, value: str) -> None
+```
+
+Функция «set detail dir»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_apply_detail_dir`. Структура: строк: 3.
 
 #### `export_focus()`
 

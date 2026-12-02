@@ -112,6 +112,19 @@ class SettingsPage(QWidget):
             "Детальный лог: файлы пакета (Layout и другие) и все действия")
         self.detail_check.toggled.connect(self._apply_detail)
         diagnostics_layout.addWidget(self.detail_check)
+
+        log_dir_row = QHBoxLayout()
+        log_dir_row.setSpacing(8)
+        log_dir_row.addWidget(QLabel("Папка логов:"))
+        self.detail_dir_edit = QLineEdit()
+        self.detail_dir_edit.textChanged.connect(self._apply_detail_dir)
+        log_dir_row.addWidget(self.detail_dir_edit, 1)
+        self.detail_browse = QPushButton("Выбрать…")
+        self.detail_browse.setObjectName("secondary")
+        self.detail_browse.clicked.connect(self.browse_detail_dir)
+        log_dir_row.addWidget(self.detail_browse)
+        diagnostics_layout.addLayout(log_dir_row)
+
         self.detail_hint = QLabel("")
         self.detail_hint.setObjectName("tooltip")
         self.detail_hint.setWordWrap(True)
@@ -128,6 +141,13 @@ class SettingsPage(QWidget):
             self, "Папка по умолчанию", self.dir_edit.text() or self.context.export_dir)
         if path:
             self.dir_edit.setText(path)
+
+    def browse_detail_dir(self) -> None:
+        path = QFileDialog.getExistingDirectory(
+            self, "Папка детального лога",
+            self.detail_dir_edit.text() or self.context.detail_dir)
+        if path:
+            self.detail_dir_edit.setText(path)
 
     # ------------------------------------------------------------------ #
     #  Немедленное применение
@@ -175,19 +195,32 @@ class SettingsPage(QWidget):
         if self._loading:
             return
         self.context.set_detail_log(checked)
-        self._update_detail_hint()
+        self._update_detail_state()
         self._applied()
+
+    def _apply_detail_dir(self, value: str) -> None:
+        if self._loading:
+            return
+        self.context.set_detail_dir(value.strip())
+        self._update_detail_hint()
+
+    def _update_detail_state(self) -> None:
+        """Папка логов доступна только при включённом логе."""
+        enabled = self.context.detail_log
+        self.detail_dir_edit.setEnabled(enabled)
+        self.detail_browse.setEnabled(enabled)
+        self._update_detail_hint()
 
     def _update_detail_hint(self) -> None:
         """Куда пишется лог и что в нём будет."""
-        path = self.context.detail_dir
+        path = self.detail_dir_edit.text().strip() or self.context.detail_dir
         if self.context.detail_log:
             self.detail_hint.setText(
                 f"Пишется в «{path}»: package/ — части .pbit, "
                 "actions.log — действия и ошибки.")
         else:
             self.detail_hint.setText(
-                f"Папка лога: «{path}» (появится при включении).")
+                "Включите лог, чтобы выбрать папку сохранения.")
 
     def refresh(self) -> None:
         self._loading = True
@@ -201,7 +234,8 @@ class SettingsPage(QWidget):
             self.html_check.setChecked(self.context.export_html)
             self.markdown_check.setChecked(self.context.export_markdown)
             self.detail_check.setChecked(self.context.detail_log)
-            self._update_detail_hint()
+            self.detail_dir_edit.setText(self.context.detail_dir)
+            self._update_detail_state()
             mode = self.context.mockup_mode
             for title, value in MOCKUP_MODES.items():
                 if value == mode:

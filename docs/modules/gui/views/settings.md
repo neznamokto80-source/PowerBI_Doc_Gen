@@ -52,7 +52,7 @@ def __init__(self, context, log, parent=None)
 def _build_ui(self) -> None
 ```
 
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QGroupBox`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 92.
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QVBoxLayout`, `PageHeader`, `QGroupBox`, `QHBoxLayout`. Возвращает `None`. Вызывается из: `__init__`. Структура: строк: 105.
 
 #### `browse_dir()`
 
@@ -63,6 +63,16 @@ def browse_dir(self) -> None
 ```
 
 Функция «browse dir». Возвращает `None`. Действия: обновляет текст интерфейса. Структура: ветвлений: 1, строк: 5.
+
+#### `browse_detail_dir()`
+
+*Сигнатура:*
+
+```python
+def browse_detail_dir(self) -> None
+```
+
+Функция «browse detail dir». Возвращает `None`. Действия: обновляет текст интерфейса. Структура: ветвлений: 1, строк: 6.
 
 #### `_applied()`
 
@@ -142,7 +152,27 @@ def _apply_mockup(self, _index: int) -> None
 def _apply_detail(self, checked: bool) -> None
 ```
 
-Вспомогательная функция «apply detail»: применяет. Принимает: `checked`. Возвращает `None`. Вызывает: `set_detail_log`, `_update_detail_hint`, `_applied`. Структура: ветвлений: 1, строк: 6.
+Вспомогательная функция «apply detail»: применяет. Принимает: `checked`. Возвращает `None`. Вызывает: `set_detail_log`, `_update_detail_state`, `_applied`. Структура: ветвлений: 1, строк: 6.
+
+#### `_apply_detail_dir()`
+
+*Сигнатура:*
+
+```python
+def _apply_detail_dir(self, value: str) -> None
+```
+
+Вспомогательная функция «apply detail dir»: применяет. Принимает: `value`. Возвращает `None`. Вызывает: `set_detail_dir`, `_update_detail_hint`. Структура: ветвлений: 1, строк: 5.
+
+#### `_update_detail_state()`
+
+*Сигнатура:*
+
+```python
+def _update_detail_state(self) -> None
+```
+
+Папка логов доступна только при включённом логе.
 
 #### `_update_detail_hint()`
 
@@ -162,7 +192,7 @@ def _update_detail_hint(self) -> None
 def refresh(self) -> None
 ```
 
-Функция «refresh». Возвращает `None`. Вызывает: `_update_detail_hint`. Действия: обновляет текст интерфейса. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 1, циклов: 1, строк: 20.
+Функция «refresh». Возвращает `None`. Вызывает: `_update_detail_state`. Действия: обновляет текст интерфейса. Вызывается из: `__init__`, `_ensure_export_dialog`, `_on_finished`, `_show_page`, `apply_theme`. Структура: ветвлений: 1, циклов: 1, строк: 21.
 
 ## Кто использует
 
