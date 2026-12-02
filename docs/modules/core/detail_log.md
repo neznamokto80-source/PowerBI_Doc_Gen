@@ -20,15 +20,18 @@
 
 - `from __future__ import annotations`
 - `import os`
+- `import re`
 - `import zipfile`
 - `from datetime import datetime`
-- `from typing import List`
+- `from typing import Any, List`
 
 ## Константы
 
 | Имя | Значение |
 | --- | --- |
+| `_AGGREGATE_REF` | `re.compile('^\\s*([A-Za-z]+)\\(\\s*(.+?)\\.([^.()]+)\\s*\\)\\s*$')` |
 | `LOG_NAME` | `'actions.log'` |
+| `DETAILS_NAME` | `'details.log'` |
 | `PACKAGE_DIR` | `'package'` |
 
 ## Класс `ActionLog`
@@ -66,6 +69,56 @@ def write(self, message: str, level: str='info') -> None
 ```
 
 Дописать строку; сбой записи не должен ломать анализ.
+
+## `_yes()`
+
+*Сигнатура:*
+
+```python
+def _yes(value: bool) -> str
+```
+
+Вспомогательная функция «yes». Принимает: `value`. Возвращает `str`. Вызывается из: `_detail_lines`. Структура: ветвлений: 1, строк: 2.
+
+## `_block()`
+
+*Сигнатура:*
+
+```python
+def _block(text: str, indent: str='      ') -> str
+```
+
+Многострочное выражение с отступом, чтобы лог читался построчно.
+
+## `_field_origin()`
+
+*Сигнатура:*
+
+```python
+def _field_origin(item: Any, model: Any, columns: dict, measures: dict) -> str
+```
+
+Откуда взято поле: таблица, столбец/мера, ID или «не найдено».
+
+## `_detail_lines()`
+
+*Сигнатура:*
+
+```python
+def _detail_lines(result: Any) -> List[str]
+```
+
+Подробный разбор: модель, отчёт и источник каждого поля.
+
+## `dump_details()`
+
+*Сигнатура:*
+
+```python
+def dump_details(result: Any, directory: str) -> str
+```
+
+Записать подробный разбор в ``details.log``; вернуть путь.
 
 ## `_safe_name()`
 

@@ -11,7 +11,7 @@
 | [`__init__.py`](__init__.md) | Тесты PowerBI DocGen. | 0 | 1 |
 | [`conftest.py`](conftest.md) | Тестовые фикстуры: синтетический ``.pbit`` по документированной схеме. | 10 | 281 |
 | [`test_advanced_diff.py`](test_advanced_diff.md) | Новые возможности сравнения: снапшоты, семантика, переименования, | 9 | 145 |
-| [`test_analyzer.py`](test_analyzer.md) | Модуль без описания. | 11 | 105 |
+| [`test_analyzer.py`](test_analyzer.md) | Модуль без описания. | 12 | 119 |
 | [`test_bookmarks.py`](test_bookmarks.md) | Закладки отчёта: разбор ``config.bookmarks`` и раздел документа. | 4 | 51 |
 | [`test_diff.py`](test_diff.md) | Сравнение версий отчёта: «Что изменилось» и HTML-выгрузка. | 10 | 180 |
 | [`test_exports.py`](test_exports.md) | Модуль без описания. | 31 | 324 |

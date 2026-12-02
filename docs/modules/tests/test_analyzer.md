@@ -81,6 +81,16 @@ def test_statistics_rows(sample_result)
 
 Тест-функция: проверяет сценарий «statistics rows». Принимает: `sample_result`. Ничего не возвращает. Вызывает: `statistics_rows`. Структура: строк: 4.
 
+## `test_detail_log_has_field_origins()`
+
+*Сигнатура:*
+
+```python
+def test_detail_log_has_field_origins(sample_pbit, tmp_path)
+```
+
+Детальный лог: модель, визуалы и откуда взято каждое поле.
+
 ## `test_progress_callback()`
 
 *Сигнатура:*

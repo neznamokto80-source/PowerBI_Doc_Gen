@@ -12,7 +12,7 @@ import zipfile
 from typing import Callable, List, Optional
 
 from core import pbit_model, pbit_report
-from core.detail_log import ActionLog, dump_package
+from core.detail_log import ActionLog, dump_details, dump_package
 from core.diagram import package_info, parse_diagram
 from core.lineage import build_lineage, name_key
 from core.pbit_reader import MODEL_PART, PbitReadError, normalize_name, read_package
@@ -331,6 +331,11 @@ def analyze(path: str, progress: Optional[ProgressCallback] = None,
 
     _notify(progress, "Построение lineage…")
     result.lineage = build_lineage(result)
+
+    if detail_dir:
+        details = dump_details(result, detail_dir)
+        if details:
+            log.write(f"Детали разбора: {details}")
 
     elapsed = time.perf_counter() - started
     _notify(progress, f"Готово за {elapsed:.2f} с")

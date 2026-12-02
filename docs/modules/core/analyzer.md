@@ -27,7 +27,7 @@ ID-схема совпадает с принятой в документации
 **Модули проекта:**
 
 - from [`core`](__init__.md) import pbit_model, pbit_report
-- from [`core.detail_log`](detail_log.md) import ActionLog, dump_package
+- from [`core.detail_log`](detail_log.md) import ActionLog, dump_details, dump_package
 - from [`core.diagram`](diagram.md) import package_info, parse_diagram
 - from [`core.lineage`](lineage.md) import build_lineage, name_key
 - from [`core.pbit_reader`](pbit_reader.md) import MODEL_PART, PbitReadError, normalize_name, read_package

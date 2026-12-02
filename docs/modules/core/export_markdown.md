@@ -64,7 +64,7 @@ def _table(section: Section, rows: Sequence[Sequence[object]]) -> List[str]
 def _block(section: Section, block: Block, level: int) -> List[str]
 ```
 
-Вспомогательная функция «block». Принимает: `section`, `block`, `level`. Возвращает `List[str]`. Вызывает: `_table`, `_block`. Вызывается из: `build_markdown`. Структура: ветвлений: 4, циклов: 1, строк: 17.
+Вспомогательная функция «block». Принимает: `section`, `block`, `level`. Возвращает `List[str]`. Вызывает: `_table`, `_block`. Вызывается из: `_detail_lines`, `build_markdown`. Структура: ветвлений: 4, циклов: 1, строк: 17.
 
 ## `build_markdown()`
 

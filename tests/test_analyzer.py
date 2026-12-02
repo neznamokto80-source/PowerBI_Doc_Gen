@@ -65,6 +65,20 @@ def test_statistics_rows(sample_result):
     assert rows["Тип файла"] == "PBIT"
 
 
+def test_detail_log_has_field_origins(sample_pbit, tmp_path):
+    """Детальный лог: модель, визуалы и откуда взято каждое поле."""
+    log_dir = tmp_path / "log"
+    analyze(sample_pbit, detail_dir=str(log_dir))
+
+    assert (log_dir / "actions.log").exists()
+    assert (log_dir / "package" / "Report" / "Layout").exists()
+    text = (log_dir / "details.log").read_text(encoding="utf-8")
+    assert "Таблица «Продажи»" in text
+    assert "мера «Итог»" in text
+    assert "поле Y: queryRef «measure: Продажи.Итог»" in text
+    assert "мера «Итог» (M-" in text
+
+
 def test_progress_callback(sample_pbit):
     messages = []
     analyze(sample_pbit, progress=messages.append)
