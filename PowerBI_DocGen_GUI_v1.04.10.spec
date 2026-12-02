@@ -28,7 +28,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='PowerBI_DocGen_GUI_v1.03.10',
+    name='PowerBI_DocGen_GUI_v1.04.10',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -48,5 +48,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='PowerBI_DocGen_GUI_v1.03.10',
+    name='PowerBI_DocGen_GUI_v1.04.10',
 )

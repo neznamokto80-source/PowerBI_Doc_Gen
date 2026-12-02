@@ -86,7 +86,7 @@ def _filter_datas(items: list[tuple[str, str]]) -> list[tuple[str, str]]
 def _command_gui(onefile: bool) -> list[str]
 ```
 
-Вспомогательная функция «command gui». Принимает: `onefile`. Возвращает `list[str]`. Вызывает: `_collect_hn`. Вызывается из: `_build_gui`. Структура: ветвлений: 3, строк: 22.
+Вспомогательная функция «command gui». Принимает: `onefile`. Возвращает `list[str]`. Вызывает: `_collect_hn`. Вызывается из: `_build_gui`. Структура: ветвлений: 4, строк: 23.
 
 ## `_name_orig()`
 
@@ -136,7 +136,7 @@ def _build_gui(onefile: bool) -> bool
 def main() -> None
 ```
 
-Функция «main». Возвращает `None`. Вызывает: `clean`, `_ensure_pyinstaller`, `_build_gui`, `_after`. Вызывается из: `test_ci_check_exit_codes`, `test_ci_check_reports_bad_source`. Структура: ветвлений: 3, строк: 21.
+Функция «main». Возвращает `None`. Вызывает: `clean`, `_ensure_pyinstaller`, `_build_gui`, `_after`. Вызывается из: `test_ci_check_exit_codes`, `test_ci_check_reports_bad_source`. Структура: ветвлений: 5, строк: 26.
 
 ## `_after()`
 

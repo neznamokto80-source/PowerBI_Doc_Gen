@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List, Sequence
 
-from core.fields import field_cell, visual_extras
+from core.fields import FIELD_KIND_LEGEND, field_cell, visual_extras
 from core.mockup_positional import page_visual_count
 from core.schema import (PageDoc, VisualDoc, field_anchor, grid_anchor,
                          mockup_box_id)
@@ -83,9 +83,6 @@ def _visual_note(visual: VisualDoc) -> str:
         parts.append("Скрыт")
     if visual.hidden_slicer:
         parts.append("Скрытый срез: на листе не виден, условие действует")
-    if visual.conditional_formats:
-        parts.append("Условное форматирование: "
-                     + "; ".join(visual.conditional_formats))
     if visual.sort_by:
         parts.append(f"Сортировка: {visual.sort_by}"
                      + (" (по убыванию)" if visual.sort_desc else ""))
@@ -141,6 +138,9 @@ def build_grid(page: PageDoc,
             f"Видимость: {page.visibility}",
         ]),
         GridRow(KIND_HEADER, list(GRID_HEADERS)),
+        # Легенда значков: ▦ и Σ стоят в колонке «Заголовок / Поле».
+        GridRow(KIND_NOTE, ["", "Значки полей", FIELD_KIND_LEGEND, "", "",
+                            "", "", ""]),
     ]
 
     # Фильтры листа — до визуалов: они действуют на все элементы листа.
@@ -172,11 +172,17 @@ def build_grid(page: PageDoc,
             visual_id=visual.visual_id,
             anchor=grid_anchor(page, visual, index),
         ))
-        for item in visual.fields:
+        for field_index, item in enumerate(visual.fields):
             href = _field_link(item)
             # Поле без ссылки, не уровень и не агрегат — не найдено в модели.
             unresolved = (not href and not item.is_level
                           and not (item.aggregation or ""))
+            # Условное форматирование относится к полю, а не к визуалу:
+            # комментарий стоит в строке того объекта, который раскрашен.
+            note = ""
+            if field_index == 0 and visual.conditional_formats:
+                note = ("Условное форматирование: "
+                        + "; ".join(visual.conditional_formats))
             rows.append(GridRow(
                 KIND_ROW,
                 [
@@ -187,7 +193,7 @@ def build_grid(page: PageDoc,
                     "",
                     str(visual.z),
                     visual.group_name or "—",
-                    "",
+                    note,
                 ],
                 links=["", "", href, "", "", "", "", ""],
                 visual_id=visual.visual_id,

@@ -527,6 +527,19 @@ def element_label(path: Iterable[str]) -> str
 Сначала ищутся конкретные свойства (фон/шрифт), потому что у цвета путь
 заканчивается общим ключом ``color``.
 
+## `_visual_field_ref()`
+
+*Сигнатура:*
+
+```python
+def _visual_field_ref(visual: VisualDoc) -> str
+```
+
+Поле визуала в записи ``Таблица[Поле]``.
+
+``queryRef`` в Layout бывает коротким (``Менеджер``): для документа
+нужна полная ссылка, иначе неясно, из какой таблицы поле.
+
 ## `_parse_conditional_formats()`
 
 *Сигнатура:*
@@ -535,7 +548,7 @@ def element_label(path: Iterable[str]) -> str
 def _parse_conditional_formats(page: PageDoc, visual: VisualDoc, config: Dict[str, Any]) -> List[ConditionalFormatDoc]
 ```
 
-Вспомогательная функция «parse conditional formats»: разбирает. Что делает: создаёт `ConditionalFormatDoc`. Принимает: `page`, `visual`, `config`. Возвращает `List[ConditionalFormatDoc]`. Вызывает: `_collect_conditionals`, `_condition_cases`, `element_label`. Вызывается из: `parse_report`. Структура: ветвлений: 2, циклов: 2, строк: 23.
+Вспомогательная функция «parse conditional formats»: разбирает. Что делает: создаёт `ConditionalFormatDoc`. Принимает: `page`, `visual`, `config`. Возвращает `List[ConditionalFormatDoc]`. Вызывает: `_collect_conditionals`, `_visual_field_ref`, `_condition_cases`, `element_label`. Вызывается из: `parse_report`. Структура: ветвлений: 1, циклов: 2, строк: 23.
 
 ## `_slicer_hidden()`
 

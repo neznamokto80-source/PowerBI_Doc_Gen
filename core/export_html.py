@@ -30,6 +30,7 @@ from core.document import (
     build_document,
     cell_text,
 )
+from core.fields import FIELD_KIND_LEGEND
 from core.linkcheck import check_html
 from core.mockup_grid import (
     KIND_HEADER,
@@ -50,6 +51,8 @@ CHARSET_META = '<meta charset="utf-8">'
 CONTENTS_NAME = "Содержание отчета"
 # Служебные разделы lineage: в документ для Confluence не попадают.
 LINEAGE_NAMES = {"Линейдж", "Lineage_Upstream", "Lineage_Downstream"}
+# «Связи» в HTML не выводятся: направления видны на схеме модели.
+HIDDEN_NAMES = LINEAGE_NAMES | {"Связи"}
 # Справочные разделы уходят вниз — в блок «Дополнительно» после макетов.
 DEFERRED_NAMES = {"Статистика", "Что дополнить", "Неиспользуемые объекты",
                   "Риски публикации", "Аудит модели"}
@@ -80,8 +83,8 @@ _STYLE = """
     border-radius:0 6px 6px 0;margin:13px 0;font-size:13.5px}
   .pbi-wrap table{border-collapse:collapse;width:100%;font-size:13.5px;margin:12px 0}
   .pbi-wrap th,  .pbi-wrap td{border:1px solid #dfe3e8;padding:7px 9px;
-    text-align:left;vertical-align:top;overflow-wrap:anywhere;
-    word-break:break-word;hyphens:auto}
+    text-align:left;vertical-align:top;overflow-wrap:break-word;
+    word-break:normal;hyphens:auto}
   .pbi-wrap th{background:#e7f1fa;color:#00325f}
   .pbi-wrap tr:nth-child(even) td{background:#fafbfc}
   .pbi-content tr:target td{background:#fff3c4}
@@ -114,8 +117,8 @@ _STYLE = """
     padding:4px 6px;text-align:left;font-size:11.5px}
   .pbi-wrap .mockup-grid tbody tr:nth-child(even) td.mockup-cell{background:#fafbfc}
   .pbi-wrap .mockup-grid td{border:1px solid #c9ced6;padding:4px 6px;
-    vertical-align:top;min-height:20px;overflow-wrap:anywhere;
-    word-break:break-word}
+    vertical-align:top;min-height:20px;overflow-wrap:break-word;
+    word-break:normal}
   .role-chip{display:inline-block;background:#e7f1fa;color:#0b3d66;
     border-radius:10px;padding:0 7px;font-size:11px;margin:1px 3px 1px 0;
     white-space:nowrap}
@@ -161,14 +164,19 @@ _STYLE = """
     box-shadow:0 0 0 2px rgba(0,120,212,.25);z-index:2}
   .mockup-box-label{display:block;font-weight:600;color:#1f2430;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis}
-  .mockup-raise{position:absolute;top:0;right:0;width:14px;height:14px;
+  .mockup-raise,.mockup-back{position:absolute;right:0;width:14px;height:14px;
     line-height:12px;text-align:center;font-size:10px;font-weight:700;
-    border-radius:0 0 0 3px;background:rgba(0,120,212,.85);color:#fff;
+    background:rgba(0,120,212,.85);color:#fff;
     cursor:pointer;display:none;user-select:none}
-  .mockup-box:hover .mockup-raise,.mockup-raise:focus{display:block}
+  .mockup-raise{top:0;border-radius:0 0 0 3px}
+  .mockup-back{bottom:0;border-radius:3px 0 0 0;background:rgba(91,100,114,.85)}
+  .mockup-box:hover .mockup-raise,.mockup-raise:focus,
+  .mockup-box:hover .mockup-back,.mockup-back:focus{display:block}
   .mockup-raise:hover{background:#0078d4}
+  .mockup-back:hover{background:#5b6472}
   .mockup-box.is-front{border-color:#00325f;
     box-shadow:0 0 0 2px rgba(0,50,95,.35)}
+  .mockup-box.is-back{opacity:.7}
   .mockup-box-type{display:block;color:#5b6472;font-size:8px;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis}
   .pbi-toc{background:#fff;border:1px solid #dfe3e8;border-radius:10px;padding:16px 14px;
@@ -282,24 +290,43 @@ _TOOLS_SCRIPT = """
 })();
 """.strip("\n")
 
-# Макет листа: кнопка ⤒ поднимает блок над соседями (наложения слоёв).
+# Макет листа: кнопки ⤒ и ⤓ меняют слой блока (наложения слоёв).
 _MOCKUP_SCRIPT = """
 (function(){
   document.addEventListener('click',function(event){
     var target=event.target;
-    var button=target&&target.closest?target.closest('.mockup-raise'):null;
+    var button=target&&target.closest
+      ?target.closest('.mockup-raise,.mockup-back'):null;
     if(!button){return;}
     event.preventDefault();
     event.stopPropagation();
     var box=button.closest('.mockup-box');
     var canvas=box&&box.parentElement;
     if(!box||!canvas){return;}
-    var top=0;
-    canvas.querySelectorAll('.mockup-box').forEach(function(item){
-      top=Math.max(top,parseInt(item.style.zIndex||'0',10)||0);
+    var boxes=canvas.querySelectorAll('.mockup-box');
+    if(button.classList.contains('mockup-raise')){
+      var top=0;
+      boxes.forEach(function(item){
+        top=Math.max(top,parseInt(item.style.zIndex||'0',10)||0);
+      });
+      box.style.zIndex=top+10;
+      box.classList.add('is-front');
+      box.classList.remove('is-back');
+      return;
+    }
+    // На задний план: блок остаётся в самом низу, соседи сдвигаются выше.
+    var min=Infinity;
+    boxes.forEach(function(item){
+      min=Math.min(min,parseInt(item.style.zIndex||'0',10)||0);
     });
-    box.style.zIndex=top+10;
-    box.classList.add('is-front');
+    box.style.zIndex=min;
+    boxes.forEach(function(item){
+      if(item===box){return;}
+      var z=parseInt(item.style.zIndex||'0',10)||0;
+      if(z<=min){item.style.zIndex=z+1;}
+    });
+    box.classList.add('is-back');
+    box.classList.remove('is-front');
   });
 })();
 """.strip("\n")
@@ -402,8 +429,50 @@ def _escape(value: Any) -> str:
     return html.escape("" if value is None else str(value), quote=True)
 
 
+# Цвет из условного форматирования: ``#d64550`` или ``rgb(214, 69, 80)``.
+_HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+_RGB_COLOR = re.compile(r"^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)")
+
+
+def _soft_breaks(text: str) -> str:
+    """Мягкие переносы после подчёркиваний.
+
+    Без них браузер рвёт ``СПР_стоимость_доставки`` посреди слова
+    («СПР_стоимос» / «ть_доставки»), а по правилам перенос ставится
+    на границе частей: после ``_``.
+    """
+    return text.replace("_", "_<wbr>")
+
+
+def _color_value(value: Any) -> str:
+    """Нормализованный цвет для заливки или пустая строка."""
+    text = str(value or "").strip()
+    if _HEX_COLOR.match(text):
+        if len(text) == 4:
+            text = "#" + "".join(char * 2 for char in text[1:])
+        return text.upper()
+    match = _RGB_COLOR.match(text)
+    if match:
+        red, green, blue = (int(match.group(index)) for index in (1, 2, 3))
+        return f"#{red:02X}{green:02X}{blue:02X}"
+    return ""
+
+
+def _contrast_color(color: str) -> str:
+    """Цвет текста, отличный от заливки и читаемый на ней."""
+    value = color.lstrip("#")
+    try:
+        red, green, blue = (int(value[index:index + 2], 16)
+                            for index in (0, 2, 4))
+    except ValueError:
+        return "#1f2937"
+    return "#1f2937" if (0.299 * red + 0.587 * green + 0.114 * blue) > 150 \
+        else "#ffffff"
+
+
 def _link_html(value: Link) -> str:
-    return f'<a href="{_escape(value.href)}">{_escape(value.text)}</a>'
+    return (f'<a href="{_escape(value.href)}">'
+            f"{_soft_breaks(_escape(value.text))}</a>")
 
 
 def _highlight_code(text: str) -> str:
@@ -437,7 +506,7 @@ def _text_html(value: Any, code: bool) -> str:
     text = cell_text(value)
     if code:
         return _highlight_code(text)
-    return _escape(text).replace("\n", "<br>")
+    return _soft_breaks(_escape(text).replace("\n", "<br>"))
 
 
 def _muted_html(value: Muted) -> str:
@@ -466,7 +535,7 @@ def _cell_html(value: Any, code: bool = False) -> str:
         if "\n" in text:
             return f'<pre class="pbi-code">{body}</pre>'
         return f'<code class="pbi-inline">{body}</code>'
-    return _escape(text).replace("\n", "<br>")
+    return _soft_breaks(_escape(text).replace("\n", "<br>"))
 
 
 # Фон строк сравнения: вид изменения виден и без чтения колонки.
@@ -484,19 +553,39 @@ def _table_html(section: Section, block: Block) -> str:
         index for index, header in enumerate(section.headers)
         if header in CODE_HEADERS
     }
+    # «Что дополнить»: у всех групп одинаковая ширина колонок, иначе
+    # таблицы таблиц и мер выглядят по-разному при одной шапке.
+    table_open = "<table>"
+    if section.name == "Что дополнить":
+        table_open = ('<table class="pbi-fixed" style="table-layout:fixed">'
+                      '<colgroup><col style="width:50%">'
+                      '<col style="width:50%"></colgroup>')
     body: List[str] = []
     for row_index, row in enumerate(block.rows):
         anchor = (block.anchors[row_index]
                   if row_index < len(block.anchors) else "")
         anchor_attr = f' id="{_escape(anchor)}"' if anchor else ""
-        cells = "".join(
-            f"<td>{_cell_html(value, index in code_columns)}</td>"
-            for index, value in enumerate(row)
-        )
+        cells: List[str] = []
+        for index, value in enumerate(row):
+            header = (section.headers[index]
+                      if index < len(section.headers) else "")
+            if header == "Цвет":
+                # Ячейка залита самим цветом правила; текст оставлен, но
+                # пишется контрастным цветом, чтобы читался на заливке.
+                raw = cell_text(value)
+                color = _color_value(raw)
+                if color:
+                    cells.append(
+                        f'<td style="background:{color};'
+                        f'color:{_contrast_color(color)};font-weight:600">'
+                        f"{_escape(raw)}</td>")
+                    continue
+            cells.append(
+                f"<td>{_cell_html(value, index in code_columns)}</td>")
         tint = DIFF_ROW_TINTS.get(str(row[1])) if len(row) > 1 else None
         row_style = f' style="background:{tint}"' if tint else ""
-        body.append(f"<tr{anchor_attr}{row_style}>{cells}</tr>")
-    return (f"<table><thead><tr>{head}</tr></thead>"
+        body.append(f"<tr{anchor_attr}{row_style}>{''.join(cells)}</tr>")
+    return (f"{table_open}<thead><tr>{head}</tr></thead>"
             f"<tbody>{''.join(body)}</tbody></table>")
 
 
@@ -588,8 +677,8 @@ def _grid_html(page: PageDoc, positional: bool = True) -> str:
                 continue
             if href:
                 cells.append(f'<td class="{css}">'
-                             f'<a href="{_escape(href)}">{_escape(value)}</a>'
-                             "</td>")
+                             f'<a href="{_escape(href)}">'
+                             f"{_soft_breaks(_escape(value))}</a></td>")
                 continue
             if grid_row.kind == KIND_SECTION and cell_index == 4 \
                     and value not in ("", "—"):
@@ -603,9 +692,10 @@ def _grid_html(page: PageDoc, positional: bool = True) -> str:
                 # Поле без ссылки — не найдено в модели.
                 cells.append(f'<td class="{css}"><span class="pbi-missing" '
                              f'title="Поле не найдено в модели">'
-                             f"{_escape(value)}</span></td>")
+                             f"{_soft_breaks(_escape(value))}</span></td>")
                 continue
-            cells.append(f'<td class="{css}">{_escape(value)}</td>')
+            cells.append(f'<td class="{css}">'
+                         f"{_soft_breaks(_escape(value))}</td>")
         row_id = f' id="{_escape(grid_row.anchor)}"' if grid_row.anchor else ""
         parts.append(f"<tr{row_id}>" + "".join(cells) + "</tr>")
     parts.append("</tbody></table>")
@@ -635,6 +725,8 @@ def _mockup_html(page: PageDoc, mode: str) -> str:
         legend = "".join(
             f'<span class="legend-chip" style="border-left-color:{color}">'
             f"{_escape(name)}</span>" for name, color in MOCKUP_LEGEND)
+        legend += (f'<span class="legend-chip">'
+                   f"{_escape(FIELD_KIND_LEGEND)}</span>")
         parts.append(f'<div class="mockup-legend">{legend}</div>')
         parts.append(f"<h3>Структура · визуальных элементов: {count}</h3>")
         parts.append(_grid_html(page, positional=mode in ("both", "positional")))
@@ -658,12 +750,13 @@ def document_entries(result: AnalysisResult, focus: str = "",
     rendered: List[Tuple[str, str, Optional[str], List[Tuple[str, str]]]] = []
     deferred: List[Tuple[str, str, str]] = []
     for index, section in enumerate(sections, start=1):
-        if section.name in LINEAGE_NAMES:
+        if section.name in HIDDEN_NAMES:
             continue
         anchor = section.anchor or f"sec-{index}"
         content = None if section.name == CONTENTS_NAME else _section_html(section)
         if content is not None and section.name == "Схема модели":
-            content = _diagram_html(result) + content
+            # Схема самодостаточна: таблица координат после неё не нужна.
+            content = _diagram_html(result) or content
         if section.name in DEFERRED_NAMES and content is not None:
             deferred.append((section.name, content,
                              f"sec-dopolnitelno-{translit(section.name)}"))

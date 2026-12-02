@@ -42,7 +42,7 @@ def test_measure_and_description_changes(sample_result):
     assert rows[0][2] == "Формула"
     assert "* 2" in rows[0][4]
 
-    column_rows = block_rows(diff, "Столбцы")
+    column_rows = block_rows(diff, "Столбцы таблиц")
     assert any(row[1] == CHANGED and row[2] == "Описание"
                and row[4] == "Дата заказа" for row in column_rows)
     # Изменённая формула дополнительно раскрывается фрагментом.
@@ -60,7 +60,7 @@ def test_added_and_removed_objects(sample_result):
     table.measures.pop()  # «Маржа %»
 
     diff = compare(sample_result, new)
-    column_rows = block_rows(diff, "Столбцы")
+    column_rows = block_rows(diff, "Столбцы таблиц")
     assert any(row[1] == ADDED and "Скидка" in cell_text(row[0])
                for row in column_rows)
 

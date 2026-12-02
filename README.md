@@ -1,6 +1,6 @@
 # PowerBI DocGen
 
-Версия **1.03.10** от 02.12.2026.
+Версия **1.04.10** от 02.12.2026.
 
 ![PowerBI DocGen](assets/PowerBI_DocGen_icon_128.png)
 
@@ -140,7 +140,7 @@ ID стабильны: это короткий хеш от типа и имен�
 
 **Excel** (`.xlsx`): «Оглавление» с переходами по разделам, «Содержание
 отчета», «Параметры M», «Источники» (справочник таблиц и их источники),
-«Столбцы», «Меры», «Иерархии», «Сохранённые DAX-запросы», «Связи» (тип и
+«Столбцы таблиц», «Меры», «Иерархии», «Сохранённые DAX-запросы», «Связи» (тип и
 направление), «Листы» (ссылка на макет), «Фильтры»,
 «Условное форматирование», «Безопасность (RLS/OLS)», «Линейдж»,
 `Lineage_Upstream`, `Lineage_Downstream`, «Риски публикации», «Аудит модели»,
@@ -289,7 +289,7 @@ PBI_DOCGEN_SAMPLE=D:\path\to\report.pbit .venv\Scripts\python -m pytest -q
 В ``pyproject.toml`` нужные зависимости уже в ``dev``.
 
     python -m pip install -e ".[dev]" pyinstaller pbixray
-    python build_exe.py            # dist/PowerBI_DocGen_GUI_v1.03.10.exe
+    python build_exe.py            # dist/PowerBI_DocGen_GUI_v1.04.10.exe
     python build_exe.py --dir      # папка в dist/ вместо одного файла
     python build_exe.py --clean    # только очистка
 

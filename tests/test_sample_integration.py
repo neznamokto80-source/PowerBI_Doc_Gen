@@ -66,7 +66,7 @@ def test_real_visual_fields_resolved(real_result):
 def test_real_document_and_exports(real_result, tmp_path):
     sections = build_document(real_result)
     names = [section.name for section in sections]
-    assert "Столбцы" in names and "Меры" in names and "Линейдж" in names
+    assert "Столбцы таблиц" in names and "Меры" in names and "Линейдж" in names
 
     excel_path = export_excel(real_result, str(tmp_path / "real.xlsx"))
     html_path = export_html(real_result, str(tmp_path / "real.html"))

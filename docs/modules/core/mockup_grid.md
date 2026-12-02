@@ -28,7 +28,7 @@
 
 **Модули проекта:**
 
-- from [`core.fields`](fields.md) import field_cell, visual_extras
+- from [`core.fields`](fields.md) import FIELD_KIND_LEGEND, field_cell, visual_extras
 - from [`core.mockup_positional`](mockup_positional.md) import page_visual_count
 - from [`core.schema`](schema.md) import PageDoc, VisualDoc, field_anchor, grid_anchor, mockup_box_id
 

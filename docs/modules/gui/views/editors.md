@@ -45,7 +45,7 @@
 def __init__(self, title: str, hint: str, headers: List[str], parent=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QTableWidget`, `QHBoxLayout`. Принимает: `title`, `hint`, `headers`, `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 38.
+Вспомогательная функция «init»: инициализирует. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QTableWidget`, `QHBoxLayout`. Принимает: `title`, `hint`, `headers`, `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 34.
 
 #### `_fill()`
 
@@ -66,16 +66,6 @@ def _text(table: QTableWidget, row: int, column: int) -> str
 ```
 
 Вспомогательная функция «text». Принимает: `table`, `row`, `column`. Возвращает `str`. Вызывается из: `_fill_expressions`, `_fill_measures`, `_fill_roles`, `_fill_tables`, `_read_column`. Структура: ветвлений: 1, строк: 3.
-
-#### `delete_rows()`
-
-*Сигнатура:*
-
-```python
-def delete_rows(self) -> None
-```
-
-Функция «delete rows»: удаляет. Возвращает `None`. Вызывает: `row`. Структура: циклов: 1, строк: 5.
 
 #### `apply()`
 
@@ -119,7 +109,7 @@ def apply(self) -> None
 
 *Базовые классы:* `_TableDialog`
 
-Правка списка рисков: изменить текст или удалить строку.
+Правка списка рисков перед выгрузкой.
 
 ### Методы
 
@@ -131,7 +121,7 @@ def apply(self) -> None
 def __init__(self, result, parent=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Принимает: `result`, `parent`. Ничего не возвращает. Вызывает: `__init__`, `risks_for`, `_fill`. Структура: строк: 12.
+Вспомогательная функция «init»: инициализирует. Принимает: `result`, `parent`. Ничего не возвращает. Вызывает: `__init__`, `risks_for`, `_fill`. Структура: строк: 14.
 
 #### `apply()`
 
@@ -141,7 +131,7 @@ def __init__(self, result, parent=None)
 def apply(self) -> None
 ```
 
-Функция «apply»: применяет. Что делает: создаёт `Risk`. Возвращает `None`. Вызывает: `_text`. Структура: ветвлений: 3, циклов: 1, строк: 17.
+Функция «apply»: применяет. Что делает: создаёт `Risk`. Возвращает `None`. Вызывает: `_text`. Структура: ветвлений: 3, циклов: 1, строк: 18.
 
 ## Кто использует
 

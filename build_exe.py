@@ -92,6 +92,7 @@ def _command_gui(onefile: bool) -> list[str]:
         "--windowed",
         "--noconfirm",
         "--clean",
+        "--onefile" if onefile else "--onedir",
         "--add-data", "README.md;.",
         "--add-data", "docs;docs",
         "--add-data", "assets;assets",
@@ -167,6 +168,11 @@ def main() -> None:
     print()
     _after()
     if not success:
+        sys.exit(1)
+    expected = (os.path.join(DIST_DIR, DIST_NAME + ".exe")
+                if onefile else os.path.join(DIST_DIR, DIST_NAME))
+    if not os.path.exists(expected):
+        print(f"Ожидаемый результат не найден: {expected}")
         sys.exit(1)
 
 

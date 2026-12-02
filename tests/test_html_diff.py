@@ -43,7 +43,7 @@ def test_removed_column_is_reported_between_html(sample_result, tmp_path):
     new_path = export_html(new, str(tmp_path / "new.html"))
 
     diff = compare_html(old_path, new_path)
-    rows = rows_of(diff, "Столбцы")
+    rows = rows_of(diff, "Столбцы таблиц")
     assert any(row[1] == REMOVED and "Маржа" in str(row[0]) for row in rows)
     assert diff.totals[ADDED] == 0
 

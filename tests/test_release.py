@@ -74,10 +74,10 @@ def test_audit_reports_uncovered_rls(sample_result):
 # --------------------------------------------------------------------------- #
 
 def test_classify_levels():
-    assert classify("Удалено", "Столбцы", "Формула",
+    assert classify("Удалено", "Столбцы таблиц", "Формула",
                     used_before=True) == BREAKING
-    assert classify("Удалено", "Столбцы", "Формула") == POTENTIAL
-    assert classify("Добавлено", "Столбцы", "") == SAFE
+    assert classify("Удалено", "Столбцы таблиц", "Формула") == POTENTIAL
+    assert classify("Добавлено", "Столбцы таблиц", "") == SAFE
     assert classify("Изменено", "Связи", "Состояние") == BREAKING
     assert classify("Изменено", "Описания", "Описание") == SAFE
     assert classify("Изменено", "Меры", "DAX · функция добавлена") == POTENTIAL

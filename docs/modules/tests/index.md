@@ -24,4 +24,4 @@
 | [`test_pbix_reader.py`](test_pbix_reader.md) | Проверки адаптера .pbix: понятные ошибки вместо падений. | 4 | 37 |
 | [`test_release.py`](test_release.md) | Критичность, риски публикации, аудит, карта переименований и CI-гейт. | 13 | 183 |
 | [`test_sample_integration.py`](test_sample_integration.md) | Проверка на реальном шаблоне Power BI. | 6 | 74 |
-| [`test_sections.py`](test_sections.md) | Разделы документа после объединения источников и связей. | 15 | 248 |
+| [`test_sections.py`](test_sections.md) | Разделы документа после объединения источников и связей. | 16 | 263 |

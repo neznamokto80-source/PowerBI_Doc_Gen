@@ -171,6 +171,16 @@ def test_measure_in_shape_text_is_used(tmp_path)
 
 Мера, привязанная к тексту фигуры (Style → Text), не «неиспользуемая».
 
+## `test_conditional_format_links_to_visual()`
+
+*Сигнатура:*
+
+```python
+def test_conditional_format_links_to_visual(sample_result)
+```
+
+Поле УФ ведёт к визуалу, а примечание стоит у поля в структуре.
+
 ## `test_risks_override_from_gui()`
 
 *Сигнатура:*

@@ -5,7 +5,7 @@
 Подробное описание архитектуры — в
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Модулей: **66**, функций и методов: **867**, из них без докстринга в коде (описание строится по коду): **446**.
+Модулей: **66**, функций и методов: **878**, из них без докстринга в коде (описание строится по коду): **446**.
 
 ## Как обновлять
 
@@ -75,7 +75,7 @@ python tools/gen_module_docs.py
 | `core/snapshot.py` | 30 | 37 |
 | `gui/context.py` | 25 | 25 |
 | `tools/gen_module_docs.py` | 21 | 38 |
-| `gui/views/docs.py` | 16 | 29 |
+| `gui/views/docs.py` | 17 | 32 |
 | `gui/views/diff.py` | 15 | 25 |
 | `tests/test_exports.py` | 14 | 31 |
 | `gui/views/help.py` | 13 | 29 |

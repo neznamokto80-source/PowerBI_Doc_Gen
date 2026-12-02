@@ -8,7 +8,7 @@
 
 | Модуль | Назначение | Функций | Строк |
 | --- | --- | --- | --- |
-| [`build_exe.py`](build_exe.md) | Скрипт сборки EXE-файла приложения через PyInstaller. | 10 | 183 |
+| [`build_exe.py`](build_exe.md) | Скрипт сборки EXE-файла приложения через PyInstaller. | 10 | 189 |
 | [`run_gui.py`](run_gui.md) | Точка входа GUI: ``python run_gui.py``. | 1 | 39 |
 
 ## Подпакеты

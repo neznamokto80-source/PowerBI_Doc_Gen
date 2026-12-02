@@ -29,7 +29,7 @@ Excel и в HTML-фрагмент: расхождений между форма�
 
 **Модули проекта:**
 
-- from [`core.fields`](fields.md) import field_text, visual_extras
+- from [`core.fields`](fields.md) import FIELD_KIND_ICONS, field_text, visual_extras
 - from [`core.lineage`](lineage.md) import RELATION_LINK, name_key
 - from [`core.schema`](schema.md) import EMPTY, AnalysisResult, data_type_label, field_anchor, grid_anchor, mockup_box_id, mockup_page_anchor, page_anchor, section_anchor, text_or_dash, visual_anchor
 
@@ -302,6 +302,26 @@ def _source_label(result: AnalysisResult, table_name: str) -> str
 ```
 
 Вспомогательная функция «source label». Принимает: `result`, `table_name`. Возвращает `str`. Вызывает: `table`, `source_type_label`. Вызывается из: `build_sections`. Структура: ветвлений: 1, строк: 7.
+
+## `_conditional_anchor()`
+
+*Сигнатура:*
+
+```python
+def _conditional_anchor(result: AnalysisResult, item: Any, mockup: str) -> str
+```
+
+Якорь визуала, к которому применено условное форматирование.
+
+## `_conditional_field_value()`
+
+*Сигнатура:*
+
+```python
+def _conditional_field_value(result: AnalysisResult, reference: str) -> str
+```
+
+Поле условного форматирования с значком вида: ``Таблица[Поле] ▦``.
 
 ## `build_sections()`
 

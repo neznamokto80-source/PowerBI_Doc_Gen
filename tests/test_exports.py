@@ -27,10 +27,10 @@ def test_excel_sheets_and_headers(sample_result, tmp_path):
     names = workbook.sheetnames
     assert "Содержание отчета" in names
     assert "Источники" in names
-    assert "Столбцы" in names
+    assert "Столбцы таблиц" in names
     assert "Макет Основная" in names
 
-    columns = workbook["Столбцы"]
+    columns = workbook["Столбцы таблиц"]
     headers = [cell.value for cell in columns[1]]
     assert headers[:3] == ["Столбец", "Описание", "Тип данных"]
     # Шапка, две группы (заголовок и подпись), три столбца «Продажи» и один «Календарь».
@@ -41,7 +41,7 @@ def test_excel_formula_reference_is_hyperlink(sample_result, tmp_path):
     """Используемое в формуле поле в Excel — кликабельная ссылка."""
     path = export_excel(sample_result, str(tmp_path / "doc.xlsx"))
     workbook = load_workbook(path)
-    for row in workbook["Столбцы"].iter_rows(min_row=2):
+    for row in workbook["Столбцы таблиц"].iter_rows(min_row=2):
         if row[0].value == "Маржа":
             assert row[6].value == "[Сумма] * 0.2"
             assert row[6].hyperlink is not None
@@ -63,7 +63,7 @@ def test_column_formula_has_links(sample_result):
     from core.document import RichText, build_document
 
     sections = {section.name: section for section in build_document(sample_result)}
-    row = block_row(sections["Столбцы"], f"row-{COL_MARGIN}")
+    row = block_row(sections["Столбцы таблиц"], f"row-{COL_MARGIN}")
     formula = row[6]
     assert isinstance(formula, RichText)
     links = [part for part in formula.parts if hasattr(part, "href")]
@@ -292,11 +292,11 @@ def test_section_anchors_are_stable(sample_result):
     from core.document import build_document
 
     sections = {section.name: section for section in build_document(sample_result)}
-    assert sections["Столбцы"].anchor == "sec-stolbcy"
+    assert sections["Столбцы таблиц"].anchor == "sec-stolbcy-tablic"
     assert sections["Содержание отчета"].anchor == "sec-soderzhanie-otcheta"
     html = build_html(sample_result)
-    assert 'id="sec-stolbcy"' in html
-    assert 'href="#sec-stolbcy"' in html
+    assert 'id="sec-stolbcy-tablic"' in html
+    assert 'href="#sec-stolbcy-tablic"' in html
 
 
 def test_html_has_structure_controls(sample_result):

@@ -20,6 +20,7 @@
 
 - `from __future__ import annotations`
 - `import os`
+- `import re`
 - `from typing import Any, Dict, List, Optional, Sequence, Tuple`
 
 **Внешние пакеты:**
@@ -56,11 +57,33 @@
 | `CODE_HEADERS` | `{'Формула (DAX)', 'Формула (если вычисляемый)', 'Как создается', 'DAX-выражение'` |
 | `MAX_WIDTH` | `60` |
 | `MAX_SHEET_TITLE` | `31` |
+| `_HEX_COLOR` | `re.compile('^#(?:[0-9a-fA-F]{3}\|[0-9a-fA-F]{6})$')` |
+| `_RGB_COLOR` | `re.compile('^rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)')` |
 | `POSITIONAL_COLUMN` | `8` |
 | `POSITIONAL_COLUMNS` | `40` |
 | `POSITIONAL_ROWS` | `26` |
 | `CHANGE_FILLS` | `{'Добавлено': PatternFill('solid', fgColor='D9EAD3'), 'Удалено': PatternFill('so` |
 | `SEVERITY_FILLS` | `{'Ломающее': PatternFill('solid', fgColor='E06666'), 'Потенциально ломающее': Pa` |
+
+## `_color_value()`
+
+*Сигнатура:*
+
+```python
+def _color_value(value: Any) -> str
+```
+
+Цвет правила в виде ``#RRGGBB`` или пустая строка.
+
+## `_contrast_text()`
+
+*Сигнатура:*
+
+```python
+def _contrast_text(color: str) -> str
+```
+
+Цвет текста, отличный от заливки и читаемый на ней.
 
 ## `sheet_title()`
 

@@ -359,9 +359,22 @@ def _links(nodes: Sequence[_Node],
 
 
 def _link_tip(relation: RelationshipDoc) -> str:
-    """Подсказка связи: что с чем, состояние, тип и направление."""
-    return (f"{relation.from_ref} → {relation.to_ref} · {relation.state} · "
-            f"{relation.type_label} · {relation.direction_label}")
+    """Подсказка связи: куда идёт фильтр, состояние, тип и направление.
+
+    Пара полей показывается в порядке фильтрации, а не в порядке записи
+    связи: у связи «*:1» фильтр идёт от стороны «1» к стороне «*», и
+    прежняя подсказка читалась наоборот — будто фильтр течёт от фактов
+    к измерению.
+    """
+    direction = _filter_direction(relation)
+    if direction < 0:
+        flow = f"{relation.to_ref} → {relation.from_ref}"
+    elif direction > 0:
+        flow = f"{relation.from_ref} → {relation.to_ref}"
+    else:
+        flow = f"{relation.from_ref} ↔ {relation.to_ref}"
+    return (f"{flow} · {relation.state} · {relation.type_label} · "
+            f"{relation.direction_label}")
 
 
 def _node_html(node: _Node, facts: set, href: str) -> str:
@@ -454,6 +467,16 @@ def render_html(diagram: DiagramDoc, model: ModelDoc,
                                                          "")))
     parts.append('<g class="pbi-card-labels">' + labels + "</g>")
     parts.append("</svg></div>")
+    # Легенда раскраски: цвет блока иначе нигде не объяснён.
+    parts.append(
+        '<div class="mockup-legend">'
+        f'<span class="legend-chip" style="border-left-color:{FACT_FILL}">'
+        "Таблица фактов</span>"
+        f'<span class="legend-chip" style="border-left-color:{DIM_FILL}">'
+        "Таблица измерений</span>"
+        f'<span class="legend-chip" style="border-left-color:{REL_FIELD_ACCENT}">'
+        "Поле связи</span>"
+        "</div>")
     parts.append(
         '<p class="mockup-note">Таблицы расположены как на диаграмме модели '
         f'Power BI{"" if not diagram.name else f" («{_escape(diagram.name)}»)"}. '

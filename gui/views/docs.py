@@ -42,10 +42,13 @@ class MockupCanvas(QWidget):
         self._boxes = []
         self._rects = []
         self._highlight = ""
+        # Слой, изменённый кнопками ⤒/⤓: ID блока → новое значение z.
+        self._z: Dict[str, float] = {}
         self.setMinimumHeight(420)
 
     def set_page(self, page) -> None:
         self._boxes = page_boxes(page) if page is not None else []
+        self._z = {}
         self._layout_rects()
         self.update()
 
@@ -69,11 +72,43 @@ class MockupCanvas(QWidget):
         self._layout_rects()
         super().resizeEvent(event)
 
+    def _effective_z(self, visual_id: str, box) -> float:
+        return self._z.get(visual_id, box.z)
+
+    def _ordered(self):
+        """Пары (прямоугольник, ID) снизу вверх с учётом кнопок слоя."""
+        pairs = list(zip(self._rects, self._boxes))
+        pairs.sort(key=lambda pair: self._effective_z(pair[0][1], pair[1]))
+        return pairs
+
+    @staticmethod
+    def _button_rects(rect: QRectF):
+        """Кнопки ⤒ и ⤓ в правом верхнем и нижнем углах блока."""
+        size = 11.0
+        top = QRectF(rect.right() - size, rect.top(), size, size)
+        bottom = QRectF(rect.right() - size, rect.bottom() - size,
+                        size, size)
+        return top, bottom
+
     def mousePressEvent(self, event) -> None:  # noqa: N802 - имя из Qt
-        for rect, visual_id in self._rects:
-            if visual_id and rect.contains(event.pos()):
-                self.visualClicked.emit(visual_id)
+        for (rect, visual_id), box in reversed(self._ordered()):
+            if not visual_id or not rect.contains(event.pos()):
+                continue
+            raise_rect, back_rect = self._button_rects(rect)
+            if raise_rect.contains(event.pos()):
+                top = max(self._effective_z(vid, item)
+                          for (_, vid), item in zip(self._rects, self._boxes))
+                self._z[visual_id] = top + 1
+                self.update()
                 return
+            if back_rect.contains(event.pos()):
+                bottom = min(self._effective_z(vid, item)
+                             for (_, vid), item in zip(self._rects, self._boxes))
+                self._z[visual_id] = bottom - 1
+                self.update()
+                return
+            self.visualClicked.emit(visual_id)
+            return
         super().mousePressEvent(event)
 
     def paintEvent(self, event) -> None:  # noqa: N802 - имя из Qt
@@ -93,7 +128,8 @@ class MockupCanvas(QWidget):
         # Выделенный блок рисуется последним: он оказывается на переднем
         # плане, даже если по слою должен быть ниже соседей. Без выделения
         # порядок прежний — по слою элемента.
-        pairs = list(zip(self._rects, self._boxes))
+        pairs = self._ordered()
+        # Выделенный блок рисуется последним поверх остальных.
         pairs.sort(key=lambda pair: bool(pair[0][1])
                    and pair[0][1] == self._highlight)
         for (rect, visual_id), box in pairs:
@@ -108,6 +144,20 @@ class MockupCanvas(QWidget):
             painter.drawText(rect.toRect().adjusted(2, 1, -2, -1),
                              Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap,
                              box.label)
+            # Кнопки смены слоя — как на макете в HTML.
+            if rect.width() >= 24 and rect.height() >= 20:
+                raise_rect, back_rect = self._button_rects(rect)
+                painter.save()
+                small = painter.font()
+                small.setPointSize(6)
+                small.setBold(True)
+                painter.setFont(small)
+                painter.fillRect(raise_rect, QColor("#0078d4"))
+                painter.setPen(QColor("#ffffff"))
+                painter.drawText(raise_rect, Qt.AlignCenter, "⤒")
+                painter.fillRect(back_rect, QColor("#5b6472"))
+                painter.drawText(back_rect, Qt.AlignCenter, "⤓")
+                painter.restore()
 
 
 class DocsPanel(QWidget):

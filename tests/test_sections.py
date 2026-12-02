@@ -228,6 +228,21 @@ def test_measure_in_shape_text_is_used(tmp_path):
                for block in sections["Неиспользуемые объекты"].blocks)
 
 
+def test_conditional_format_links_to_visual(sample_result):
+    """Поле УФ ведёт к визуалу, а примечание стоит у поля в структуре."""
+    result = deepcopy(sample_result)
+    sections = {section.name: section for section in build_document(result)}
+    cell = sections["Условное форматирование"].rows[0][0]
+    assert isinstance(cell, Link)
+    assert cell.href.startswith("#mockup-box-")
+    assert any(icon in cell.text for icon in ("▦", "Σ"))
+
+    rows = build_grid(result.report.pages[0])
+    marked = [row for row in rows
+              if row.kind == "row" and "Условное форматирование" in row.cells[-1]]
+    assert marked
+
+
 def test_risks_override_from_gui(sample_result):
     """Отредактированный список рисков заменяет найденный автоматически."""
     result = deepcopy(sample_result)

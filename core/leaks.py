@@ -58,9 +58,12 @@ class Risk:
     object: str
     fragment: str
     href: str = ""
+    # Комментарий пользователя, добавленный в окне «Риски» перед выгрузкой.
+    description: str = ""
 
     def row(self) -> List[str]:
-        return [self.level, self.rule, self.object, self.fragment]
+        return [self.level, self.rule, self.object, self.fragment,
+                self.description]
 
 
 def scan_text(text: str) -> List[tuple]:

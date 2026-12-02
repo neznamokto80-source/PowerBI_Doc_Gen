@@ -25,6 +25,7 @@
 | Имя | Значение |
 | --- | --- |
 | `FIELD_KIND_ICONS` | `{'столбец': '▦', 'мера': 'Σ', 'уровень': '↳', 'агрегат': 'ƒ', 'поле': '•'}` |
+| `FIELD_KIND_LEGEND` | `'▦ — столбец · Σ — мера · ↳ — уровень · ƒ — агрегат · • — поле'` |
 
 ## `field_kind()`
 
@@ -78,4 +79,5 @@ def visual_extras(visual: Any) -> List[str]
 ## Кто использует
 
 - [`core.document`](document.md)
+- [`core.export_html`](export_html.md)
 - [`core.mockup_grid`](mockup_grid.md)

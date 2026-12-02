@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, List, NamedTuple, Sequence
 
-from core.fields import field_text, visual_extras
+from core.fields import FIELD_KIND_ICONS, field_text, visual_extras
 from core.lineage import RELATION_LINK, name_key
 from core.schema import (
     EMPTY,
@@ -348,6 +348,46 @@ def _source_label(result: AnalysisResult, table_name: str) -> str:
     return source_type_label(table.source_type, table.is_calculated)
 
 
+def _conditional_anchor(result: AnalysisResult, item: Any,
+                        mockup: str) -> str:
+    """Якорь визуала, к которому применено условное форматирование."""
+    if mockup == "none":
+        return ""
+    for page in result.report.pages:
+        if page.name != item.page:
+            continue
+        for index, visual in enumerate(page.visuals, start=1):
+            if visual.visual_id != item.visual_id:
+                continue
+            if mockup in ("both", "positional"):
+                return f"#{mockup_box_id(visual)}"
+            return f"#{grid_anchor(page, visual, index)}"
+    return ""
+
+
+def _conditional_field_value(result: AnalysisResult, reference: str) -> str:
+    """Поле условного форматирования с значком вида: ``Таблица[Поле] ▦``."""
+    text = str(reference or "").strip()
+    if not text:
+        return ""
+    icon = ""
+    match = re.match(r"^(.*)\[([^\]]+)\]$", text)
+    if match:
+        table_name = match.group(1).strip().casefold()
+        field_name = match.group(2).strip().casefold()
+        for table in result.model.tables:
+            if table.name.casefold() != table_name:
+                continue
+            if any(column.name.casefold() == field_name
+                   for column in table.columns):
+                icon = FIELD_KIND_ICONS["столбец"]
+            elif any(measure.name.casefold() == field_name
+                     for measure in table.measures):
+                icon = FIELD_KIND_ICONS["мера"]
+            break
+    return f"{text} {icon}".strip()
+
+
 def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section]:
     """Полный набор разделов документа.
 
@@ -390,7 +430,7 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
     sections.append(source_section)
 
     # 3. Столбцы: группа на таблицу, внутри — её столбцы ------------------
-    columns_section = Section("Столбцы", [
+    columns_section = Section("Столбцы таблиц", [
         "Столбец", "Описание", "Тип данных", "Формат",
         "Сортировка по столбцу", "Агрегация по умолчанию",
         "Формула (если вычисляемый)", "Скрыт", "Пометки",
@@ -679,8 +719,13 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
         block = format_section.add_block(
             title=f"Лист: {page_name}", note=f"Правил: {len(items)}")
         for item in items:
+            # Поле ведёт к самому визуалу на макете листа: по названию
+            # правила иначе не найти, к какому элементу оно применено.
+            href = _conditional_anchor(result, item, mockup)
+            value = _conditional_field_value(result, item.field)
+            field_cell: Any = Link(value, href) if (href and value) else value
             block.add([
-                text_or_dash(item.field),
+                field_cell if field_cell else EMPTY,
                 text_or_dash(item.element),
                 text_or_dash(item.rule),
                 text_or_dash(item.color),
@@ -757,16 +802,18 @@ def build_risks_section(result: AnalysisResult) -> Section:
     from core.leaks import find_risks
 
     section = Section("Риски публикации",
-                      ["Уровень", "Что найдено", "Объект", "Фрагмент"])
+                      ["Уровень", "Что найдено", "Объект", "Фрагмент",
+                       "Описание"])
     risks = result.risks if result.risks is not None else find_risks(result)
     if not risks:
-        section.add(["—", "Рисков не найдено", EMPTY, EMPTY])
+        section.add(["—", "Рисков не найдено", EMPTY, EMPTY, EMPTY])
         return section
     for risk in risks:
         label: Any = risk.object
         if risk.href:
             label = Link(risk.object, risk.href)
-        section.add([risk.level, risk.rule, label, risk.fragment])
+        section.add([risk.level, risk.rule, label, risk.fragment,
+                     text_or_dash(risk.description)])
     return section
 
 

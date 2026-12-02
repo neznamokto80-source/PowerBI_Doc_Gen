@@ -37,6 +37,7 @@
 **Модули проекта:**
 
 - from [`core.document`](document.md) import Block, Link, Muted, RichText, Section, build_document, cell_text
+- from [`core.fields`](fields.md) import FIELD_KIND_LEGEND
 - from [`core.linkcheck`](linkcheck.md) import check_html
 - from [`core.mockup_grid`](mockup_grid.md) import KIND_HEADER, KIND_NOTE, KIND_ROW, KIND_SECTION, KIND_ZONE, build_grid, grid_columns
 - from [`core.mockup_positional`](mockup_positional.md) import page_visual_count
@@ -50,6 +51,7 @@
 | `CHARSET_META` | `'<meta charset="utf-8">'` |
 | `CONTENTS_NAME` | `'Содержание отчета'` |
 | `LINEAGE_NAMES` | `{'Линейдж', 'Lineage_Upstream', 'Lineage_Downstream'}` |
+| `HIDDEN_NAMES` | `LINEAGE_NAMES \| {'Связи'}` |
 | `DEFERRED_NAMES` | `{'Статистика', 'Что дополнить', 'Неиспользуемые объекты', 'Риски публикации', 'А` |
 | `_STYLE` | `'\n  .pbi-wrap{font-family:"Segoe UI",Arial,Calibri,sans-serif;color:#1f2937;lin` |
 | `_SCRIPT` | `'\n(function(){\n  function idFrom(hash){\n    try{return decodeURIComponent((ha` |
@@ -65,6 +67,8 @@
 | `_CODE_TOKEN` | `re.compile('(?P<comment>//[^\\n]*\|/\\*.*?\\*/)\|(?P<string>\\"(?:[^\\"]\|\\"\\")*\` |
 | `GRID_WIDTHS` | `('4%', '11%', '25%', '13%', '9%', '5%', '11%', '22%')` |
 | `GRID_CLASSES` | `{KIND_ZONE: 'mockup-zone', KIND_SECTION: 'mockup-section', KIND_HEADER: 'mockup-` |
+| `_HEX_COLOR` | `re.compile('^#(?:[0-9a-fA-F]{3}\|[0-9a-fA-F]{6})$')` |
+| `_RGB_COLOR` | `re.compile('^rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)')` |
 | `DIFF_ROW_TINTS` | `{'Добавлено': '#eef7e9', 'Удалено': '#fdecea', 'Изменено': '#fff8e1', 'Переимено` |
 
 ## `_logo_html()`
@@ -87,6 +91,40 @@ def _escape(value: Any) -> str
 
 Вспомогательная функция «escape». Принимает: `value`. Возвращает `str`. Вызывается из: `_block_html`, `_cell_html`, `_grid_html`, `_highlight_code`, `_link_html`. Структура: ветвлений: 1, строк: 2.
 
+## `_soft_breaks()`
+
+*Сигнатура:*
+
+```python
+def _soft_breaks(text: str) -> str
+```
+
+Мягкие переносы после подчёркиваний.
+
+Без них браузер рвёт ``СПР_стоимость_доставки`` посреди слова
+(«СПР_стоимос» / «ть_доставки»), а по правилам перенос ставится
+на границе частей: после ``_``.
+
+## `_color_value()`
+
+*Сигнатура:*
+
+```python
+def _color_value(value: Any) -> str
+```
+
+Нормализованный цвет для заливки или пустая строка.
+
+## `_contrast_color()`
+
+*Сигнатура:*
+
+```python
+def _contrast_color(color: str) -> str
+```
+
+Цвет текста, отличный от заливки и читаемый на ней.
+
 ## `_link_html()`
 
 *Сигнатура:*
@@ -95,7 +133,7 @@ def _escape(value: Any) -> str
 def _link_html(value: Link) -> str
 ```
 
-Вспомогательная функция «link html». Принимает: `value`. Возвращает `str`. Вызывает: `_escape`. Вызывается из: `_cell_html`. Структура: строк: 2.
+Вспомогательная функция «link html». Принимает: `value`. Возвращает `str`. Вызывает: `_escape`, `_soft_breaks`. Вызывается из: `_cell_html`. Структура: строк: 3.
 
 ## `_highlight_code()`
 
@@ -115,7 +153,7 @@ def _highlight_code(text: str) -> str
 def _text_html(value: Any, code: bool) -> str
 ```
 
-Вспомогательная функция «text html». Принимает: `value`, `code`. Возвращает `str`. Вызывает: `cell_text`, `_highlight_code`, `_escape`. Вызывается из: `_cell_html`. Структура: ветвлений: 1, строк: 5.
+Вспомогательная функция «text html». Принимает: `value`, `code`. Возвращает `str`. Вызывает: `cell_text`, `_highlight_code`, `_soft_breaks`, `_escape`. Вызывается из: `_cell_html`. Структура: ветвлений: 1, строк: 5.
 
 ## `_muted_html()`
 
@@ -145,7 +183,7 @@ def _cell_html(value: Any, code: bool=False) -> str
 def _table_html(section: Section, block: Block) -> str
 ```
 
-Вспомогательная функция «table html». Принимает: `section`, `block`. Возвращает `str`. Вызывает: `_escape`, `_cell_html`. Вызывается из: `_block_html`, `flush_table`. Структура: ветвлений: 4, циклов: 1, строк: 20.
+Вспомогательная функция «table html». Принимает: `section`, `block`. Возвращает `str`. Вызывает: `_escape`, `cell_text`, `_color_value`, `_contrast_color`, `_cell_html`. Вызывается из: `_block_html`, `flush_table`. Структура: ветвлений: 8, циклов: 2, строк: 40.
 
 ## `_has_content()`
 
@@ -195,7 +233,7 @@ def _contents_section(entries: Sequence[Tuple[str, str, Optional[str]]]) -> Sect
 def _grid_html(page: PageDoc, positional: bool=True) -> str
 ```
 
-Вспомогательная функция «grid html». Принимает: `page`, `positional`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`. Вызывается из: `_mockup_html`. Структура: ветвлений: 11, циклов: 2, строк: 61.
+Вспомогательная функция «grid html». Принимает: `page`, `positional`. Возвращает `str`. Вызывает: `build_grid`, `grid_columns`, `_escape`, `_soft_breaks`. Вызывается из: `_mockup_html`. Структура: ветвлений: 11, циклов: 2, строк: 62.
 
 ## `_diagram_html()`
 

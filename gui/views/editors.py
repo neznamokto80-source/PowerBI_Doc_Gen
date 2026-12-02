@@ -49,10 +49,6 @@ class _TableDialog(QDialog):
 
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
-        self.delete_button = QPushButton("Удалить строку")
-        self.delete_button.setObjectName("secondary")
-        self.delete_button.clicked.connect(self.delete_rows)
-        buttons.addWidget(self.delete_button)
         buttons.addStretch(1)
         cancel = QPushButton("Отмена")
         cancel.setObjectName("secondary")
@@ -75,12 +71,6 @@ class _TableDialog(QDialog):
     def _text(table: QTableWidget, row: int, column: int) -> str:
         item = table.item(row, column)
         return "" if item is None else item.text().strip()
-
-    def delete_rows(self) -> None:
-        rows = sorted({index.row() for index in self.table.selectedIndexes()},
-                      reverse=True)
-        for row in rows:
-            self.table.removeRow(row)
 
     def apply(self) -> None:
         raise NotImplementedError
@@ -112,18 +102,20 @@ class ParameterEditor(_TableDialog):
 
 
 class RiskEditor(_TableDialog):
-    """Правка списка рисков: изменить текст или удалить строку."""
+    """Правка списка рисков перед выгрузкой."""
 
     def __init__(self, result, parent=None):
         super().__init__(
             "Риски публикации",
-            "Строки можно править и удалять: в выгрузку попадёт именно этот "
-            "список. Пустой список — раздел «Рисков не найдено».",
-            ["Уровень", "Правило", "Объект", "Фрагмент"], parent)
+            "Текст можно править, а в колонке «Описание» — оставить свой "
+            "комментарий: он попадёт в Excel и HTML. Пустой список — "
+            "раздел «Рисков не найдено».",
+            ["Уровень", "Правило", "Объект", "Фрагмент", "Описание"],
+            parent)
         self.result = result
         self.items: List[Risk] = list(risks_for(result))
-        self._fill([[item.level, item.rule, item.object, item.fragment]
-                    for item in self.items])
+        self._fill([[item.level, item.rule, item.object, item.fragment,
+                     item.description] for item in self.items])
         self.table.setEditTriggers(QAbstractItemView.DoubleClicked
                                    | QAbstractItemView.EditKeyPressed)
 
@@ -141,6 +133,7 @@ class RiskEditor(_TableDialog):
                 object=object_name,
                 fragment=fragment,
                 href=source.href if source is not None else "",
+                description=self._text(self.table, row, 4),
             ))
         self.result.risks = edited
         self.accept()

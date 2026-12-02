@@ -1063,6 +1063,22 @@ def element_label(path: Iterable[str]) -> str:
     return "Значение"
 
 
+def _visual_field_ref(visual: VisualDoc) -> str:
+    """Поле визуала в записи ``Таблица[Поле]``.
+
+    ``queryRef`` в Layout бывает коротким (``Менеджер``): для документа
+    нужна полная ссылка, иначе неясно, из какой таблицы поле.
+    """
+    if not visual.fields:
+        return ""
+    item = visual.fields[0]
+    table = str(item.table or "").strip()
+    field = str(item.field or "").strip()
+    if table and field:
+        return f"{table}[{field}]"
+    return str(item.query_ref or field).strip()
+
+
 def _parse_conditional_formats(page: PageDoc, visual: VisualDoc,
                                config: Dict[str, Any]) -> List[ConditionalFormatDoc]:
     found: List[Tuple[Tuple[str, ...], Dict[str, Any]]] = []
@@ -1073,7 +1089,7 @@ def _parse_conditional_formats(page: PageDoc, visual: VisualDoc,
     _collect_conditionals(config.get("vcObjects"), ("vcObjects",), found)
     _collect_conditionals(config.get("objects"), ("objects",), found)
 
-    field_name = visual.fields[0].query_ref if visual.fields else ""
+    field_name = _visual_field_ref(visual)
     formats: List[ConditionalFormatDoc] = []
     for path, conditional in found:
         for rule, color in _condition_cases(conditional):

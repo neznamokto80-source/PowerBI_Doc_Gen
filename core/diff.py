@@ -463,7 +463,7 @@ def compare(old: AnalysisResult, new: AnalysisResult,
             ("Скрыта", lambda item: _flag(item.is_hidden)),
             ("Вычисляемая", lambda item: _flag(item.is_calculated)),
         ), _label_table, _table_identity, None, table_renames),
-        ("Столбцы", _aliased(_columns(old), alias), _columns(new), (
+        ("Столбцы таблиц", _aliased(_columns(old), alias), _columns(new), (
             ("Тип данных", lambda item: item.data_type),
             ("Формат", lambda item: item.format_string),
             ("Сортировка", lambda item: item.sort_by),

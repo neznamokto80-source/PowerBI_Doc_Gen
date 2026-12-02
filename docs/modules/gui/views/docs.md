@@ -60,7 +60,7 @@
 def __init__(self, parent=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Принимает: `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 6.
+Вспомогательная функция «init»: инициализирует. Принимает: `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 8.
 
 #### `set_page()`
 
@@ -70,7 +70,7 @@ def __init__(self, parent=None)
 def set_page(self, page) -> None
 ```
 
-Функция «set page»: устанавливает. Принимает: `page`. Возвращает `None`. Вызывает: `page_boxes`, `_layout_rects`. Вызывается из: `show_page`. Структура: ветвлений: 1, строк: 4.
+Функция «set page»: устанавливает. Принимает: `page`. Возвращает `None`. Вызывает: `page_boxes`, `_layout_rects`. Вызывается из: `show_page`. Структура: ветвлений: 1, строк: 5.
 
 #### `highlight()`
 
@@ -102,6 +102,36 @@ def resizeEvent(self, event) -> None
 
 Функция «resizeEvent». Принимает: `event`. Возвращает `None`. Вызывает: `_layout_rects`, `resizeEvent`. Структура: строк: 3.
 
+#### `_effective_z()`
+
+*Сигнатура:*
+
+```python
+def _effective_z(self, visual_id: str, box) -> float
+```
+
+Вспомогательная функция «effective z». Принимает: `visual_id`, `box`. Возвращает `float`. Вызывается из: `_ordered`, `mousePressEvent`. Структура: строк: 2.
+
+#### `_ordered()`
+
+*Сигнатура:*
+
+```python
+def _ordered(self)
+```
+
+Пары (прямоугольник, ID) снизу вверх с учётом кнопок слоя.
+
+#### `_button_rects()`
+
+`@staticmethod` — *Сигнатура:*
+
+```python
+def _button_rects(rect: QRectF)
+```
+
+Кнопки ⤒ и ⤓ в правом верхнем и нижнем углах блока.
+
 #### `mousePressEvent()`
 
 *Сигнатура:*
@@ -110,7 +140,7 @@ def resizeEvent(self, event) -> None
 def mousePressEvent(self, event) -> None
 ```
 
-Функция «mousePressEvent». Принимает: `event`. Возвращает `None`. Вызывает: `mousePressEvent`. Структура: ветвлений: 1, циклов: 1, строк: 6.
+Функция «mousePressEvent». Принимает: `event`. Возвращает `None`. Вызывает: `_ordered`, `_button_rects`, `_effective_z`, `mousePressEvent`. Структура: ветвлений: 3, циклов: 1, строк: 20.
 
 #### `paintEvent()`
 
@@ -120,7 +150,7 @@ def mousePressEvent(self, event) -> None
 def paintEvent(self, event) -> None
 ```
 
-Функция «paintEvent». Что делает: создаёт `QPainter`, `QColor`, `QPen`. Принимает: `event`. Возвращает `None`. Вызывает: `_layout_rects`. Структура: ветвлений: 2, циклов: 1, строк: 32.
+Функция «paintEvent». Что делает: создаёт `QPainter`, `QColor`, `QPen`. Принимает: `event`. Возвращает `None`. Вызывает: `_layout_rects`, `_ordered`, `_button_rects`, `save`. Структура: ветвлений: 3, циклов: 1, строк: 47.
 
 ## Класс `DocsPanel`
 

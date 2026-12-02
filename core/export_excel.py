@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import os
+import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from openpyxl import Workbook
@@ -62,6 +63,36 @@ CODE_HEADERS = {
 
 MAX_WIDTH = 60
 MAX_SHEET_TITLE = 31
+
+# Цвет из условного форматирования: ``#d64550`` или ``rgb(214, 69, 80)``.
+_HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+_RGB_COLOR = re.compile(r"^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)")
+
+
+def _color_value(value: Any) -> str:
+    """Цвет правила в виде ``#RRGGBB`` или пустая строка."""
+    text = str(value or "").strip()
+    if _HEX_COLOR.match(text):
+        if len(text) == 4:
+            text = "#" + "".join(char * 2 for char in text[1:])
+        return text.upper()
+    match = _RGB_COLOR.match(text)
+    if match:
+        red, green, blue = (int(match.group(index)) for index in (1, 2, 3))
+        return f"#{red:02X}{green:02X}{blue:02X}"
+    return ""
+
+
+def _contrast_text(color: str) -> str:
+    """Цвет текста, отличный от заливки и читаемый на ней."""
+    value = color.lstrip("#")
+    try:
+        red, green, blue = (int(value[index:index + 2], 16)
+                            for index in (0, 2, 4))
+    except ValueError:
+        return "1F2937"
+    return "1F2937" if (0.299 * red + 0.587 * green + 0.114 * blue) > 150 \
+        else "FFFFFF"
 
 # Геометрия листа макета: сетка слева (A–F), «холст» справа (от колонки H).
 POSITIONAL_COLUMN = 8
@@ -158,6 +189,11 @@ def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int,
         note_cell.font = Font(italic=True, color="6B7280")
         row_index += 1
 
+    color_column = None
+    if section.name == "Условное форматирование":
+        color_column = next((index + 1
+                             for index, header in enumerate(section.headers)
+                             if header == "Цвет"), None)
     for offset, row in enumerate(block.rows):
         anchor = block.anchors[offset] if offset < len(block.anchors) else ""
         if anchor:
@@ -179,6 +215,15 @@ def _write_block(ws: Worksheet, section: Section, block: Block, row_index: int,
             cell.border = BORDER
             if row_index % 2 == 0:
                 cell.fill = ZEBRA_FILL
+            if color_column is not None and column_index == color_column:
+                # Ячейка закрашена самим цветом правила; значение остаётся,
+                # но пишется контрастным цветом.
+                color = _color_value(cell_text(value))
+                if color:
+                    cell.fill = PatternFill("solid",
+                                            fgColor="FF" + color.lstrip("#"))
+                    cell.font = Font(bold=True,
+                                     color="FF" + _contrast_text(color))
         row_index += 1
 
     for child in block.blocks:

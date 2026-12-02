@@ -85,7 +85,7 @@ def name_key(name: str) -> str
 def row(self) -> Tuple[str, ...]
 ```
 
-Функция «row». Возвращает `Tuple[str, ...]`. Вызывается из: `_focus_row`, `delete_rows`, `rows`. Структура: строк: 4.
+Функция «row». Возвращает `Tuple[str, ...]`. Вызывается из: `_focus_row`, `rows`. Структура: строк: 4.
 
 ## Класс `LineageGraph`
 
