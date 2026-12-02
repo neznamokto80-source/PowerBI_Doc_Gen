@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from core.detail_log import ActionLog
 from gui.context import AppContext
 from gui.log_panel import LogPanel
 from gui.version import APP_VERSION, app_title
@@ -90,7 +91,8 @@ class ShellWindow(QMainWindow):
             self.stack.addWidget(self.pages[key])
         right_layout.addWidget(self.stack, 1)
 
-        self.log_panel = LogPanel(self.context.theme)
+        self.log_panel = LogPanel(self.context.theme,
+                                  sink=self._write_detail_log)
         right_layout.addWidget(self.log_panel)
         layout.addWidget(right, 1)
 
@@ -183,3 +185,10 @@ class ShellWindow(QMainWindow):
         panel = getattr(self, "log_panel", None)
         if panel is not None:
             panel.log(message, level)
+        else:
+            self._write_detail_log(message, level)
+
+    def _write_detail_log(self, message: str, level: str = "info") -> None:
+        """Дубль строки журнала в детальный лог, если он включён."""
+        if self.context.detail_log:
+            ActionLog(self.context.detail_dir).write(message, level)

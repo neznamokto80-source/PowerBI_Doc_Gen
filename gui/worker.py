@@ -18,15 +18,17 @@ class AnalyzeWorker(QThread):
     finishedOk = pyqtSignal(object)
     failed = pyqtSignal(str)
 
-    def __init__(self, path: str, on_disk: bool = False, parent=None):
+    def __init__(self, path: str, on_disk: bool = False, parent=None,
+                 detail_dir: str = ""):
         super().__init__(parent)
         self.path = path
         self.on_disk = on_disk
+        self.detail_dir = detail_dir
 
     def run(self) -> None:  # pragma: no cover - требует запуска Qt
         try:
             result = analyze(self.path, progress=self.progress.emit,
-                             on_disk=self.on_disk)
+                             on_disk=self.on_disk, detail_dir=self.detail_dir)
         except AnalysisError as error:
             self.failed.emit(str(error))
         except Exception as error:  # непредвиденное — показываем, не падаем

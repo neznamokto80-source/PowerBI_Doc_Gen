@@ -64,7 +64,7 @@ def build_ico(pngs: dict[int, bytes]) -> bytes
 def main() -> int
 ```
 
-Функция «main». Возвращает `int`. Вызывает: `render_png`, `build_ico`. Действия: работает с файлами. Вызывается из: `test_ci_check_exit_codes`, `test_ci_check_reports_bad_source`. Структура: ветвлений: 1, циклов: 1, строк: 19.
+Функция «main». Возвращает `int`. Вызывает: `render_png`, `write`, `build_ico`. Действия: работает с файлами. Вызывается из: `test_ci_check_exit_codes`, `test_ci_check_reports_bad_source`. Структура: ветвлений: 1, циклов: 1, строк: 19.
 
 ## Кто использует
 

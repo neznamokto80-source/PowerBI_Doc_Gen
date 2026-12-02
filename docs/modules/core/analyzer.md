@@ -27,6 +27,7 @@ ID-схема совпадает с принятой в документации
 **Модули проекта:**
 
 - from [`core`](__init__.md) import pbit_model, pbit_report
+- from [`core.detail_log`](detail_log.md) import ActionLog, dump_package
 - from [`core.diagram`](diagram.md) import package_info, parse_diagram
 - from [`core.lineage`](lineage.md) import build_lineage, name_key
 - from [`core.pbit_reader`](pbit_reader.md) import MODEL_PART, PbitReadError, normalize_name, read_package
@@ -147,10 +148,13 @@ def _apply_theme(report: ReportDoc, palette: List[str]) -> None
 *Сигнатура:*
 
 ```python
-def analyze(path: str, progress: Optional[ProgressCallback]=None, on_disk: bool=False) -> AnalysisResult
+def analyze(path: str, progress: Optional[ProgressCallback]=None, on_disk: bool=False, detail_dir: str='') -> AnalysisResult
 ```
 
 Разобрать файл Power BI и вернуть готовый результат анализа.
+
+``detail_dir`` включает детальный лог: распакованные части пакета в
+``<папка>/_debug/package``; шаги и ошибки пишет журнал приложения.
 
 ## `focus_label()`
 

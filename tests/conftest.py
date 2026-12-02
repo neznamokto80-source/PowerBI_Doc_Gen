@@ -183,6 +183,37 @@ def write_pbit(path: Path, schema: Dict[str, Any], report: Dict[str, Any]) -> Pa
     return path
 
 
+def bookmark_layout() -> Dict[str, Any]:
+    """Отчёт с закладкой: скрывает таблицу, показывает скрытую диаграмму."""
+    report = layout()
+    containers = report["sections"][0]["visualContainers"]
+    chart = json.loads(containers[0]["config"])
+    chart["name"] = "v1"
+    chart["singleVisual"]["display"] = {"mode": "hidden"}
+    containers[0]["config"] = json.dumps(chart)
+    table = json.loads(containers[1]["config"])
+    table["name"] = "v2"
+    containers[1]["config"] = json.dumps(table)
+    report["config"] = json.dumps({"bookmarks": [{
+        "name": "bm1",
+        "displayName": "Только таблица",
+        "explorationState": {
+            "activeSection": "ReportSection1",
+            "filters": {"byName": {"Отчёт: Календарь.Дата": {}}},
+            "sections": {"ReportSection1": {"visualContainers": {
+                # Без display — видимый: так закладка показывает скрытую
+                # в отчёте диаграмму.
+                "v1": {"singleVisual": {"name": "v1"}},
+                "v2": {"singleVisual": {
+                    "name": "v2", "display": {"mode": "hidden"}}},
+            }}},
+        },
+        "options": {"targetVisualNames": ["v1", "v2"],
+                    "suppressData": True},
+    }]})
+    return report
+
+
 @pytest.fixture
 def sample_pbit(tmp_path: Path) -> str:
     path = write_pbit(tmp_path / "sample.pbit", model_schema(), layout())
@@ -192,6 +223,18 @@ def sample_pbit(tmp_path: Path) -> str:
 @pytest.fixture
 def sample_result(sample_pbit: str):
     return analyze(sample_pbit)
+
+
+@pytest.fixture
+def bookmark_pbit(tmp_path: Path) -> str:
+    path = write_pbit(tmp_path / "bookmarks.pbit", model_schema(),
+                      bookmark_layout())
+    return str(path)
+
+
+@pytest.fixture
+def bookmark_result(bookmark_pbit: str):
+    return analyze(bookmark_pbit)
 
 
 def quirk_layout() -> Dict[str, Any]:

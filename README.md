@@ -1,6 +1,6 @@
 # PowerBI DocGen
 
-Версия **1.05.11** от 02.12.2026.
+Версия **1.06.11** от 02.12.2026.
 
 ![PowerBI DocGen](assets/PowerBI_DocGen_icon_128.png)
 
@@ -288,7 +288,7 @@ PBI_DOCGEN_SAMPLE=D:\path\to\report.pbit .venv\Scripts\python -m pytest -q
 В ``pyproject.toml`` нужные зависимости уже в ``dev``.
 
     python -m pip install -e ".[dev]" pyinstaller pbixray
-    python build_exe.py            # dist/PowerBI_DocGen_GUI_v1.05.11.exe
+    python build_exe.py            # dist/PowerBI_DocGen_GUI_v1.06.11.exe
     python build_exe.py --dir      # папка в dist/ вместо одного файла
     python build_exe.py --clean    # только очистка
 

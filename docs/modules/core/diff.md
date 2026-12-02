@@ -166,7 +166,7 @@ def _flat(value: Any, limit: int=600) -> str
 def _flag(value: bool) -> str
 ```
 
-Вспомогательная функция «flag». Принимает: `value`. Возвращает `str`. Вызывается из: `compare`, `export_excel`, `export_html`, `export_markdown`. Структура: ветвлений: 1, строк: 2.
+Вспомогательная функция «flag». Принимает: `value`. Возвращает `str`. Вызывается из: `compare`, `detail_log`, `export_excel`, `export_html`, `export_markdown`. Структура: ветвлений: 1, строк: 2.
 
 ## `_visual_fields()`
 

@@ -11,10 +11,12 @@ from gui.themes import LOG_COLORS, is_dark
 class LogPanel(QFrame):
     """Панель журнала с цветными уровнями сообщений."""
 
-    def __init__(self, theme_name: str = "", parent=None):
+    def __init__(self, theme_name: str = "", parent=None, sink=None):
         super().__init__(parent)
         self.setObjectName("log_frame")
         self._theme = theme_name
+        # Необязательный приёмник строк: детальный лог в файл.
+        self._sink = sink
         self.setMinimumHeight(120)
         self.setMaximumHeight(220)
 
@@ -49,3 +51,5 @@ class LogPanel(QFrame):
             f'<span style="color:{color}">[{stamp}] {safe}</span>')
         self._text.verticalScrollBar().setValue(
             self._text.verticalScrollBar().maximum())
+        if self._sink is not None:
+            self._sink(message, level)

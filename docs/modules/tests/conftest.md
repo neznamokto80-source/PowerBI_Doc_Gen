@@ -58,6 +58,16 @@ def write_pbit(path: Path, schema: Dict[str, Any], report: Dict[str, Any]) -> Pa
 
 Записать пакет .pbit: JSON в UTF-16-LE без BOM, как у Power BI.
 
+## `bookmark_layout()`
+
+*Сигнатура:*
+
+```python
+def bookmark_layout() -> Dict[str, Any]
+```
+
+Отчёт с закладкой: скрывает таблицу, показывает скрытую диаграмму.
+
 ## `sample_pbit()`
 
 *Декораторы:* `@pytest.fixture`
@@ -81,6 +91,30 @@ def sample_result(sample_pbit: str)
 ```
 
 Функция «sample result». Принимает: `sample_pbit`. Возвращает `analyze(sample_pbit)`. Вызывает: `analyze`. Структура: строк: 2.
+
+## `bookmark_pbit()`
+
+*Декораторы:* `@pytest.fixture`
+
+*Сигнатура:*
+
+```python
+def bookmark_pbit(tmp_path: Path) -> str
+```
+
+Функция «bookmark pbit». Принимает: `tmp_path`. Возвращает `str`. Вызывает: `write_pbit`, `model_schema`, `bookmark_layout`. Структура: строк: 4.
+
+## `bookmark_result()`
+
+*Декораторы:* `@pytest.fixture`
+
+*Сигнатура:*
+
+```python
+def bookmark_result(bookmark_pbit: str)
+```
+
+Функция «bookmark result». Принимает: `bookmark_pbit`. Возвращает `analyze(bookmark_pbit)`. Вызывает: `analyze`. Структура: строк: 2.
 
 ## `quirk_layout()`
 

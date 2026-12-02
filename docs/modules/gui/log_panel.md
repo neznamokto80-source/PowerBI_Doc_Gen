@@ -38,10 +38,10 @@
 *Сигнатура:*
 
 ```python
-def __init__(self, theme_name: str='', parent=None)
+def __init__(self, theme_name: str='', parent=None, sink=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QTextEdit`. Принимает: `theme_name`, `parent`. Ничего не возвращает. Вызывает: `__init__`, `log`. Действия: пишет в лог. Структура: строк: 21.
+Вспомогательная функция «init»: инициализирует. Что делает: создаёт `QVBoxLayout`, `QLabel`, `QTextEdit`. Принимает: `theme_name`, `parent`, `sink`. Ничего не возвращает. Вызывает: `__init__`, `log`. Действия: пишет в лог. Структура: строк: 23.
 
 #### `set_theme()`
 

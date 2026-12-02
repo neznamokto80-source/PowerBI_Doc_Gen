@@ -143,7 +143,7 @@ def border(self) -> str
 def _clamp(value: float, low: float=0.0, high: float=100.0) -> float
 ```
 
-Вспомогательная функция «clamp». Принимает: `value`, `low`, `high`. Возвращает `float`. Вызывается из: `_group_anchor`, `page_boxes`. Структура: строк: 2.
+Вспомогательная функция «clamp». Принимает: `value`, `low`, `high`. Возвращает `float`. Вызывается из: `_span`. Структура: строк: 2.
 
 ## `_visual_roles()`
 
@@ -154,6 +154,16 @@ def _visual_roles(visual: VisualDoc) -> List[Tuple[str, str]]
 ```
 
 Роли визуала: (роль, подпись поля) без повторов подписей.
+
+## `_span()`
+
+*Сигнатура:*
+
+```python
+def _span(page: PageDoc, visual: VisualDoc) -> tuple
+```
+
+Положение визуала в процентах листа: лево, верх, ширина, высота.
 
 ## `page_boxes()`
 

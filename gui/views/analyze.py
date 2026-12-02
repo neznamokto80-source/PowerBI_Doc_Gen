@@ -126,7 +126,10 @@ class FilePanel(QWidget):
         self.progress.setRange(0, 0)
         self.warnings.setVisible(False)
 
-        self._worker = AnalyzeWorker(path, parent=self)
+        self._worker = AnalyzeWorker(
+            path, parent=self,
+            detail_dir=(self.context.detail_dir
+                        if self.context.detail_log else ""))
         self._worker.progress.connect(lambda text: self.log(text, "info"))
         self._worker.finishedOk.connect(lambda result: self._on_finished(path, result))
         self._worker.failed.connect(self._on_failed)

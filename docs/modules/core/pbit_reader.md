@@ -60,7 +60,7 @@ BOM или в UTF-8), поэтому кодировка определяется
 def model_schema(self) -> Dict[str, Any]
 ```
 
-Функция «model schema». Возвращает `Dict[str, Any]`. Вызывается из: `quirk_result`, `sample_pbit`, `test_calculated_table_detected`, `test_dax_number_suffix_removed`, `test_measure_in_shape_text_is_used`. Структура: строк: 2.
+Функция «model schema». Возвращает `Dict[str, Any]`. Вызывается из: `bookmark_pbit`, `quirk_result`, `sample_pbit`, `test_calculated_table_detected`, `test_dax_number_suffix_removed`. Структура: строк: 2.
 
 #### `layout()`
 
@@ -70,7 +70,7 @@ def model_schema(self) -> Dict[str, Any]
 def layout(self) -> Dict[str, Any]
 ```
 
-Функция «layout». Возвращает `Dict[str, Any]`. Вызывается из: `_fit_to_content`, `sample_pbit`, `test_conditional_format_marked_on_visual`, `test_conditional_formatting`, `test_dax_number_suffix_removed`. Структура: строк: 2.
+Функция «layout». Возвращает `Dict[str, Any]`. Вызывается из: `_fit_to_content`, `bookmark_layout`, `sample_pbit`, `test_conditional_format_marked_on_visual`, `test_conditional_formatting`. Структура: строк: 2.
 
 #### `version()`
 

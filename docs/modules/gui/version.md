@@ -19,8 +19,8 @@
 | Имя | Значение |
 | --- | --- |
 | `APP_NAME` | `'PowerBI DocGen'` |
-| `APP_VERSION` | `'1.05.11'` |
-| `APP_VERSION_PEP440` | `'1.05.11'` |
+| `APP_VERSION` | `'1.06.11'` |
+| `APP_VERSION_PEP440` | `'1.06.11'` |
 | `APP_DATE` | `'02.12.2026'` |
 
 ## `app_title()`
@@ -31,7 +31,7 @@
 def app_title(suffix: str='') -> str
 ```
 
-Заголовок окна: «PowerBI DocGen 1.05.11 — Раздел».
+Заголовок окна: «PowerBI DocGen 1.06.11 — Раздел».
 
 ## Кто использует
 

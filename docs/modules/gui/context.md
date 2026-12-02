@@ -159,7 +159,7 @@ def set_export_dir(self, value: str) -> None
 def _flag(self, key: str, default: bool=True) -> bool
 ```
 
-Вспомогательная функция «flag». Принимает: `key`, `default`. Возвращает `bool`. Вызывается из: `compare`, `export_excel`, `export_html`, `export_markdown`. Структура: ветвлений: 2, строк: 5.
+Вспомогательная функция «flag». Принимает: `key`, `default`. Возвращает `bool`. Вызывается из: `compare`, `detail_log`, `export_excel`, `export_html`, `export_markdown`. Структура: ветвлений: 2, строк: 5.
 
 #### `export_excel()`
 
@@ -240,6 +240,36 @@ def set_mockup_mode(self, value: str) -> None
 ```
 
 Функция «set mockup mode»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_apply_mockup`. Структура: строк: 2.
+
+#### `detail_log()`
+
+`@property` — *Сигнатура:*
+
+```python
+def detail_log(self) -> bool
+```
+
+Детальный лог: части пакета и все действия в папку выгрузки.
+
+#### `set_detail_log()`
+
+*Сигнатура:*
+
+```python
+def set_detail_log(self, value: bool) -> None
+```
+
+Функция «set detail log»: устанавливает. Принимает: `value`. Возвращает `None`. Вызывается из: `_apply_detail`. Структура: ветвлений: 1, строк: 2.
+
+#### `detail_dir()`
+
+`@property` — *Сигнатура:*
+
+```python
+def detail_dir(self) -> str
+```
+
+Папка детального лога рядом с выгрузкой.
 
 #### `export_focus()`
 

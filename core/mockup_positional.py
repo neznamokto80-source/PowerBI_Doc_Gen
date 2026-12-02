@@ -223,6 +223,16 @@ def _visual_roles(visual: VisualDoc) -> List[Tuple[str, str]]:
     return roles
 
 
+def _span(page: PageDoc, visual: VisualDoc) -> tuple:
+    """Положение визуала в процентах листа: лево, верх, ширина, высота."""
+    page_width = page.width or 1280.0
+    page_height = page.height or 720.0
+    x, y = page.absolute_geometry(visual)
+    return (_clamp(x / page_width * 100), _clamp(y / page_height * 100),
+            _clamp(visual.width / page_width * 100),
+            _clamp(visual.height / page_height * 100))
+
+
 def page_boxes(page: PageDoc,
                include_hidden: bool = False) -> List[Box]:
     """Блоки листа в процентах: позиция, размер, подписи и оформление.
@@ -233,7 +243,6 @@ def page_boxes(page: PageDoc,
     переключателю закладок в HTML и по умолчанию остаются невидимыми.
     """
     page_width = page.width or 1280.0
-    page_height = page.height or 720.0
     boxes: List[Box] = []
     source = page.visuals if include_hidden else visible_visuals(page)
     ordered = sorted(
@@ -248,11 +257,7 @@ def page_boxes(page: PageDoc,
                    for number, visual in enumerate(page.visuals, start=1)}
     for visual in ordered:
         number = index_by_id.get(visual.visual_id, 1)
-        absolute_x, absolute_y = page.absolute_geometry(visual)
-        left = _clamp(absolute_x / page_width * 100)
-        top = _clamp(absolute_y / page_height * 100)
-        width = _clamp(visual.width / page_width * 100)
-        height = _clamp(visual.height / page_height * 100)
+        left, top, width, height = _span(page, visual)
         # Минимальный размер, чтобы мелкие элементы оставались видны.
         width = max(width, 3.0)
         height = max(height, 2.5)
@@ -832,13 +837,7 @@ def _bookmark_chips(page: PageDoc) -> str:
 
 def _group_anchor(page: PageDoc, visual: VisualDoc) -> str:
     """Невидимый якорь группы в её координатах на листе."""
-    x, y = page.absolute_geometry(visual)
-    page_width = page.width or 1280.0
-    page_height = page.height or 720.0
-    left = _clamp(x / page_width * 100)
-    top = _clamp(y / page_height * 100)
-    width = _clamp(visual.width / page_width * 100)
-    height = _clamp(visual.height / page_height * 100)
+    left, top, width, height = _span(page, visual)
     return (
         f'<span class="mockup-anchor" id="{_escape(mockup_box_id(visual))}" '
         f'style="left:{left:.2f}%;top:{top:.2f}%;'

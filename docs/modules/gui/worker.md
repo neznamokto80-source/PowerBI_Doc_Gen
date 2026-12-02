@@ -47,10 +47,10 @@
 *Сигнатура:*
 
 ```python
-def __init__(self, path: str, on_disk: bool=False, parent=None)
+def __init__(self, path: str, on_disk: bool=False, parent=None, detail_dir: str='')
 ```
 
-Вспомогательная функция «init»: инициализирует. Принимает: `path`, `on_disk`, `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 4.
+Вспомогательная функция «init»: инициализирует. Принимает: `path`, `on_disk`, `parent`, `detail_dir`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 6.
 
 #### `run()`
 

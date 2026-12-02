@@ -105,6 +105,19 @@ class SettingsPage(QWidget):
 
         layout.addWidget(output)
 
+        diagnostics = QGroupBox("Диагностика")
+        diagnostics_layout = QVBoxLayout(diagnostics)
+        diagnostics_layout.setSpacing(8)
+        self.detail_check = QCheckBox(
+            "Детальный лог: файлы пакета (Layout и другие) и все действия")
+        self.detail_check.toggled.connect(self._apply_detail)
+        diagnostics_layout.addWidget(self.detail_check)
+        self.detail_hint = QLabel("")
+        self.detail_hint.setObjectName("tooltip")
+        self.detail_hint.setWordWrap(True)
+        diagnostics_layout.addWidget(self.detail_hint)
+        layout.addWidget(diagnostics)
+
         note = QLabel("Настройки хранятся в профиле пользователя и не попадают в репозиторий.")
         note.setObjectName("tooltip")
         layout.addWidget(note)
@@ -158,6 +171,24 @@ class SettingsPage(QWidget):
             MOCKUP_MODES.get(self.mockup_combo.currentText(), "both"))
         self._applied()
 
+    def _apply_detail(self, checked: bool) -> None:
+        if self._loading:
+            return
+        self.context.set_detail_log(checked)
+        self._update_detail_hint()
+        self._applied()
+
+    def _update_detail_hint(self) -> None:
+        """Куда пишется лог и что в нём будет."""
+        path = self.context.detail_dir
+        if self.context.detail_log:
+            self.detail_hint.setText(
+                f"Пишется в «{path}»: package/ — части .pbit, "
+                "actions.log — действия и ошибки.")
+        else:
+            self.detail_hint.setText(
+                f"Папка лога: «{path}» (появится при включении).")
+
     def refresh(self) -> None:
         self._loading = True
         try:
@@ -169,6 +200,8 @@ class SettingsPage(QWidget):
             self.excel_check.setChecked(self.context.export_excel)
             self.html_check.setChecked(self.context.export_html)
             self.markdown_check.setChecked(self.context.export_markdown)
+            self.detail_check.setChecked(self.context.detail_log)
+            self._update_detail_hint()
             mode = self.context.mockup_mode
             for title, value in MOCKUP_MODES.items():
                 if value == mode:

@@ -5,7 +5,7 @@
 Подробное описание архитектуры — в
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Модулей: **66**, функций и методов: **951**, из них без докстринга в коде (описание строится по коду): **472**.
+Модулей: **68**, функций и методов: **970**, из них без докстринга в коде (описание строится по коду): **478**.
 
 ## Как обновлять
 
@@ -32,10 +32,10 @@ python tools/gen_module_docs.py
 ## Оглавление по пакетам
 
 - [`(корень)`](modules/index.md) — 2
-- [`core/`](modules/core/index.md) — 28
+- [`core/`](modules/core/index.md) — 29
 - [`gui/`](modules/gui/index.md) — 7
   - [`gui/views/`](modules/gui/views/index.md) — 10
-- [`tests/`](modules/tests/index.md) — 17
+- [`tests/`](modules/tests/index.md) — 18
 - [`tools/`](modules/tools/index.md) — 2
 
 ## Архитектура
@@ -59,9 +59,9 @@ python tools/gen_module_docs.py
 | Пакет | Файлов | Назначение |
 | --- | --- | --- |
 | `(корень)` | 2 | Точка входа интерфейса: `run_gui.py`. |
-| `core` | 28 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
+| `core` | 29 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
 | `gui` | 17 | Интерфейс PowerBI DocGen (PyQt5). |
-| `tests` | 17 | Тесты PowerBI DocGen. |
+| `tests` | 18 | Тесты PowerBI DocGen. |
 | `tools` | 2 | Пакет проекта |
 
 ## Покрытие докстрингами
@@ -73,8 +73,8 @@ python tools/gen_module_docs.py
 | `core/schema.py` | 32 | 56 |
 | `core/diff.py` | 31 | 51 |
 | `core/snapshot.py` | 30 | 37 |
-| `core/mockup_positional.py` | 26 | 44 |
-| `gui/context.py` | 25 | 25 |
+| `core/mockup_positional.py` | 26 | 45 |
+| `gui/context.py` | 26 | 28 |
 | `tools/gen_module_docs.py` | 21 | 38 |
 | `gui/views/docs.py` | 17 | 32 |
 | `gui/views/diff.py` | 15 | 25 |
@@ -90,6 +90,7 @@ python tools/gen_module_docs.py
 | [`core/analyzer.py`](modules/core/analyzer.md) | Фасад анализа: определить формат файла, разобрать его и присвоить ID. |
 | [`core/audit.py`](modules/core/audit.md) | Аудит качества модели: что сделано рискованно или неполно. |
 | [`core/ci_check.py`](modules/core/ci_check.md) | CI-гейт сравнения версий: код возврата при ломающих изменениях. |
+| [`core/detail_log.py`](modules/core/detail_log.md) | Детальный лог: части пакета и журнал действий. |
 | [`core/diagram.py`](modules/core/diagram.md) | Схема модели: расположение таблиц из ``DiagramLayout``. |
 | [`core/diff.py`](modules/core/diff.md) | Сравнение двух версий отчёта: раздел «Что изменилось». |
 | [`core/diff_map.py`](modules/core/diff_map.md) | Карта изменений на макете листа. |
@@ -136,6 +137,7 @@ python tools/gen_module_docs.py
 | [`tests/conftest.py`](modules/tests/conftest.md) | Тестовые фикстуры: синтетический ``.pbit`` по документированной схеме. |
 | [`tests/test_advanced_diff.py`](modules/tests/test_advanced_diff.md) | Новые возможности сравнения: снапшоты, семантика, переименования, |
 | [`tests/test_analyzer.py`](modules/tests/test_analyzer.md) | Модуль без описания. |
+| [`tests/test_bookmarks.py`](modules/tests/test_bookmarks.md) | Закладки отчёта: разбор ``config.bookmarks`` и раздел документа. |
 | [`tests/test_diff.py`](modules/tests/test_diff.md) | Сравнение версий отчёта: «Что изменилось» и HTML-выгрузка. |
 | [`tests/test_exports.py`](modules/tests/test_exports.md) | Модуль без описания. |
 | [`tests/test_help_links.py`](modules/tests/test_help_links.md) | Ссылки в «Технической документации»: относительные пути и папки. |

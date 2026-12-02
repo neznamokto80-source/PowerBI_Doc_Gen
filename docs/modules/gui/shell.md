@@ -27,6 +27,7 @@
 
 **Модули проекта:**
 
+- from [`core.detail_log`](../core/detail_log.md) import ActionLog
 - from [`gui.context`](context.md) import AppContext
 - from [`gui.log_panel`](log_panel.md) import LogPanel
 - from [`gui.version`](version.md) import APP_VERSION, app_title
@@ -77,7 +78,7 @@ def _build_pages(self) -> None
 def _build_ui(self) -> None
 ```
 
-Вспомогательная функция «build ui»: строит. Что делает: создаёт `QWidget`, `QHBoxLayout`, `QVBoxLayout`, `QStackedWidget`. Возвращает `None`. Вызывает: `_build_sidebar`, `_show_status`. Вызывается из: `__init__`. Структура: циклов: 1, строк: 26.
+Вспомогательная функция «build ui»: строит. Что делает: создаёт `QWidget`, `QHBoxLayout`, `QVBoxLayout`, `QStackedWidget`. Возвращает `None`. Вызывает: `_build_sidebar`, `_show_status`. Вызывается из: `__init__`. Структура: циклов: 1, строк: 27.
 
 #### `_build_sidebar()`
 
@@ -138,6 +139,16 @@ def log_panel_log(self, message: str, level: str='info') -> None
 ```
 
 Запись в журнал (передаётся страницам как callable).
+
+#### `_write_detail_log()`
+
+*Сигнатура:*
+
+```python
+def _write_detail_log(self, message: str, level: str='info') -> None
+```
+
+Дубль строки журнала в детальный лог, если он включён.
 
 ## Кто использует
 

@@ -125,6 +125,19 @@ class AppContext(QObject):
         self.settings.setValue("mockup_mode", value or "both")
 
     @property
+    def detail_log(self) -> bool:
+        """Детальный лог: части пакета и все действия в папку выгрузки."""
+        return self._flag("detail_log", False)
+
+    def set_detail_log(self, value: bool) -> None:
+        self.settings.setValue("detail_log", "true" if value else "false")
+
+    @property
+    def detail_dir(self) -> str:
+        """Папка детального лога рядом с выгрузкой."""
+        return os.path.join(self.export_dir, "_debug")
+
+    @property
     def export_focus(self) -> str:
         return str(self.settings.value("export_focus", "") or "")
 

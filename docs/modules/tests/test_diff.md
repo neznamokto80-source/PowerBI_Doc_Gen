@@ -134,7 +134,7 @@ def config(refs)
 def layout(visuals)
 ```
 
-Функция «layout». Принимает: `visuals`. Возвращает вычисленное значение. Вызывает: `config`. Вызывается из: `_fit_to_content`, `sample_pbit`, `test_conditional_format_marked_on_visual`, `test_conditional_formatting`, `test_dax_number_suffix_removed`. Структура: строк: 11.
+Функция «layout». Принимает: `visuals`. Возвращает вычисленное значение. Вызывает: `config`. Вызывается из: `_fit_to_content`, `bookmark_layout`, `sample_pbit`, `test_conditional_format_marked_on_visual`, `test_conditional_formatting`. Структура: строк: 11.
 
 ## Кто использует
 

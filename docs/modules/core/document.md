@@ -489,6 +489,7 @@ def _column_link(table: Any, reference: str) -> Any
 - [`core.impact`](impact.md)
 - [`gui.views.base`](../gui/views/base.md)
 - [`gui.views.docs`](../gui/views/docs.md)
+- [`tests.test_bookmarks`](../tests/test_bookmarks.md)
 - [`tests.test_diff`](../tests/test_diff.md)
 - [`tests.test_sample_integration`](../tests/test_sample_integration.md)
 - [`tests.test_sections`](../tests/test_sections.md)

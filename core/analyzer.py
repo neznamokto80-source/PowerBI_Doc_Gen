@@ -12,6 +12,7 @@ import zipfile
 from typing import Callable, List, Optional
 
 from core import pbit_model, pbit_report
+from core.detail_log import ActionLog, dump_package
 from core.diagram import package_info, parse_diagram
 from core.lineage import build_lineage, name_key
 from core.pbit_reader import MODEL_PART, PbitReadError, normalize_name, read_package
@@ -255,14 +256,25 @@ def _apply_theme(report: ReportDoc, palette: List[str]) -> None:
 
 
 def analyze(path: str, progress: Optional[ProgressCallback] = None,
-            on_disk: bool = False) -> AnalysisResult:
-    """Разобрать файл Power BI и вернуть готовый результат анализа."""
+            on_disk: bool = False, detail_dir: str = "") -> AnalysisResult:
+    """Разобрать файл Power BI и вернуть готовый результат анализа.
+
+    ``detail_dir`` включает детальный лог: распакованные части пакета в
+    ``<папка>/_debug/package``; шаги и ошибки пишет журнал приложения.
+    """
     if not path or not os.path.isfile(path):
         raise AnalysisError(f"Файл не найден: {path}")
 
     started = time.perf_counter()
+    # Шаги и ошибки в файл пишет журнал приложения; здесь — сами части пакета.
+    log = ActionLog(detail_dir)
+    log.write(f"Анализ: {path}")
+
     kind = detect_file_kind(path)
     warnings: List[str] = []
+    if log.enabled and kind == FILE_KIND_PBIT:
+        saved = dump_package(path, detail_dir)
+        log.write(f"Части пакета сохранены: {len(saved)}")
 
     if kind == FILE_KIND_PBIT:
         _notify(progress, "Чтение пакета .pbit…")
