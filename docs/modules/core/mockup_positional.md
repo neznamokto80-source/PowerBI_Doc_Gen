@@ -29,12 +29,13 @@
 
 - `from __future__ import annotations`
 - `import html`
+- `import json`
 - `from dataclasses import dataclass, field`
 - `from typing import Dict, List, Sequence, Tuple`
 
 **Модули проекта:**
 
-- from [`core.schema`](schema.md) import DEFAULT_PALETTE, PageDoc, VisualDoc, grid_anchor, mockup_box_id
+- from [`core.schema`](schema.md) import DEFAULT_PALETTE, BookmarkDoc, PageDoc, VisualDoc, grid_anchor, mockup_box_id
 
 ## Константы
 
@@ -208,7 +209,7 @@ def _rgb(color: str) -> Tuple[int, int, int]
 def _rgba(color: str, alpha: float=1.0) -> str
 ```
 
-Вспомогательная функция «rgba». Принимает: `color`, `alpha`. Возвращает `str`. Вызывает: `_rgb`. Вызывается из: `_line`, `_map`, `_render_box`, `_scatter`, `render_html`. Структура: строк: 4.
+Вспомогательная функция «rgba». Принимает: `color`, `alpha`. Возвращает `str`. Вызывает: `_rgb`. Вызывается из: `_canvas_background`, `_line`, `_map`, `_navigator_body`, `_render_box`. Структура: строк: 4.
 
 ## `_palette()`
 
@@ -430,6 +431,20 @@ def _text_body(box: Box) -> str
 
 Вспомогательная функция «text body». Принимает: `box`. Возвращает `str`. Вызывает: `_escape`. Вызывается из: `_body_html`. Структура: ветвлений: 5, строк: 15.
 
+## `_navigator_body()`
+
+*Сигнатура:*
+
+```python
+def _navigator_body(box: Box) -> str
+```
+
+Кнопки навигатора закладок/страниц с именами из файлов.
+
+Фон, цвет текста и прозрачность берутся из селекторов ``default`` и
+``selected`` оформления навигатора; если настроек нет — остаются
+нейтральные значения, чтобы кнопки были читаемы.
+
 ## `_button_body()`
 
 *Сигнатура:*
@@ -458,7 +473,7 @@ def _placeholder_body(box: Box) -> str
 def _body_html(box: Box) -> str
 ```
 
-Вспомогательная функция «body html». Принимает: `box`. Возвращает `str`. Вызывает: `_button_body`, `_text_body`, `_kpi_body`, `_table_body`, `_slicer_body`, `_chart_body`. Вызывается из: `_render_box`. Структура: ветвлений: 9, строк: 21.
+Вспомогательная функция «body html». Принимает: `box`. Возвращает `str`. Вызывает: `_navigator_body`, `_button_body`, `_text_body`, `_kpi_body`, `_table_body`, `_slicer_body`. Вызывается из: `_render_box`. Структура: ветвлений: 10, строк: 23.
 
 ## `_bookmark_badge()`
 
@@ -478,7 +493,46 @@ def _bookmark_badge(box: Box) -> str
 def _render_box(box: Box, grid: bool) -> str
 ```
 
-Вспомогательная функция «render box»: отрисовывает. Принимает: `box`, `grid`. Возвращает `str`. Вызывает: `_escape`, `_rgba`, `family_label`, `_title_html`, `_body_html`, `_bookmark_badge`. Вызывается из: `render_html`. Структура: ветвлений: 10, строк: 42.
+Вспомогательная функция «render box»: отрисовывает. Принимает: `box`, `grid`. Возвращает `str`. Вызывает: `_escape`, `_rgba`, `family_label`, `_title_html`, `_body_html`, `_bookmark_badge`. Вызывается из: `render_html`. Структура: ветвлений: 10, строк: 44.
+
+## `_group_descendants()`
+
+*Сигнатура:*
+
+```python
+def _group_descendants(page: PageDoc, visual_id: str) -> List[str]
+```
+
+ID всех вложенных визуалов группы.
+
+## `_apply_alternative_groups()`
+
+*Сигнатура:*
+
+```python
+def _apply_alternative_groups(page: PageDoc, bookmark: BookmarkDoc, states: List[dict]) -> None
+```
+
+Связать состояния группы с альтернативными группами листа.
+
+В ``all/closed`` сами закладки меняют только фильтры, а на листе есть
+две наложенные группы ``All`` и ``Closed`` с графиками и таблицами.
+Если закладка ссылается на несколько групп, показываем группу по
+порядку слоя: первое состояние — первую, второе — вторую.
+
+## `_bookmark_state_index()`
+
+*Сигнатура:*
+
+```python
+def _bookmark_state_index(page: PageDoc, states: List[dict]) -> int
+```
+
+Индекс состояния группы, совпадающего с исходной видимостью.
+
+Нужен, чтобы первое нажатие сразу переключало на другое состояние, а
+не применяло уже показанное (иначе группа «срабатывает» со второго
+клика).
 
 ## `_bookmark_chips()`
 
@@ -492,7 +546,8 @@ def _bookmark_chips(page: PageDoc) -> str
 
 Состояние отчёта хранится в ``data-base-hidden`` блоков; закладка
 добавляет свои ``data-hidden``/``data-shown``, поэтому переключение
-между закладками не накапливает прошлые изменения.
+между закладками не накапливает прошлые изменения. Группа хранит
+несколько состояний и переключает их по кругу.
 
 ## `_group_anchor()`
 
@@ -503,6 +558,16 @@ def _group_anchor(page: PageDoc, visual: VisualDoc) -> str
 ```
 
 Невидимый якорь группы в её координатах на листе.
+
+## `_canvas_background()`
+
+*Сигнатура:*
+
+```python
+def _canvas_background(page: PageDoc) -> str
+```
+
+CSS фона листа: цвет и картинка темы с её масштабом.
 
 ## `render_html()`
 
@@ -558,5 +623,8 @@ def hidden_chain(visual_id: str) -> bool
 - [`core.export_html`](export_html.md)
 - [`core.mockup_grid`](mockup_grid.md)
 - [`gui.views.docs`](../gui/views/docs.md)
+- [`tests.test_bookmarks`](../tests/test_bookmarks.md)
 - [`tests.test_mockup`](../tests/test_mockup.md)
 - [`tests.test_sections`](../tests/test_sections.md)
+- [`tests.test_theme`](../tests/test_theme.md)
+- [`tools.preview_mockup_icons`](../tools/preview_mockup_icons.md)

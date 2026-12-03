@@ -60,7 +60,7 @@ BOM или в UTF-8), поэтому кодировка определяется
 def model_schema(self) -> Dict[str, Any]
 ```
 
-Функция «model schema». Возвращает `Dict[str, Any]`. Вызывается из: `bookmark_pbit`, `quirk_result`, `sample_pbit`, `test_calculated_table_detected`, `test_dax_number_suffix_removed`. Структура: строк: 2.
+Функция «model schema». Возвращает `Dict[str, Any]`. Вызывается из: `bookmark_pbit`, `grouped_bookmark_pbit`, `quirk_result`, `sample_pbit`, `test_calculated_table_detected`. Структура: строк: 2.
 
 #### `layout()`
 
@@ -70,7 +70,7 @@ def model_schema(self) -> Dict[str, Any]
 def layout(self) -> Dict[str, Any]
 ```
 
-Функция «layout». Возвращает `Dict[str, Any]`. Вызывается из: `_fit_to_content`, `bookmark_layout`, `sample_pbit`, `test_conditional_format_marked_on_visual`, `test_conditional_formatting`. Структура: строк: 2.
+Функция «layout». Возвращает `Dict[str, Any]`. Вызывается из: `_fit_to_content`, `bookmark_layout`, `grouped_bookmark_layout`, `sample_pbit`, `test_conditional_format_marked_on_visual`. Структура: строк: 2.
 
 #### `version()`
 
@@ -111,6 +111,16 @@ def theme(self) -> Dict[str, Any]
 ```
 
 JSON базовой темы отчёта (``BaseThemes/<имя>.json``).
+
+#### `custom_theme()`
+
+`@property` — *Сигнатура:*
+
+```python
+def custom_theme(self) -> Dict[str, Any]
+```
+
+Пользовательская тема из ``RegisteredResources`` (если есть).
 
 #### `static_resources()`
 

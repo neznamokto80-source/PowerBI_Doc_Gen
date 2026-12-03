@@ -754,22 +754,47 @@ def build_sections(result: AnalysisResult, mockup: str = "both") -> List[Section
     # 11. Закладки: лист, видимость визуалов и фильтры --------------------
     if result.report.bookmarks:
         bookmark_section = Section("Закладки", [
-            "Закладка", "Лист", "Что меняет", "Скрывает", "Показывает"])
+            "Закладка", "Группа", "Лист", "Что меняет", "Скрывает",
+            "Показывает"])
         visuals = {visual.internal_id: visual
                    for page in result.report.pages
                    for visual in page.visuals if visual.internal_id}
         for bookmark in result.report.bookmarks:
             changes = []
-            if bookmark.changes_page:
-                changes.append("лист")
-            if bookmark.filter_count:
-                changes.append(f"фильтров: {bookmark.filter_count}")
-            if bookmark.hidden_visuals:
-                changes.append(f"скрывает: {len(bookmark.hidden_visuals)}")
-            if bookmark.shown_visuals:
-                changes.append(f"показывает: {len(bookmark.shown_visuals)}")
+            if bookmark.is_group:
+                count = len(bookmark.children)
+                changes.append(f"группа: {count} "
+                               f"{'закладка' if count == 1 else 'закладки'}")
+                if bookmark.filter_count:
+                    changes.append(f"фильтров: {bookmark.filter_count}")
+                if bookmark.hidden_visuals:
+                    changes.append(
+                        f"скрывает: {len(bookmark.hidden_visuals)}")
+                if bookmark.shown_visuals:
+                    changes.append(
+                        f"показывает: {len(bookmark.shown_visuals)}")
+            else:
+                if bookmark.changes_page:
+                    changes.append("лист")
+                if bookmark.filter_count:
+                    changes.append(f"фильтров: {bookmark.filter_count}")
+                if bookmark.hidden_visuals:
+                    changes.append(
+                        f"скрывает: {len(bookmark.hidden_visuals)}")
+                if bookmark.shown_visuals:
+                    changes.append(
+                        f"показывает: {len(bookmark.shown_visuals)}")
+            label = bookmark.display_name or bookmark.name
+            if bookmark.is_group:
+                name = "▾ " + label
+            elif bookmark.group_name:
+                name = "↳ " + label
+            else:
+                name = label
             bookmark_section.add([
-                text_or_dash(bookmark.display_name or bookmark.name),
+                name,
+                "—" if bookmark.is_group
+                else text_or_dash(bookmark.group_name),
                 text_or_dash(bookmark.page_name),
                 "; ".join(changes) or "без изменений",
                 _bookmark_visuals(bookmark.hidden_visuals, visuals),

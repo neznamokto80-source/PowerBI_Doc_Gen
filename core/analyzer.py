@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import time
 import zipfile
-from typing import Callable, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core import pbit_model, pbit_report
 from core.detail_log import ActionLog, dump_details, dump_package
@@ -217,18 +217,134 @@ THEME_STRUCTURE = (
 )
 
 
+# Значения по умолчанию: индексы ColorId не должны сдвигаться, если
+# пользовательская тема не задаёт какой-то структурный цвет.
+THEME_DEFAULTS = {
+    "background": "#FFFFFF", "foreground": "#252423",
+    "backgroundLight": "#F3F2F1",
+    "foregroundNeutralSecondary": "#605E5C",
+    "foregroundNeutralTertiary": "#B3B0AD",
+    "backgroundNeutral": "#C8C6C4", "tableAccent": "#118DFF",
+    "good": "#1AAB40", "neutral": "#D9B300", "bad": "#D64554",
+    "maximum": "#118DFF", "center": "#D9B300",
+    "minimum": "#DEEFFF", "null": "#FF7F48",
+    "hyperlink": "#0078D4", "visitedHyperlink": "#0078D4",
+}
+
+
+def _merge_themes(base: dict, custom: dict) -> Dict[str, Any]:
+    """Пользовательская тема поверх базовой: цвета и стили отчёта."""
+    merged: Dict[str, Any] = dict(base or {})
+    for key, value in (custom or {}).items():
+        merged[key] = value
+    return merged
+
+
 def _theme_palette(theme: dict) -> List[str]:
-    """Палитра темы: структурные цвета, затем ``dataColors``."""
+    """Палитра темы: структурные цвета, затем ``dataColors``.
+
+    Структурные цвета всегда идут в одном порядке и с запасными
+    значениями: ``ThemeDataColor.ColorId`` — это индекс, а не имя.
+    """
     colors: List[str] = []
     for key in THEME_STRUCTURE:
         value = theme.get(key)
-        if isinstance(value, str) and value.startswith("#"):
-            colors.append(value)
-    data = theme.get("dataColors")
-    if isinstance(data, list):
-        colors.extend(str(color) for color in data
-                      if isinstance(color, str) and color.startswith("#"))
+        if not (isinstance(value, str) and value.startswith("#")):
+            value = THEME_DEFAULTS[key]
+        colors.append(value)
+    colors.extend(_theme_data_colors(theme))
     return colors
+
+
+def _theme_data_colors(theme: dict) -> List[str]:
+    """``dataColors`` темы — палитра диаграмм."""
+    data = theme.get("dataColors")
+    if not isinstance(data, list):
+        return []
+    return [str(color) for color in data
+            if isinstance(color, str) and color.startswith("#")]
+
+
+def _solid_color(node: Any) -> str:
+    """Цвет из ``{"solid": {"color": "#..."}}`` или строки."""
+    if isinstance(node, str):
+        return node if node.startswith("#") else ""
+    if not isinstance(node, dict):
+        return ""
+    solid = node.get("solid")
+    if isinstance(solid, dict):
+        return _solid_color(solid.get("color"))
+    color = node.get("color")
+    return color if isinstance(color, str) and color.startswith("#") else ""
+
+
+def _first_style(node: Any) -> Dict[str, Any]:
+    """Первый элемент списка объектов оформления темы."""
+    if isinstance(node, list) and node and isinstance(node[0], dict):
+        return node[0]
+    return {}
+
+
+def _theme_page_background(theme: dict) -> Tuple[str, float, str, float, str]:
+    """Фон листа из темы: цвет, прозрачность, картинка и её масштаб."""
+    styles = theme.get("visualStyles")
+    page = styles.get("page") if isinstance(styles, dict) else {}
+    wildcard = page.get("*") if isinstance(page, dict) else {}
+    if not isinstance(wildcard, dict):
+        wildcard = {}
+    background = _first_style(wildcard.get("background"))
+    if not background:
+        return "", 1.0, "", 1.0, ""
+    color = _solid_color(background.get("color"))
+    transparency = float(background.get("transparency") or 0)
+    alpha = max(0.0, min(1.0, 1 - transparency / 100))
+    image = background.get("image")
+    if not isinstance(image, dict):
+        return color, alpha, "", 1.0, ""
+    url = str(image.get("url") or "")
+    scaling = str(image.get("scaling") or "")
+    return color, alpha, url, alpha, scaling
+
+
+def _theme_visual_background(theme: dict) -> Tuple[str, float]:
+    """Фон визуалов по умолчанию из ``visualStyles.*.*.background``."""
+    styles = theme.get("visualStyles")
+    wildcard = styles.get("*") if isinstance(styles, dict) else {}
+    visual = wildcard.get("*") if isinstance(wildcard, dict) else {}
+    if not isinstance(visual, dict):
+        visual = {}
+    background = _first_style(visual.get("background"))
+    if not background:
+        return "", 1.0
+    color = _solid_color(background.get("color"))
+    transparency = float(background.get("transparency") or 0)
+    return color, max(0.0, min(1.0, 1 - transparency / 100))
+
+
+def _apply_theme_background(report: ReportDoc, base: dict,
+                            custom: dict) -> None:
+    """Перенести фон темы на листы; пользовательская тема важнее базовой."""
+    custom_color, custom_alpha, custom_image, custom_image_alpha, \
+        custom_scaling = _theme_page_background(custom)
+    base_color, base_alpha, base_image, base_image_alpha, \
+        base_scaling = _theme_page_background(base)
+    color = custom_color or base_color
+    color_alpha = custom_alpha if custom_color else base_alpha
+    image = custom_image or base_image
+    image_alpha = custom_image_alpha if custom_image else base_image_alpha
+    scaling = custom_scaling or base_scaling
+    for page in report.pages:
+        if not page.background and color:
+            page.background = color
+            page.background_alpha = color_alpha
+        if not page.background_image and image:
+            page.background_image = image
+            page.background_image_alpha = image_alpha
+            page.background_image_scaling = scaling
+    visual_background = _theme_visual_background(custom)
+    if not visual_background[0]:
+        visual_background = _theme_visual_background(base)
+    report.visual_background, report.visual_background_alpha = visual_background
 
 
 def _resolve_theme(value: str, palette: List[str]) -> str:
@@ -251,6 +367,16 @@ def _apply_theme(report: ReportDoc, palette: List[str]) -> None:
             visual.title_color = _resolve_theme(visual.title_color, palette)
             visual.fill_color = _resolve_theme(visual.fill_color, palette)
             visual.outline_color = _resolve_theme(visual.outline_color, palette)
+            visual.nav_background = _resolve_theme(visual.nav_background,
+                                                   palette)
+            visual.nav_selected_background = _resolve_theme(
+                visual.nav_selected_background, palette)
+            visual.nav_text_color = _resolve_theme(visual.nav_text_color,
+                                                   palette)
+            visual.nav_selected_text_color = _resolve_theme(
+                visual.nav_selected_text_color, palette)
+            visual.nav_outline_color = _resolve_theme(visual.nav_outline_color,
+                                                      palette)
             visual.palette = [_resolve_theme(color, palette)
                               for color in visual.palette]
 
@@ -292,8 +418,21 @@ def analyze(path: str, progress: Optional[ProgressCallback] = None,
         report = pbit_report.parse_report(package.layout, model)
         report.dax_queries = list(package.dax_queries.items())
         report.images = dict(package.static_resources)
-        report.theme_colors = _theme_palette(package.theme)
+        base_theme = package.theme or {}
+        custom_theme = package.custom_theme or {}
+        theme = _merge_themes(base_theme, custom_theme)
+        report.theme = str(base_theme.get("name") or report.theme)
+        report.custom_theme = str(custom_theme.get("name") or "")
+        report.theme_colors = _theme_palette(theme)
+        report.data_colors = _theme_data_colors(theme)
         _apply_theme(report, report.theme_colors)
+        _apply_theme_background(report, base_theme, custom_theme)
+        for page in report.pages:
+            page.data_colors = list(report.data_colors)
+        for visual in report.visuals:
+            if not visual.background and report.visual_background:
+                visual.background = report.visual_background
+                visual.background_alpha = report.visual_background_alpha
         if not package.layout:
             report.has_report_layer = False
             report.absent_reason = "В пакете нет части Report/Layout."

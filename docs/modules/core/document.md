@@ -77,7 +77,7 @@ Excel и в HTML-фрагмент: расхождений между форма�
 def count(self) -> int
 ```
 
-Функция «count». Возвращает `int`. Вызывается из: `_add_section_tab`, `focus_text`. Структура: строк: 2.
+Функция «count». Возвращает `int`. Вызывается из: `_add_section_tab`, `focus_text`, `test_mockup_shows_only_group_control`. Структура: строк: 2.
 
 #### `add()`
 
@@ -125,7 +125,7 @@ def rows(self) -> List[Sequence[Any]]
 def count(self) -> int
 ```
 
-Функция «count». Возвращает `int`. Вызывается из: `_add_section_tab`, `focus_text`. Структура: строк: 2.
+Функция «count». Возвращает `int`. Вызывается из: `_add_section_tab`, `focus_text`, `test_mockup_shows_only_group_control`. Структура: строк: 2.
 
 #### `add()`
 

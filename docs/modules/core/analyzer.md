@@ -22,7 +22,7 @@ ID-схема совпадает с принятой в документации
 - `import os`
 - `import time`
 - `import zipfile`
-- `from typing import Callable, List, Optional`
+- `from typing import Any, Callable, Dict, List, Optional, Tuple`
 
 **Модули проекта:**
 
@@ -39,6 +39,7 @@ ID-схема совпадает с принятой в документации
 | Имя | Значение |
 | --- | --- |
 | `THEME_STRUCTURE` | `('background', 'foreground', 'backgroundLight', 'foregroundNeutralSecondary', 'f` |
+| `THEME_DEFAULTS` | `{'background': '#FFFFFF', 'foreground': '#252423', 'backgroundLight': '#F3F2F1',` |
 
 ## Класс `AnalysisError`
 
@@ -113,6 +114,16 @@ def _enrich_visual_fields(result: AnalysisResult, warnings: List[str]) -> None
 
 Проставить полям визуалов ID таблиц/мер и столбцов.
 
+## `_merge_themes()`
+
+*Сигнатура:*
+
+```python
+def _merge_themes(base: dict, custom: dict) -> Dict[str, Any]
+```
+
+Пользовательская тема поверх базовой: цвета и стили отчёта.
+
 ## `_theme_palette()`
 
 *Сигнатура:*
@@ -122,6 +133,69 @@ def _theme_palette(theme: dict) -> List[str]
 ```
 
 Палитра темы: структурные цвета, затем ``dataColors``.
+
+Структурные цвета всегда идут в одном порядке и с запасными
+значениями: ``ThemeDataColor.ColorId`` — это индекс, а не имя.
+
+## `_theme_data_colors()`
+
+*Сигнатура:*
+
+```python
+def _theme_data_colors(theme: dict) -> List[str]
+```
+
+``dataColors`` темы — палитра диаграмм.
+
+## `_solid_color()`
+
+*Сигнатура:*
+
+```python
+def _solid_color(node: Any) -> str
+```
+
+Цвет из ``{"solid": {"color": "#..."}}`` или строки.
+
+## `_first_style()`
+
+*Сигнатура:*
+
+```python
+def _first_style(node: Any) -> Dict[str, Any]
+```
+
+Первый элемент списка объектов оформления темы.
+
+## `_theme_page_background()`
+
+*Сигнатура:*
+
+```python
+def _theme_page_background(theme: dict) -> Tuple[str, float, str, float, str]
+```
+
+Фон листа из темы: цвет, прозрачность, картинка и её масштаб.
+
+## `_theme_visual_background()`
+
+*Сигнатура:*
+
+```python
+def _theme_visual_background(theme: dict) -> Tuple[str, float]
+```
+
+Фон визуалов по умолчанию из ``visualStyles.*.*.background``.
+
+## `_apply_theme_background()`
+
+*Сигнатура:*
+
+```python
+def _apply_theme_background(report: ReportDoc, base: dict, custom: dict) -> None
+```
+
+Перенести фон темы на листы; пользовательская тема важнее базовой.
 
 ## `_resolve_theme()`
 
@@ -175,3 +249,4 @@ def focus_label(result: AnalysisResult, focus: str) -> str
 - [`tests.test_pbix_reader`](../tests/test_pbix_reader.md)
 - [`tests.test_sample_integration`](../tests/test_sample_integration.md)
 - [`tests.test_sections`](../tests/test_sections.md)
+- [`tools.preview_mockup_icons`](../tools/preview_mockup_icons.md)

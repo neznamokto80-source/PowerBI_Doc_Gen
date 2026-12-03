@@ -465,6 +465,18 @@ def fields_of(self, role: str) -> List[VisualFieldDoc]
 
 Закладка отчёта (``Layout.config.bookmarks``).
 
+### Методы
+
+#### `leaf_bookmarks()`
+
+`@property` — *Сигнатура:*
+
+```python
+def leaf_bookmarks(self) -> List['BookmarkDoc']
+```
+
+Закладки-состояния: у группы — все потомки, у обычной — она сама.
+
 ## Класс `PageDoc`
 
 *Декораторы:* `@dataclass`
@@ -472,6 +484,19 @@ def fields_of(self, role: str) -> List[VisualFieldDoc]
 Лист отчёта.
 
 ### Методы
+
+#### `bookmark_controls()`
+
+`@property` — *Сигнатура:*
+
+```python
+def bookmark_controls(self) -> List['BookmarkDoc']
+```
+
+Что показывать переключателем на макете: группы и одиночные закладки.
+
+Дочерние закладки группы на макете не дублируются: группа сама
+переключает свои состояния.
 
 #### `visual_by_id()`
 
@@ -491,7 +516,7 @@ def visual_by_id(self, visual_id: str) -> Optional['VisualDoc']
 def children_of(self, visual_id: str) -> List['VisualDoc']
 ```
 
-Функция «children of». Что делает: формирует список из `self.visuals`. Принимает: `visual_id`. Возвращает список. Вызывается из: `build_grid`, `build_sections`, `page_boxes`, `render_html`, `visible_visuals`. Структура: строк: 3.
+Функция «children of». Что делает: формирует список из `self.visuals`. Принимает: `visual_id`. Возвращает список. Вызывается из: `_group_descendants`, `build_grid`, `build_sections`, `page_boxes`, `render_html`. Структура: строк: 3.
 
 #### `absolute_geometry()`
 
@@ -525,7 +550,7 @@ def name(self) -> str
 def size(self) -> str
 ```
 
-Функция «size». Возвращает `str`. Структура: ветвлений: 2, строк: 4.
+Функция «size». Возвращает `str`. Вызывается из: `_paint_page_background`. Структура: ветвлений: 2, строк: 4.
 
 #### `visibility()`
 
@@ -808,8 +833,10 @@ def field_anchor(field_id: Any) -> str
 - [`gui.views.diff`](../gui/views/diff.md)
 - [`gui.views.docs`](../gui/views/docs.md)
 - [`tests.test_analyzer`](../tests/test_analyzer.md)
+- [`tests.test_bookmarks`](../tests/test_bookmarks.md)
 - [`tests.test_diff`](../tests/test_diff.md)
 - [`tests.test_exports`](../tests/test_exports.md)
 - [`tests.test_lineage`](../tests/test_lineage.md)
 - [`tests.test_release`](../tests/test_release.md)
 - [`tests.test_sections`](../tests/test_sections.md)
+- [`tools.preview_mockup_icons`](../tools/preview_mockup_icons.md)

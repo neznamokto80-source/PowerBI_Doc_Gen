@@ -61,6 +61,11 @@ class PbitPackage:
         return self.parts.get("theme", {})
 
     @property
+    def custom_theme(self) -> Dict[str, Any]:
+        """Пользовательская тема из ``RegisteredResources`` (если есть)."""
+        return self.parts.get("custom_theme", {})
+
+    @property
     def static_resources(self) -> Dict[str, str]:
         """Встроенные изображения отчёта: имя → data URI."""
         return self.parts.get("static_resources", {})
@@ -165,6 +170,27 @@ def read_package(path: str) -> PbitPackage:
                            and name.endswith(".json")), None)
         if theme_name:
             parts["theme"] = decode_json(archive.read(names[theme_name]))
+
+        # Пользовательская тема лежит рядом с картинками отчёта. В Layout
+        # хранится только её имя, поэтому выбираем JSON, совпадающий с
+        # ``Layout.theme``, иначе — первый файл темы.
+        layout_theme = ""
+        if isinstance(parts.get("layout"), dict):
+            layout_theme = str(parts["layout"].get("theme") or "").casefold()
+        custom_names = [
+            raw for raw in archive.namelist()
+            if normalize_name(raw).startswith(RESOURCE_PREFIX)
+            and normalize_name(raw).endswith(".json")
+        ]
+        ordered_names = [raw for raw in custom_names
+                         if layout_theme and layout_theme in normalize_name(raw)]
+        ordered_names += [raw for raw in custom_names
+                          if raw not in ordered_names]
+        for custom_name in ordered_names:
+            candidate = decode_json(archive.read(custom_name))
+            if candidate.get("visualStyles") or candidate.get("dataColors"):
+                parts["custom_theme"] = candidate
+                break
 
         # Логотип и другие картинки отчёта лежат в RegisteredResources:
         # в макете они показываются как в самом отчёте.

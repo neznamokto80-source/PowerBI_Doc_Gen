@@ -278,6 +278,12 @@ _STYLE = """
   .mockup-button{display:flex;align-items:center;justify-content:center;
     height:100%;border:1px solid #b9c2f0;border-radius:3px;background:#eef2ff;
     color:#1f2430;font-size:9px;padding:0 6px;overflow:hidden}
+  .mockup-nav{display:flex;align-items:stretch;gap:3px;height:100%;
+    overflow:hidden;padding:1px}
+  .mockup-nav-button{display:flex;align-items:center;justify-content:center;
+    flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;border-radius:3px;padding:0 5px;line-height:1.2}
+  .mockup-nav-button.is-active{font-weight:600}
   .mockup-placeholder{display:flex;align-items:center;justify-content:center;
     height:100%;color:#9aa3b2;font-size:16px}
   .pbi-toc{background:#fff;border:1px solid #dfe3e8;border-radius:10px;padding:16px 14px;
@@ -442,14 +448,43 @@ _MOCKUP_SCRIPT = """
       item.classList.remove('is-active');
     });
     if(!reset){chip.classList.add('is-active');}
-    var hidden=(chip.getAttribute('data-hidden')||'').split(' ')
+    // Группа закладок: одно нажатие переключает на следующее состояние.
+    var states=null;
+    try{states=JSON.parse(chip.getAttribute('data-states')||'null');}
+    catch(e){states=null;}
+    var hidden=[];
+    var shown=[];
+    var suppress=false;
+    if(states&&states.length){
+      var index=parseInt(chip.getAttribute('data-cycle')||'-1',10);
+      if(isNaN(index)){index=-1;}
+      // Сразу берём следующее состояние: data-cycle хранит текущее.
+      index=(index+1)%states.length;
+      var state=states[index];
+      chip.setAttribute('data-cycle',String(index));
+      hidden=state.h||[];
+      shown=state.s||[];
+      suppress=!!state.x;
+    }else{
+      hidden=(chip.getAttribute('data-hidden')||'').split(' ')
+        .filter(Boolean);
+      shown=(chip.getAttribute('data-shown')||'').split(' ')
+        .filter(Boolean);
+      suppress=chip.getAttribute('data-suppress')==='1';
+      // Одиночная закладка сбрасывает группы к их исходному состоянию.
+      page.querySelectorAll('.mockup-bookmark[data-states]').forEach(
+        function(item){
+          item.setAttribute('data-cycle',item.getAttribute('data-start')||'-1');
+        });
+    }
+    // Каждая закладка меняет только свои targets: выбор в другой группе
+    // (например, all/closed) не сбрасывается кликом по graff/matrix.
+    var targets=(chip.getAttribute('data-targets')||'').split(' ')
       .filter(Boolean);
-    var shown=(chip.getAttribute('data-shown')||'').split(' ')
-      .filter(Boolean);
-    var suppress=chip.getAttribute('data-suppress')==='1';
     page.querySelectorAll('.mockup-box').forEach(function(box){
       var id=box.getAttribute('data-bookmark')||'';
       var off=box.getAttribute('data-base-hidden')==='1';
+      if(!reset&&targets.length&&targets.indexOf(id)===-1){return;}
       if(!suppress&&hidden.indexOf(id)!==-1){off=true;}
       if(!suppress&&shown.indexOf(id)!==-1){off=false;}
       box.classList.toggle('mockup-off',off);

@@ -5,7 +5,7 @@
 Подробное описание архитектуры — в
 [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-Модулей: **68**, функций и методов: **982**, из них без докстринга в коде (описание строится по коду): **482**.
+Модулей: **72**, функций и методов: **1030**, из них без докстринга в коде (описание строится по коду): **494**.
 
 ## Как обновлять
 
@@ -32,11 +32,11 @@ python tools/gen_module_docs.py
 ## Оглавление по пакетам
 
 - [`(корень)`](modules/index.md) — 2
-- [`core/`](modules/core/index.md) — 29
+- [`core/`](modules/core/index.md) — 31
 - [`gui/`](modules/gui/index.md) — 7
   - [`gui/views/`](modules/gui/views/index.md) — 10
-- [`tests/`](modules/tests/index.md) — 18
-- [`tools/`](modules/tools/index.md) — 2
+- [`tests/`](modules/tests/index.md) — 19
+- [`tools/`](modules/tools/index.md) — 3
 
 ## Архитектура
 
@@ -59,10 +59,10 @@ python tools/gen_module_docs.py
 | Пакет | Файлов | Назначение |
 | --- | --- | --- |
 | `(корень)` | 2 | Точка входа интерфейса: `run_gui.py`. |
-| `core` | 29 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
+| `core` | 31 | Ядро PowerBI DocGen: разбор файлов Power BI и подготовка документации. |
 | `gui` | 17 | Интерфейс PowerBI DocGen (PyQt5). |
-| `tests` | 18 | Тесты PowerBI DocGen. |
-| `tools` | 2 | Пакет проекта |
+| `tests` | 19 | Тесты PowerBI DocGen. |
+| `tools` | 3 | Пакет проекта |
 
 ## Покрытие докстрингами
 
@@ -70,13 +70,13 @@ python tools/gen_module_docs.py
 
 | Модуль | Без описания | Всего функций |
 | --- | --- | --- |
-| `core/schema.py` | 32 | 56 |
+| `core/schema.py` | 32 | 58 |
 | `core/diff.py` | 31 | 51 |
 | `core/snapshot.py` | 30 | 37 |
 | `gui/context.py` | 27 | 29 |
-| `core/mockup_positional.py` | 26 | 46 |
+| `core/mockup_positional.py` | 26 | 51 |
 | `tools/gen_module_docs.py` | 21 | 38 |
-| `gui/views/docs.py` | 17 | 32 |
+| `gui/views/docs.py` | 17 | 33 |
 | `gui/views/diff.py` | 15 | 25 |
 | `gui/views/settings.py` | 14 | 16 |
 | `tests/test_exports.py` | 14 | 31 |
@@ -110,11 +110,13 @@ python tools/gen_module_docs.py
 | [`core/pbit_reader.py`](modules/core/pbit_reader.md) | Чтение пакета ``.pbit``. |
 | [`core/pbit_report.py`](modules/core/pbit_report.md) | Разбор слоя отчёта ``.pbit`` — часть ``Report/Layout``. |
 | [`core/pbix_reader.py`](modules/core/pbix_reader.md) | Адаптер ``.pbix`` → :class:`ModelDoc` на основе ``pbixray``. |
+| [`core/powerbi_icons_data.py`](modules/core/powerbi_icons_data.md) | SVG-пути значков, снятые с присланной таблицы иконок Power BI. |
 | [`core/rename_map.py`](modules/core/rename_map.md) | Постоянная карта подтверждённых переименований. |
 | [`core/schema.py`](modules/core/schema.md) | Единый контракт результата анализа Power BI. |
 | [`core/severity.py`](modules/core/severity.md) | Классификация изменений по критичности. |
 | [`core/snapshot.py`](modules/core/snapshot.md) | Снапшот разбора в JSON: хранение модели и сравнение версий по файлам. |
 | [`core/textdiff.py`](modules/core/textdiff.md) | Семантический diff выражений DAX и M. |
+| [`core/visual_icons.py`](modules/core/visual_icons.md) | Иконки визуалов Power BI для макета листа. |
 | [`gui/__init__.py`](modules/gui/__init__.md) | Интерфейс PowerBI DocGen (PyQt5). |
 | [`gui/context.py`](modules/gui/context.md) | Общее состояние приложения: тема, текущий результат, путь к файлу. |
 | [`gui/log_panel.py`](modules/gui/log_panel.md) | Журнал работы: общая панель внизу окна. |
@@ -151,5 +153,7 @@ python tools/gen_module_docs.py
 | [`tests/test_release.py`](modules/tests/test_release.md) | Критичность, риски публикации, аудит, карта переименований и CI-гейт. |
 | [`tests/test_sample_integration.py`](modules/tests/test_sample_integration.md) | Проверка на реальном шаблоне Power BI. |
 | [`tests/test_sections.py`](modules/tests/test_sections.md) | Разделы документа после объединения источников и связей. |
+| [`tests/test_theme.py`](modules/tests/test_theme.md) | Тема отчёта: пользовательская тема, её фон и палитра диаграмм. |
 | [`tools/gen_app_icon.py`](modules/tools/gen_app_icon.md) | Иконки приложения из ``assets/PowerBI_Doc_Gen_icon.svg``. |
 | [`tools/gen_module_docs.py`](modules/tools/gen_module_docs.md) | Генератор технической документации по всем Python-модулям проекта. |
+| [`tools/preview_mockup_icons.py`](modules/tools/preview_mockup_icons.md) | Предпросмотр макета с иконками визуалов Power BI. |

@@ -676,7 +676,7 @@ def _page_hidden(config: Dict[str, Any]) -> bool
 def _truthy(value: Any) -> bool
 ```
 
-Вспомогательная функция «truthy». Принимает: `value`. Возвращает `bool`. Вызывает: `_string`. Вызывается из: `_bool_prop`, `_expression_is_parameter`, `_parse_bookmarks`, `_parse_columns`, `_parse_measures`. Структура: ветвлений: 2, строк: 6.
+Вспомогательная функция «truthy». Принимает: `value`. Возвращает `bool`. Вызывает: `_string`. Вызывается из: `_bool_prop`, `_expression_is_parameter`, `_parse_bookmark_item`, `_parse_columns`, `_parse_measures`. Структура: ветвлений: 2, строк: 6.
 
 ## `_props_of()`
 
@@ -706,7 +706,7 @@ def _expr_value(node: Any) -> Any
 def _number_prop(node: Any, default: float=0.0) -> float
 ```
 
-Вспомогательная функция «number prop». Принимает: `node`, `default`. Возвращает `float`. Вызывает: `_expr_value`, `_string`. Вызывается из: `_slicer_style`, `_visual_style`. Структура: ветвлений: 1, строк: 9.
+Вспомогательная функция «number prop». Принимает: `node`, `default`. Возвращает `float`. Вызывает: `_expr_value`, `_string`. Вызывается из: `_navigator_style`, `_slicer_style`, `_visual_style`. Структура: ветвлений: 1, строк: 9.
 
 ## `_bool_prop()`
 
@@ -716,7 +716,7 @@ def _number_prop(node: Any, default: float=0.0) -> float
 def _bool_prop(node: Any, default: bool=True) -> bool
 ```
 
-Вспомогательная функция «bool prop». Принимает: `node`, `default`. Возвращает `bool`. Вызывает: `_expr_value`, `_truthy`. Вызывается из: `_visual_style`. Структура: ветвлений: 1, строк: 3.
+Вспомогательная функция «bool prop». Принимает: `node`, `default`. Возвращает `bool`. Вызывает: `_expr_value`, `_truthy`. Вызывается из: `_navigator_style`, `_visual_style`. Структура: ветвлений: 1, строк: 3.
 
 ## `_color_prop()`
 
@@ -791,6 +791,40 @@ def _style_props(config: Dict[str, Any], name: str) -> Dict[str, Any]
 ```
 
 Свойства объекта оформления из ``vcObjects`` (приоритет) или ``objects``.
+
+## `_selector_props()`
+
+*Сигнатура:*
+
+```python
+def _selector_props(config: Dict[str, Any], name: str, selector: str) -> Dict[str, Any]
+```
+
+Свойства объекта оформления для состояния ``default``/``selected``.
+
+## `_navigator_group()`
+
+*Сигнатура:*
+
+```python
+def _navigator_group(config: Dict[str, Any]) -> Tuple[str, str]
+```
+
+Группа и выбранная закладка навигатора из ``objects.bookmarks``.
+
+## `_navigator_style()`
+
+*Сигнатура:*
+
+```python
+def _navigator_style(config: Dict[str, Any]) -> Dict[str, Any]
+```
+
+Оформление кнопок навигатора закладок/страниц.
+
+У навигатора цвета заданы не в первом элементе ``fill``/``text``, а в
+селекторах ``default`` и ``selected``. Без их разбора кнопки теряли
+фон и цвет текста, хотя в Power BI они настроены.
 
 ## `_data_colors()`
 
@@ -870,6 +904,16 @@ def _bookmark_filters(node: Any) -> int
 
 Сколько фильтров хранит закладка в узле ``filters``.
 
+## `_parse_bookmark_item()`
+
+*Сигнатура:*
+
+```python
+def _parse_bookmark_item(item: Dict[str, Any], report: ReportDoc, pages: Dict[str, PageDoc], visuals: Dict[str, VisualDoc], page_visuals: Dict[str, Dict[str, VisualDoc]], parent: Any=None, depth: int=0) -> BookmarkDoc
+```
+
+Одна закладка или группа: состояние, дочерние закладки, агрегаты.
+
 ## `_parse_bookmarks()`
 
 *Сигнатура:*
@@ -878,12 +922,22 @@ def _bookmark_filters(node: Any) -> int
 def _parse_bookmarks(layout: Dict[str, Any], report: ReportDoc) -> None
 ```
 
-Закладки отчёта: лист, видимость визуалов и фильтры.
+Закладки отчёта: группы, их дочерние закладки, видимость и фильтры.
 
-В legacy-Layout они лежат в ``Layout.config.bookmarks``. Визуал в
-закладке адресуется ``config.name`` контейнера, лист — ``section.name``;
-``display.mode`` равен ``hidden`` или ``visible`` только у тех визуалов,
-чью видимость закладка меняет.
+В legacy-Layout они лежат в ``Layout.config.bookmarks`` вложенным
+списком: у группы есть ``children``, но нет собственного
+``explorationState``. Поэтому обход рекурсивный, а группа хранит
+объединённые изменения своих состояний.
+
+## `_populate_navigators()`
+
+*Сигнатура:*
+
+```python
+def _populate_navigators(report: ReportDoc) -> None
+```
+
+Подставить имена закладок/страниц в навигаторы после их разбора.
 
 ## `parse_report()`
 

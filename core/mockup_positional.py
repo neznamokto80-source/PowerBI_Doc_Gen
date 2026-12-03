@@ -16,11 +16,13 @@
 from __future__ import annotations
 
 import html
+import json
 from dataclasses import dataclass, field
 from typing import Dict, List, Sequence, Tuple
 
 from core.schema import (
     DEFAULT_PALETTE,
+    BookmarkDoc,
     PageDoc,
     VisualDoc,
     grid_anchor,
@@ -181,6 +183,22 @@ class Box:
     items: List[str] = field(default_factory=list)
     # Закладки, переключающие видимость блока (бейдж «по закладке»).
     bookmarks: List[str] = field(default_factory=list)
+    # Навигатор закладок/страниц: имена кнопок и оформление из Layout.
+    navigator_items: List[str] = field(default_factory=list)
+    navigator_kind: str = ""
+    navigator_selected: str = ""
+    nav_background: str = ""
+    nav_background_alpha: float = 0.1
+    nav_selected_background: str = ""
+    nav_selected_alpha: float = 0.0
+    nav_text_color: str = ""
+    nav_selected_text_color: str = ""
+    nav_font_size: float = 0.0
+    nav_outline_color: str = ""
+    nav_outline_alpha: float = 1.0
+    nav_outline_show: bool = True
+    # На листе есть фон: визуалы без своего фона его пропускают.
+    page_background: bool = False
     filters: List[Tuple[str, str, str]] = field(default_factory=list)
     # Срез: режим, ориентация (плитки), диапазон дат и подписи плиток.
     slicer_mode: str = ""
@@ -297,10 +315,24 @@ def page_boxes(page: PageDoc,
             text_align=visual.body_align,
             text_size=visual.text_size,
             shape_fill=visual.fill_color or visual.outline_color,
-            palette=list(visual.palette),
+            palette=list(visual.palette) or list(page.data_colors),
+            page_background=bool(page.background or page.background_image),
             roles=roles,
             items=list(visual.active_items),
             bookmarks=list(visual.bookmarks),
+            navigator_items=list(visual.navigator_items),
+            navigator_kind=visual.navigator_kind,
+            navigator_selected=visual.navigator_selected,
+            nav_background=visual.nav_background,
+            nav_background_alpha=visual.nav_background_alpha,
+            nav_selected_background=visual.nav_selected_background,
+            nav_selected_alpha=visual.nav_selected_alpha,
+            nav_text_color=visual.nav_text_color,
+            nav_selected_text_color=visual.nav_selected_text_color,
+            nav_font_size=visual.nav_font_size,
+            nav_outline_color=visual.nav_outline_color,
+            nav_outline_alpha=visual.nav_outline_alpha,
+            nav_outline_show=visual.nav_outline_show,
             filters=[(item.entity, item.property_name, item.condition)
                      for item in visual.filters[:4]],
             slicer_mode=(visual.slicer_mode or visual.selection_mode),
@@ -706,6 +738,39 @@ def _text_body(box: Box) -> str:
     return f'<div class="mockup-text"{style}>{text}</div>'
 
 
+def _navigator_body(box: Box) -> str:
+    """Кнопки навигатора закладок/страниц с именами из файлов.
+
+    Фон, цвет текста и прозрачность берутся из селекторов ``default`` и
+    ``selected`` оформления навигатора; если настроек нет — остаются
+    нейтральные значения, чтобы кнопки были читаемы.
+    """
+    if not box.navigator_items:
+        return _button_body(box)
+    background = _rgba(box.nav_background or "#605e5c",
+                       box.nav_background_alpha)
+    selected_background = _rgba(
+        box.nav_selected_background or (box.nav_background or "#118dff"),
+        box.nav_selected_alpha)
+    text_color = box.nav_text_color or "#252423"
+    selected_text = box.nav_selected_text_color or text_color
+    outline = (f"1px solid {_rgba(box.nav_outline_color, box.nav_outline_alpha)}"
+               if box.nav_outline_show and box.nav_outline_color else "none")
+    size = box.nav_font_size or 12.0
+    buttons = []
+    for name in box.navigator_items:
+        active = name == box.navigator_selected
+        buttons.append(
+            '<span class="mockup-nav-button'
+            f'{" is-active" if active else ""}" '
+            f'style="background:{selected_background if active else background};'
+            f'color:{selected_text if active else text_color};'
+            f'border:{outline};font-size:{size:g}px">{_escape(name)}</span>')
+    kind = (box.navigator_kind or "navigator").casefold()
+    return (f'<div class="mockup-nav mockup-nav-{_escape(kind)}">'
+            f'{"".join(buttons)}</div>')
+
+
 def _button_body(box: Box) -> str:
     """Кнопка действия или навигатор: подпись, иначе стрелка."""
     label = (box.text or "").strip()
@@ -720,7 +785,9 @@ def _placeholder_body(box: Box) -> str:
 
 def _body_html(box: Box) -> str:
     kind = (box.visual_type or "").casefold()
-    if kind in {"actionbutton", "pagenavigator", "button"}:
+    if kind in {"bookmarknavigator", "pagenavigator"}:
+        body = _navigator_body(box)
+    elif kind in {"actionbutton", "button"}:
         body = _button_body(box)
     elif box.family == "text":
         body = _text_body(box)
@@ -761,7 +828,9 @@ def _render_box(box: Box, grid: bool) -> str:
     # по умолчанию. Прозрачными остаются только текст, фигура и группа.
     if box.background:
         background = _rgba(box.background, box.background_alpha)
-    elif box.family in {"text", "image", "group"}:
+    elif box.family in {"text", "image", "group"} or box.page_background:
+        # Фон листа (цвет или картинка темы) должен просвечивать через
+        # визуалы — так же, как в Power BI.
         background = "transparent"
     else:
         background = "rgba(255,255,255,1)"
@@ -794,17 +863,107 @@ def _render_box(box: Box, grid: bool) -> str:
     )
 
 
+def _group_descendants(page: PageDoc, visual_id: str) -> List[str]:
+    """ID всех вложенных визуалов группы."""
+    result: List[str] = []
+    for child in page.children_of(visual_id):
+        if child.internal_id:
+            result.append(child.internal_id)
+        result.extend(_group_descendants(page, child.visual_id))
+    return result
+
+
+def _apply_alternative_groups(page: PageDoc, bookmark: BookmarkDoc,
+                              states: List[dict]) -> None:
+    """Связать состояния группы с альтернативными группами листа.
+
+    В ``all/closed`` сами закладки меняют только фильтры, а на листе есть
+    две наложенные группы ``All`` и ``Closed`` с графиками и таблицами.
+    Если закладка ссылается на несколько групп, показываем группу по
+    порядку слоя: первое состояние — первую, второе — вторую.
+    """
+    targets = set(bookmark.targets)
+    groups = sorted(
+        (visual for visual in page.visuals
+         if visual.is_group and visual.internal_id in targets),
+        key=lambda visual: (visual.z, visual.y, visual.x, visual.visual_id),
+    )
+    if len(groups) < 2 or len(groups) != len(states):
+        return
+    descendants = [_group_descendants(page, group.visual_id)
+                   for group in groups]
+    for index, state in enumerate(states):
+        for group_index, ids in enumerate(descendants):
+            target = "s" if group_index == index else "h"
+            for visual_id in ids:
+                if visual_id not in state[target]:
+                    state[target].append(visual_id)
+
+
+def _bookmark_state_index(page: PageDoc, states: List[dict]) -> int:
+    """Индекс состояния группы, совпадающего с исходной видимостью.
+
+    Нужен, чтобы первое нажатие сразу переключало на другое состояние, а
+    не применяло уже показанное (иначе группа «срабатывает» со второго
+    клика).
+    """
+    base_hidden = {visual.internal_id for visual in page.visuals
+                   if visual.hidden}
+    for index, state in enumerate(states):
+        changed = (any(visual_id not in base_hidden
+                       for visual_id in state.get("h", []))
+                   or any(visual_id in base_hidden
+                          for visual_id in state.get("s", [])))
+        if not changed:
+            return index
+    return -1
+
+
 def _bookmark_chips(page: PageDoc) -> str:
     """Переключатель закладок под листом: клик меняет видимость блоков.
 
     Состояние отчёта хранится в ``data-base-hidden`` блоков; закладка
     добавляет свои ``data-hidden``/``data-shown``, поэтому переключение
-    между закладками не накапливает прошлые изменения.
+    между закладками не накапливает прошлые изменения. Группа хранит
+    несколько состояний и переключает их по кругу.
     """
     if not page.bookmarks:
         return ""
     chips: List[str] = []
-    for bookmark in page.bookmarks:
+    for bookmark in page.bookmark_controls:
+        if bookmark.is_group:
+            states = [
+                {
+                    "h": list(state.hidden_visuals),
+                    "s": list(state.shown_visuals),
+                    "x": bool(state.suppress_display
+                              and not state.hidden_visuals
+                              and not state.shown_visuals),
+                }
+                for state in bookmark.leaf_bookmarks
+            ]
+            _apply_alternative_groups(page, bookmark, states)
+            start = _bookmark_state_index(page, states)
+            names = " / ".join(state.display_name
+                               for state in bookmark.leaf_bookmarks)
+            title = f"Группа закладок: {names}. Нажмите, чтобы переключить"
+            # На кнопке — только имя родительской группы.
+            label = bookmark.display_name or bookmark.name
+            targets: List[str] = []
+            for value in bookmark.targets:
+                if value and value not in targets:
+                    targets.append(value)
+            for state in states:
+                for value in state["h"] + state["s"]:
+                    if value not in targets:
+                        targets.append(value)
+            chips.append(
+                f'<button type="button" class="mockup-bookmark" '
+                f'data-states="{_escape(json.dumps(states, ensure_ascii=False))}" '
+                f'data-cycle="{start}" data-start="{start}" '
+                f'data-targets="{_escape(" ".join(targets))}" '
+                f'title="{_escape(title)}">{_escape(label)}</button>')
+            continue
         details: List[str] = []
         if bookmark.hidden_visuals:
             details.append(
@@ -821,10 +980,16 @@ def _bookmark_chips(page: PageDoc) -> str:
                     if bookmark.suppress_display
                     and not bookmark.hidden_visuals
                     and not bookmark.shown_visuals else "")
+        targets: List[str] = []
+        for value in (bookmark.targets + bookmark.hidden_visuals
+                      + bookmark.shown_visuals):
+            if value and value not in targets:
+                targets.append(value)
         chips.append(
             f'<button type="button" class="mockup-bookmark" '
             f'data-hidden="{_escape(" ".join(bookmark.hidden_visuals))}" '
-            f'data-shown="{_escape(" ".join(bookmark.shown_visuals))}"'
+            f'data-shown="{_escape(" ".join(bookmark.shown_visuals))}" '
+            f'data-targets="{_escape(" ".join(targets))}"'
             f"{suppress} title=\"{_escape(title)}\">"
             f"{_escape(bookmark.display_name or bookmark.name)}</button>")
     chips.append('<button type="button" class="mockup-bookmark '
@@ -844,6 +1009,35 @@ def _group_anchor(page: PageDoc, visual: VisualDoc) -> str:
         f'width:{width:.2f}%;height:{height:.2f}%"></span>')
 
 
+def _canvas_background(page: PageDoc) -> str:
+    """CSS фона листа: цвет и картинка темы с её масштабом."""
+    styles: List[str] = []
+    if page.background:
+        styles.append("background:"
+                      f"{_rgba(page.background, page.background_alpha)}")
+    if not page.background_image:
+        return ";".join(styles)
+    # Одинарные кавычки: весь style записан в атрибут с двойными, иначе
+    # data: URL обрывает атрибут и background-image не применяется.
+    image = page.background_image.replace("'", "%27")
+    alpha = max(0.0, min(1.0, page.background_image_alpha))
+    layers: List[str] = []
+    if alpha < 1:
+        layers.append("linear-gradient("
+                      f"{_rgba(page.background or '#ffffff', 1 - alpha)},"
+                      f"{_rgba(page.background or '#ffffff', 1 - alpha)})")
+    layers.append(f"url('{image}')")
+    scaling = (page.background_image_scaling or "").casefold()
+    size = {"fit": "contain", "fill": "cover",
+            "stretch": "100% 100%", "tile": "auto"}.get(scaling, "contain")
+    repeat = "repeat" if scaling == "tile" else "no-repeat"
+    styles.append(f"background-image:{','.join(layers)}")
+    styles.append(f"background-size:{size}")
+    styles.append(f"background-repeat:{repeat}")
+    styles.append("background-position:center")
+    return ";".join(styles)
+
+
 def render_html(page: PageDoc, grid: bool = True) -> str:
     """HTML-контейнер позиционного макета листа.
 
@@ -855,9 +1049,9 @@ def render_html(page: PageDoc, grid: bool = True) -> str:
         return '<p class="mockup-note">На листе нет визуальных элементов.</p>'
     canvas_style = (f"aspect-ratio:{page.width or 1280:g} / "
                     f"{page.height or 720:g}")
-    if page.background:
-        canvas_style += (";background:"
-                         f"{_rgba(page.background, page.background_alpha)}")
+    background = _canvas_background(page)
+    if background:
+        canvas_style += f";{background}"
     parts: List[str] = [
         f'<div class="mockup-page" data-page="{_escape(page.page_id)}">',
         f'<div class="mockup-canvas" style="{canvas_style}">',

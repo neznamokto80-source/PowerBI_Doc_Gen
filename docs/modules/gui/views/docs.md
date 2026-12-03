@@ -15,12 +15,13 @@
 **Стандартная библиотека:**
 
 - `from __future__ import annotations`
+- `import base64`
 - `from typing import Dict`
 
 **Внешние пакеты:**
 
 - `from PyQt5.QtCore import QRectF, Qt, pyqtSignal`
-- `from PyQt5.QtGui import QColor, QPainter, QPen`
+- `from PyQt5.QtGui import QColor, QImage, QPainter, QPen`
 - `from PyQt5.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QStackedWidget, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget`
 
 **Модули проекта:**
@@ -60,7 +61,7 @@
 def __init__(self, parent=None)
 ```
 
-Вспомогательная функция «init»: инициализирует. Принимает: `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 8.
+Вспомогательная функция «init»: инициализирует. Принимает: `parent`. Ничего не возвращает. Вызывает: `__init__`. Структура: строк: 9.
 
 #### `set_page()`
 
@@ -70,7 +71,7 @@ def __init__(self, parent=None)
 def set_page(self, page) -> None
 ```
 
-Функция «set page»: устанавливает. Принимает: `page`. Возвращает `None`. Вызывает: `page_boxes`, `_layout_rects`. Вызывается из: `show_page`. Структура: ветвлений: 1, строк: 5.
+Функция «set page»: устанавливает. Принимает: `page`. Возвращает `None`. Вызывает: `page_boxes`, `_layout_rects`. Вызывается из: `show_page`. Структура: ветвлений: 1, строк: 6.
 
 #### `highlight()`
 
@@ -142,6 +143,16 @@ def mousePressEvent(self, event) -> None
 
 Функция «mousePressEvent». Принимает: `event`. Возвращает `None`. Вызывает: `_ordered`, `_button_rects`, `_effective_z`, `mousePressEvent`. Структура: ветвлений: 3, циклов: 1, строк: 20.
 
+#### `_paint_page_background()`
+
+*Сигнатура:*
+
+```python
+def _paint_page_background(self, painter: QPainter) -> None
+```
+
+Цвет и картинка фона листа из темы — как в HTML-макете.
+
 #### `paintEvent()`
 
 *Сигнатура:*
@@ -150,7 +161,7 @@ def mousePressEvent(self, event) -> None
 def paintEvent(self, event) -> None
 ```
 
-Функция «paintEvent». Что делает: создаёт `QPainter`, `QColor`, `QPen`. Принимает: `event`. Возвращает `None`. Вызывает: `_layout_rects`, `_ordered`, `_button_rects`, `save`. Структура: ветвлений: 3, циклов: 1, строк: 47.
+Функция «paintEvent». Что делает: создаёт `QPainter`, `QColor`, `QPen`. Принимает: `event`. Возвращает `None`. Вызывает: `_paint_page_background`, `_layout_rects`, `_ordered`, `_button_rects`, `save`. Структура: ветвлений: 4, циклов: 1, строк: 53.
 
 ## Класс `DocsPanel`
 

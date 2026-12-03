@@ -19,6 +19,8 @@
 **Модули проекта:**
 
 - from [`core.document`](../core/document.md) import build_sections
+- from [`core.mockup_positional`](../core/mockup_positional.md) import _apply_alternative_groups, render_html
+- from [`core.schema`](../core/schema.md) import BookmarkDoc, PageDoc, VisualDoc
 
 ## `test_bookmark_parsed_with_page_visibility_and_filters()`
 
@@ -59,6 +61,46 @@ def test_no_bookmark_section_without_bookmarks(sample_result)
 ```
 
 У отчёта без закладок раздела нет.
+
+## `test_bookmark_group_and_children_are_parsed()`
+
+*Сигнатура:*
+
+```python
+def test_bookmark_group_and_children_are_parsed(grouped_bookmark_result)
+```
+
+Группа без своего состояния не теряется, а получает детей.
+
+## `test_mockup_shows_only_group_control()`
+
+*Сигнатура:*
+
+```python
+def test_mockup_shows_only_group_control(grouped_bookmark_result)
+```
+
+На макете один переключатель группы, без дочерних кнопок.
+
+## `test_alternative_groups_switch_by_layer()`
+
+*Сигнатура:*
+
+```python
+def test_alternative_groups_switch_by_layer()
+```
+
+Закладка с несколькими группами переключает их, не трогая остальное.
+
+## `test_bookmark_group_in_document_has_children()`
+
+*Сигнатура:*
+
+```python
+def test_bookmark_group_in_document_has_children(grouped_bookmark_result)
+```
+
+В разделе документа группа стоит над своими составляющими.
 
 ## Кто использует
 

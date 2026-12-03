@@ -1514,6 +1514,89 @@ def _style_props(config: Dict[str, Any], name: str) -> Dict[str, Any]:
     return {}
 
 
+def _selector_props(config: Dict[str, Any], name: str,
+                    selector: str) -> Dict[str, Any]:
+    """Свойства объекта оформления для состояния ``default``/``selected``."""
+    for container in _style_containers(config):
+        for block_name in ("vcObjects", "objects"):
+            block = container.get(block_name)
+            if not isinstance(block, dict):
+                continue
+            items = block.get(name)
+            if not isinstance(items, list):
+                continue
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                found = item.get("selector")
+                selected = (found.get("id") if isinstance(found, dict)
+                            else "")
+                properties = item.get("properties")
+                if (selected == selector
+                        and isinstance(properties, dict)):
+                    return properties
+    return {}
+
+
+def _navigator_group(config: Dict[str, Any]) -> Tuple[str, str]:
+    """Группа и выбранная закладка навигатора из ``objects.bookmarks``."""
+    properties = _style_props(config, "bookmarks")
+    group = _unquote(_expr_value(properties.get("bookmarkGroup")) or "")
+    selected = _unquote(_expr_value(properties.get("selectedBookmark")) or "")
+    return group, selected
+
+
+def _navigator_style(config: Dict[str, Any]) -> Dict[str, Any]:
+    """Оформление кнопок навигатора закладок/страниц.
+
+    У навигатора цвета заданы не в первом элементе ``fill``/``text``, а в
+    селекторах ``default`` и ``selected``. Без их разбора кнопки теряли
+    фон и цвет текста, хотя в Power BI они настроены.
+    """
+    style: Dict[str, Any] = {
+        "nav_background": "", "nav_background_alpha": 0.1,
+        "nav_selected_background": "", "nav_selected_alpha": 0.0,
+        "nav_text_color": "", "nav_selected_text_color": "",
+        "nav_font_size": 0.0, "nav_outline_color": "",
+        "nav_outline_alpha": 1.0, "nav_outline_show": True,
+    }
+    default_fill = _selector_props(config, "fill", "default")
+    if default_fill:
+        hex_color, theme = _color_prop(default_fill.get("fillColor"))
+        style["nav_background"] = (hex_color
+                                   or (f"theme:{theme}" if theme else ""))
+        transparency = _number_prop(default_fill.get("transparency"), 90.0)
+        style["nav_background_alpha"] = max(0.0, min(1.0, 1 - transparency / 100))
+    selected_fill = _selector_props(config, "fill", "selected")
+    if selected_fill:
+        hex_color, theme = _color_prop(selected_fill.get("fillColor"))
+        if hex_color or theme:
+            style["nav_selected_background"] = (
+                hex_color or f"theme:{theme}")
+        transparency = _number_prop(selected_fill.get("transparency"), 100.0)
+        style["nav_selected_alpha"] = max(0.0, min(1.0, 1 - transparency / 100))
+    default_text = _selector_props(config, "text", "default")
+    if default_text:
+        style["nav_font_size"] = _number_prop(default_text.get("fontSize"), 0.0)
+        hex_color, theme = _color_prop(default_text.get("fontColor"))
+        style["nav_text_color"] = (hex_color
+                                   or (f"theme:{theme}" if theme else ""))
+    selected_text = _selector_props(config, "text", "selected")
+    if selected_text:
+        hex_color, theme = _color_prop(selected_text.get("fontColor"))
+        style["nav_selected_text_color"] = (
+            hex_color or (f"theme:{theme}" if theme else ""))
+    outline = _selector_props(config, "outline", "default")
+    if outline:
+        hex_color, theme = _color_prop(outline.get("color"))
+        style["nav_outline_color"] = (hex_color
+                                      or (f"theme:{theme}" if theme else ""))
+        transparency = _number_prop(outline.get("transparency"), 0.0)
+        style["nav_outline_alpha"] = max(0.0, min(1.0, 1 - transparency / 100))
+        style["nav_outline_show"] = _bool_prop(outline.get("show"), True)
+    return style
+
+
 def _data_colors(config: Dict[str, Any]) -> List[str]:
     """Цвета точек данных из ``objects.dataPoint`` — палитра диаграммы."""
     colors: List[str] = []
@@ -1553,6 +1636,11 @@ def _visual_style(config: Dict[str, Any]) -> Dict[str, Any]:
         "body_align": "",
         "fill_color": "",
         "outline_color": "", "palette": [],
+        "nav_background": "", "nav_background_alpha": 0.1,
+        "nav_selected_background": "", "nav_selected_alpha": 0.0,
+        "nav_text_color": "", "nav_selected_text_color": "",
+        "nav_font_size": 0.0, "nav_outline_color": "",
+        "nav_outline_alpha": 1.0, "nav_outline_show": True,
     }
     background = _style_props(config, "background")
     if background:
@@ -1590,6 +1678,7 @@ def _visual_style(config: Dict[str, Any]) -> Dict[str, Any]:
         style["text_size"] = (_number_prop(text.get("fontSize"))
                               or _text_run_size(text))
     style["palette"] = _data_colors(config)
+    style.update(_navigator_style(config))
     return style
 
 
@@ -1724,13 +1813,142 @@ def _bookmark_filters(node: Any) -> int:
             + (len(by_expr) if isinstance(by_expr, list) else 0))
 
 
-def _parse_bookmarks(layout: Dict[str, Any], report: ReportDoc) -> None:
-    """Закладки отчёта: лист, видимость визуалов и фильтры.
+def _parse_bookmark_item(
+    item: Dict[str, Any],
+    report: ReportDoc,
+    pages: Dict[str, PageDoc],
+    visuals: Dict[str, VisualDoc],
+    page_visuals: Dict[str, Dict[str, VisualDoc]],
+    parent: Any = None,
+    depth: int = 0,
+) -> BookmarkDoc:
+    """Одна закладка или группа: состояние, дочерние закладки, агрегаты."""
+    state = _json_obj(item.get("explorationState"))
+    options = _json_obj(item.get("options"))
+    page_id = _string(state.get("activeSection"))
+    page = pages.get(page_id)
+    hidden: List[str] = []
+    shown: List[str] = []
+    filters = _bookmark_filters(state.get("filters"))
+    sections = state.get("sections")
+    if isinstance(sections, dict):
+        for section_id, section in sections.items():
+            if not isinstance(section, dict):
+                continue
+            filters += _bookmark_filters(section.get("filters"))
+            containers = section.get("visualContainers")
+            if not isinstance(containers, dict):
+                continue
+            section_visuals = page_visuals.get(_string(section_id), {})
+            for visual_id, entry in containers.items():
+                if not isinstance(entry, dict):
+                    continue
+                single = entry.get("singleVisual")
+                mode = ""
+                if isinstance(single, dict):
+                    display = single.get("display")
+                    if isinstance(display, dict):
+                        mode = _string(display.get("mode")).casefold()
+                visual_id = _string(visual_id)
+                if mode == "hidden":
+                    hidden.append(visual_id)
+                    continue
+                # В снимке закладки визуал без ``display`` (или с
+                # ``visible``) считается видимым: так Power BI показывает
+                # второй визуал пары, не записывая его режим явно.
+                if isinstance(single, dict) and mode in {"", "visible"}:
+                    visual = section_visuals.get(visual_id)
+                    if visual is not None and visual.hidden:
+                        shown.append(visual_id)
+    raw_targets = options.get("targetVisualNames")
+    targets = ([_string(value) for value in raw_targets]
+               if isinstance(raw_targets, list) else [])
+    children_raw = item.get("children")
+    children = [child for child in children_raw
+                if isinstance(child, dict)] if isinstance(children_raw, list) else []
+    bookmark = BookmarkDoc(
+        name=_string(item.get("name")),
+        display_name=((_string(item.get("displayName"))
+                       or _string(item.get("name"))).strip()),
+        page_id=page_id,
+        page_name=page.display_name if page is not None else "",
+        targets=targets,
+        hidden_visuals=hidden,
+        shown_visuals=shown,
+        changes_page=bool(page_id),
+        filter_count=filters,
+        suppress_data=_truthy(options.get("suppressData")),
+        suppress_display=_truthy(options.get("suppressDisplay")),
+        suppress_active_section=_truthy(
+            options.get("suppressActiveSection")),
+        group_name=(parent.display_name if parent is not None else ""),
+        is_group=bool(children),
+    )
+    report.bookmarks.append(bookmark)
+    if page is not None:
+        page.bookmarks.append(bookmark)
 
-    В legacy-Layout они лежат в ``Layout.config.bookmarks``. Визуал в
-    закладке адресуется ``config.name`` контейнера, лист — ``section.name``;
-    ``display.mode`` равен ``hidden`` или ``visible`` только у тех визуалов,
-    чью видимость закладка меняет.
+    # Бейдж на блоке показывает группу, а не отдельное состояние: на
+    # макете переключатель один и подписан именем группы.
+    badge = (parent.display_name if parent is not None
+             else bookmark.display_name)
+    for visual_id in hidden + shown:
+        visual = visuals.get(visual_id)
+        if visual is not None:
+            if badge not in visual.bookmarks:
+                visual.bookmarks.append(badge)
+
+    for child_raw in children:
+        child = _parse_bookmark_item(child_raw, report, pages, visuals,
+                                     page_visuals, bookmark, depth + 1)
+        bookmark.children.append(child)
+
+    if bookmark.children:
+        bookmark.is_group = True
+        for child in bookmark.children:
+            for source, target in (
+                (child.targets, bookmark.targets),
+                (child.hidden_visuals, bookmark.hidden_visuals),
+                (child.shown_visuals, bookmark.shown_visuals),
+            ):
+                for value in source:
+                    if value not in target:
+                        target.append(value)
+            bookmark.filter_count += child.filter_count
+            bookmark.changes_page = bookmark.changes_page or child.changes_page
+            bookmark.suppress_data = (bookmark.suppress_data
+                                     or child.suppress_data)
+            bookmark.suppress_display = (bookmark.suppress_display
+                                        or child.suppress_display)
+            bookmark.suppress_active_section = (
+                bookmark.suppress_active_section
+                or child.suppress_active_section)
+        if not bookmark.page_id:
+            first = next((child for child in bookmark.children
+                          if child.page_id), None)
+            if first is not None:
+                bookmark.page_id = first.page_id
+                bookmark.page_name = first.page_name
+        group_page = pages.get(bookmark.page_id)
+        if group_page is not None and bookmark not in group_page.bookmarks:
+            # Группа должна стоять перед своими дочерними закладками: на
+            # макете по ней строится один переключатель.
+            position = len(group_page.bookmarks)
+            for index, existing in enumerate(group_page.bookmarks):
+                if existing.group_name == bookmark.display_name:
+                    position = index
+                    break
+            group_page.bookmarks.insert(position, bookmark)
+    return bookmark
+
+
+def _parse_bookmarks(layout: Dict[str, Any], report: ReportDoc) -> None:
+    """Закладки отчёта: группы, их дочерние закладки, видимость и фильтры.
+
+    В legacy-Layout они лежат в ``Layout.config.bookmarks`` вложенным
+    списком: у группы есть ``children``, но нет собственного
+    ``explorationState``. Поэтому обход рекурсивный, а группа хранит
+    объединённые изменения своих состояний.
     """
     config = _json_obj(layout.get("config"))
     raw = config.get("bookmarks")
@@ -1745,74 +1963,33 @@ def _parse_bookmarks(layout: Dict[str, Any], report: ReportDoc) -> None:
                                    if visual.internal_id}
                     for page in report.pages}
     for item in raw:
-        if not isinstance(item, dict):
-            continue
-        state = _json_obj(item.get("explorationState"))
-        options = _json_obj(item.get("options"))
-        page_id = _string(state.get("activeSection"))
-        page = pages.get(page_id)
-        hidden: List[str] = []
-        shown: List[str] = []
-        filters = _bookmark_filters(state.get("filters"))
-        sections = state.get("sections")
-        if isinstance(sections, dict):
-            for section_id, section in sections.items():
-                if not isinstance(section, dict):
-                    continue
-                filters += _bookmark_filters(section.get("filters"))
-                containers = section.get("visualContainers")
-                if not isinstance(containers, dict):
-                    continue
-                section_visuals = page_visuals.get(_string(section_id), {})
-                for visual_id, entry in containers.items():
-                    if not isinstance(entry, dict):
-                        continue
-                    single = entry.get("singleVisual")
-                    mode = ""
-                    if isinstance(single, dict):
-                        display = single.get("display")
-                        if isinstance(display, dict):
-                            mode = _string(display.get("mode")).casefold()
-                    visual_id = _string(visual_id)
-                    if mode == "hidden":
-                        hidden.append(visual_id)
-                        continue
-                    # В снимке закладки визуал без ``display`` (или с
-                    # ``visible``) считается видимым: так Power BI
-                    # показывает второй визуал пары, не записывая его
-                    # режим явно. В список «показывает» он попадает,
-                    # только если в отчёте скрыт.
-                    if isinstance(single, dict) and mode in {"", "visible"}:
-                        visual = section_visuals.get(visual_id)
-                        if visual is not None and visual.hidden:
-                            shown.append(visual_id)
-        raw_targets = options.get("targetVisualNames")
-        targets = ([_string(value) for value in raw_targets]
-                   if isinstance(raw_targets, list) else [])
-        bookmark = BookmarkDoc(
-            name=_string(item.get("name")),
-            display_name=(_string(item.get("displayName"))
-                          or _string(item.get("name"))),
-            page_id=page_id,
-            page_name=page.display_name if page is not None else "",
-            targets=targets,
-            hidden_visuals=hidden,
-            shown_visuals=shown,
-            changes_page=bool(page_id),
-            filter_count=filters,
-            suppress_data=_truthy(options.get("suppressData")),
-            suppress_display=_truthy(options.get("suppressDisplay")),
-            suppress_active_section=_truthy(
-                options.get("suppressActiveSection")),
-        )
-        report.bookmarks.append(bookmark)
-        if page is not None:
-            page.bookmarks.append(bookmark)
-        for visual_id in hidden + shown:
-            visual = visuals.get(visual_id)
-            if visual is not None:
-                if bookmark.display_name not in visual.bookmarks:
-                    visual.bookmarks.append(bookmark.display_name)
+        if isinstance(item, dict):
+            _parse_bookmark_item(item, report, pages, visuals, page_visuals)
+
+
+def _populate_navigators(report: ReportDoc) -> None:
+    """Подставить имена закладок/страниц в навигаторы после их разбора."""
+    for page in report.pages:
+        groups = {bookmark.name: bookmark for bookmark in page.bookmarks
+                  if bookmark.is_group}
+        leaf_names = [bookmark.display_name for bookmark in page.bookmarks
+                      if bookmark.group_name]
+        for visual in page.visuals:
+            kind = visual.navigator_kind
+            if kind == "bookmarknavigator":
+                group = groups.get(visual.navigator_group)
+                names = ([child.display_name for child in group.children]
+                         if group is not None else leaf_names)
+                visual.navigator_items = [name for name in names if name]
+                selected = next((child.display_name for child in
+                                 (group.children if group is not None else [])
+                                 if child.name == visual.navigator_selected),
+                                "")
+                visual.navigator_selected = selected or (
+                    group.display_name if group is not None else "")
+            elif kind == "pagenavigator":
+                visual.navigator_items = list(page.page_names)
+                visual.navigator_selected = page.name
 
 
 def parse_report(layout: Dict[str, Any],
@@ -1890,7 +2067,9 @@ def parse_report(layout: Dict[str, Any],
                 )
                 _attach_parameters(fields, field_parameters)
             sort_by, sort_desc = _parse_sort(config, single)
-            style = ({} if is_group else _visual_style(config))
+            # Оформление есть не только у визуалов, но и у контейнеров-групп:
+            # фон/рамку группы тоже переносим на макет.
+            style = _visual_style(config)
             visual_filters = _merge_filters(
                 _parse_filters(container.get("filters"), "Визуал"),
                 _query_filters(container.get("query"), "Визуал"),
@@ -1898,6 +2077,12 @@ def parse_report(layout: Dict[str, Any],
                 (_slicer_object_filters(single)
                  if visual_type == "slicer" else []),
             )
+            navigator_kind = ""
+            navigator_group = ""
+            navigator_selected = ""
+            if visual_type.casefold() in {"bookmarknavigator", "pagenavigator"}:
+                navigator_kind = visual_type.casefold()
+                navigator_group, navigator_selected = _navigator_group(config)
             slicer_style: Dict[str, Any] = {}
             if visual_type == "slicer":
                 slicer_style = _slicer_style(config)
@@ -1948,6 +2133,9 @@ def parse_report(layout: Dict[str, Any],
                 # продолжает фильтровать визуалы — это важно показать.
                 hidden_slicer=(visual_type == "slicer"
                                and _slicer_hidden(single)),
+                navigator_kind=navigator_kind,
+                navigator_group=navigator_group,
+                navigator_selected=navigator_selected,
                 **slicer_style,
                 **style,
             )
@@ -1965,7 +2153,12 @@ def parse_report(layout: Dict[str, Any],
 
     pages.sort(key=lambda item: (item.ordinal, item.display_name))
     report.pages = pages
+    page_names = [page.display_name or page.internal_name or page.page_id
+                  for page in pages]
+    for page in pages:
+        page.page_names = page_names
     _parse_bookmarks(layout, report)
+    _populate_navigators(report)
     if not pages:
         report.has_report_layer = False
         report.absent_reason = "В файле нет листов отчёта."

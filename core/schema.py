@@ -527,6 +527,21 @@ class VisualDoc:
     outline_color: str = ""
     # Цвета точек данных (``objects.dataPoint``) — палитра диаграммы.
     palette: List[str] = field(default_factory=list)
+    # Навигаторы закладок/страниц: имена кнопок и их оформление из Layout.
+    navigator_items: List[str] = field(default_factory=list)
+    navigator_kind: str = ""
+    navigator_group: str = ""
+    navigator_selected: str = ""
+    nav_background: str = ""
+    nav_background_alpha: float = 0.1
+    nav_selected_background: str = ""
+    nav_selected_alpha: float = 0.0
+    nav_text_color: str = ""
+    nav_selected_text_color: str = ""
+    nav_font_size: float = 0.0
+    nav_outline_color: str = ""
+    nav_outline_alpha: float = 1.0
+    nav_outline_show: bool = True
 
     @property
     def placement(self) -> str:
@@ -563,6 +578,20 @@ class BookmarkDoc:
     suppress_data: bool = False
     suppress_display: bool = False
     suppress_active_section: bool = False
+    # Группа закладок: имя родителя, признак и дочерние закладки.
+    group_name: str = ""
+    is_group: bool = False
+    children: List["BookmarkDoc"] = field(default_factory=list)
+
+    @property
+    def leaf_bookmarks(self) -> List["BookmarkDoc"]:
+        """Закладки-состояния: у группы — все потомки, у обычной — она сама."""
+        if not self.children:
+            return [self]
+        result: List["BookmarkDoc"] = []
+        for child in self.children:
+            result.extend(child.leaf_bookmarks)
+        return result
 
 
 @dataclass
@@ -580,11 +609,28 @@ class PageDoc:
     visuals: List[VisualDoc] = field(default_factory=list)
     # Фильтры уровня листа (``section.filters``).
     filters: List[VisualFilterDoc] = field(default_factory=list)
-    # Закладки, переключающие этот лист.
+    # Закладки листа: группы и их дочерние закладки (плоский порядок).
     bookmarks: List[BookmarkDoc] = field(default_factory=list)
-    # Фон листа из ``section.config.objects.background``.
+    # Фон листа: цвет из Layout и картинка из темы отчёта.
     background: str = ""
     background_alpha: float = 1.0
+    background_image: str = ""
+    background_image_scaling: str = ""
+    background_image_alpha: float = 1.0
+    # Палитра темы для диаграмм: dataColors отчёта.
+    data_colors: List[str] = field(default_factory=list)
+    # Все листы отчёта — для навигатора страниц на макете.
+    page_names: List[str] = field(default_factory=list)
+
+    @property
+    def bookmark_controls(self) -> List["BookmarkDoc"]:
+        """Что показывать переключателем на макете: группы и одиночные закладки.
+
+        Дочерние закладки группы на макете не дублируются: группа сама
+        переключает свои состояния.
+        """
+        return [bookmark for bookmark in self.bookmarks
+                if bookmark.is_group or not bookmark.group_name]
 
     def visual_by_id(self, visual_id: str) -> Optional["VisualDoc"]:
         for visual in self.visuals:
@@ -659,11 +705,17 @@ class ReportDoc:
     absent_reason: str = ""
     # Оформление и настройки отчёта из ``Layout.config``.
     theme: str = ""
+    # Пользовательская тема из ``Report/StaticResources/RegisteredResources``.
+    custom_theme: str = ""
     layout_version: str = ""
     settings: Dict[str, str] = field(default_factory=dict)
     resources: List[str] = field(default_factory=list)
     # Палитра темы отчёта и встроенные изображения (data URI) — из пакета.
     theme_colors: List[str] = field(default_factory=list)
+    data_colors: List[str] = field(default_factory=list)
+    # Фон визуалов по умолчанию из ``visualStyles`` темы.
+    visual_background: str = ""
+    visual_background_alpha: float = 1.0
     images: Dict[str, str] = field(default_factory=dict)
 
     @property
@@ -764,8 +816,11 @@ class AnalysisResult:
                 ("Всего визуалов", counters["visuals"]),
                 ("Правил условного форматирования", counters["conditional_formats"]),
             ])
+            if self.report.custom_theme:
+                rows.append(("Настраиваемая тема", self.report.custom_theme))
             if self.report.theme:
-                rows.append(("Тема отчёта", self.report.theme))
+                rows.append(("Базовая тема" if self.report.custom_theme
+                             else "Тема отчёта", self.report.theme))
             if self.report.layout_version:
                 rows.append(("Версия Layout", self.report.layout_version))
             if self.report.resources:

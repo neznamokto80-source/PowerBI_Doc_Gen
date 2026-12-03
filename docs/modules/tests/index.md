@@ -4,15 +4,15 @@
 
 **Назначение:** Тесты PowerBI DocGen.
 
-## Модули (18)
+## Модули (19)
 
 | Модуль | Назначение | Функций | Строк |
 | --- | --- | --- | --- |
 | [`__init__.py`](__init__.md) | Тесты PowerBI DocGen. | 0 | 1 |
-| [`conftest.py`](conftest.md) | Тестовые фикстуры: синтетический ``.pbit`` по документированной схеме. | 10 | 281 |
+| [`conftest.py`](conftest.md) | Тестовые фикстуры: синтетический ``.pbit`` по документированной схеме. | 16 | 391 |
 | [`test_advanced_diff.py`](test_advanced_diff.md) | Новые возможности сравнения: снапшоты, семантика, переименования, | 9 | 145 |
 | [`test_analyzer.py`](test_analyzer.md) | Модуль без описания. | 12 | 119 |
-| [`test_bookmarks.py`](test_bookmarks.md) | Закладки отчёта: разбор ``config.bookmarks`` и раздел документа. | 4 | 51 |
+| [`test_bookmarks.py`](test_bookmarks.md) | Закладки отчёта: разбор ``config.bookmarks`` и раздел документа. | 8 | 119 |
 | [`test_diff.py`](test_diff.md) | Сравнение версий отчёта: «Что изменилось» и HTML-выгрузка. | 10 | 180 |
 | [`test_exports.py`](test_exports.md) | Модуль без описания. | 31 | 324 |
 | [`test_help_links.py`](test_help_links.md) | Ссылки в «Технической документации»: относительные пути и папки. | 4 | 36 |
@@ -26,3 +26,4 @@
 | [`test_release.py`](test_release.md) | Критичность, риски публикации, аудит, карта переименований и CI-гейт. | 13 | 183 |
 | [`test_sample_integration.py`](test_sample_integration.md) | Проверка на реальном шаблоне Power BI. | 6 | 74 |
 | [`test_sections.py`](test_sections.md) | Разделы документа после объединения источников и связей. | 16 | 263 |
+| [`test_theme.py`](test_theme.md) | Тема отчёта: пользовательская тема, её фон и палитра диаграмм. | 2 | 31 |

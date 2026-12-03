@@ -1,10 +1,11 @@
 """Страница «Документация»: разделы, макет листов и lineage по фокусу."""
 from __future__ import annotations
 
+import base64
 from typing import Dict
 
 from PyQt5.QtCore import QRectF, Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QPainter, QPen
+from PyQt5.QtGui import QColor, QImage, QPainter, QPen
 from PyQt5.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -39,6 +40,7 @@ class MockupCanvas(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._page = None
         self._boxes = []
         self._rects = []
         self._highlight = ""
@@ -47,6 +49,7 @@ class MockupCanvas(QWidget):
         self.setMinimumHeight(420)
 
     def set_page(self, page) -> None:
+        self._page = page
         self._boxes = page_boxes(page) if page is not None else []
         self._z = {}
         self._layout_rects()
@@ -111,10 +114,48 @@ class MockupCanvas(QWidget):
             return
         super().mousePressEvent(event)
 
+    def _paint_page_background(self, painter: QPainter) -> None:
+        """Цвет и картинка фона листа из темы — как в HTML-макете."""
+        page = self._page
+        if page is None:
+            painter.fillRect(self.rect(), QColor("#ffffff"))
+            return
+        color = QColor(page.background or "#ffffff")
+        color.setAlphaF(max(0.0, min(1.0, page.background_alpha)))
+        painter.fillRect(self.rect(), color)
+        image_data = page.background_image or ""
+        if not image_data:
+            return
+        if image_data.startswith("data:") and "," in image_data:
+            image_data = image_data.split(",", 1)[1]
+        try:
+            image = QImage.fromData(base64.b64decode(image_data))
+        except (ValueError, TypeError):
+            return
+        if image.isNull():
+            return
+        target = self.rect()
+        scaling = (page.background_image_scaling or "").casefold()
+        if scaling == "stretch":
+            image = image.scaled(target.size(), Qt.IgnoreAspectRatio,
+                                 Qt.SmoothTransformation)
+        elif scaling == "fill":
+            image = image.scaled(target.size(), Qt.KeepAspectRatioByExpanding,
+                                 Qt.SmoothTransformation)
+        else:
+            image = image.scaled(target.size(), Qt.KeepAspectRatio,
+                                 Qt.SmoothTransformation)
+        alpha = max(0.0, min(1.0, page.background_image_alpha))
+        painter.setOpacity(alpha)
+        left = target.left() + (target.width() - image.width()) // 2
+        top = target.top() + (target.height() - image.height()) // 2
+        painter.drawImage(left, top, image)
+        painter.setOpacity(1.0)
+
     def paintEvent(self, event) -> None:  # noqa: N802 - имя из Qt
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        painter.fillRect(self.rect(), QColor("#ffffff"))
+        self._paint_page_background(painter)
         self._layout_rects()
         if not self._boxes:
             painter.setPen(QColor("#6b7280"))
@@ -133,7 +174,13 @@ class MockupCanvas(QWidget):
         pairs.sort(key=lambda pair: bool(pair[0][1])
                    and pair[0][1] == self._highlight)
         for (rect, visual_id), box in pairs:
-            painter.fillRect(rect, QColor(box.fill))
+            fill = QColor(box.fill)
+            if box.page_background and not box.background:
+                # Как в HTML: визуал без своего фона пропускает фон листа.
+                fill = QColor(0, 0, 0, 0)
+            else:
+                fill.setAlphaF(max(0.0, min(1.0, box.background_alpha)))
+            painter.fillRect(rect, fill)
             active = bool(visual_id) and visual_id == self._highlight
             if active:
                 painter.setPen(QPen(QColor("#0078d4"), 3))

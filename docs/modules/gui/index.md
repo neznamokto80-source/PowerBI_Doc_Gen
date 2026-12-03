@@ -13,7 +13,7 @@
 | [`log_panel.py`](log_panel.md) | Журнал работы: общая панель внизу окна. | 4 | 55 |
 | [`shell.py`](shell.md) | Единое окно PowerBI DocGen. | 10 | 194 |
 | [`themes.py`](themes.md) | Темы GUI: тёмная (Catppuccin Mocha) и светлая (Catppuccin Latte). | 1 | 178 |
-| [`version.py`](version.md) | Версия приложения — единственный источник для pyproject и заголовков. | 1 | 13 |
+| [`version.py`](version.md) | Версия приложения — единственный источник для pyproject и заголовков. | 1 | 12 |
 | [`worker.py`](worker.md) | Фоновые задачи: анализ файла и сравнение двух версий. | 5 | 89 |
 
 ## Подпакеты
